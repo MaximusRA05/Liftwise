@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
+import { openDatabaseAsync } from 'expo-sqlite';
 import { useFonts } from 'expo-font';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -81,14 +82,26 @@ function MigratedApp({ db }: { db: Db }) {
   );
 }
 
+function tryOpenDb(): { db: Db } | { error: Error } {
+  try {
+    return { db: openDb() };
+  } catch (e) {
+    return { error: e instanceof Error ? e : new Error(String(e)) };
+  }
+}
+
 export default function RootLayout() {
-  const [opened] = useState<{ db: Db } | { error: Error }>(() => {
-    try {
-      return { db: openDb() };
-    } catch (e) {
-      return { error: e instanceof Error ? e : new Error(String(e)) };
-    }
-  });
+  const [opened, setOpened] = useState<{ db: Db } | { error: Error } | null>(() =>
+    Platform.OS === 'web' ? null : tryOpenDb(),
+  );
+
+  // On web the SQLite worker must finish loading before the sync API works.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    openDatabaseAsync('liftwise.db')
+      .then(() => setOpened(tryOpenDb()))
+      .catch((e) => setOpened({ error: e instanceof Error ? e : new Error(String(e)) }));
+  }, []);
 
   const [loaded, error] = useFonts({
     BarlowCondensed_700Bold,
@@ -102,6 +115,7 @@ export default function RootLayout() {
     if (error) console.warn('Font load failed; using system fonts', error);
   }, [error]);
 
+  if (!opened) return null;
   if ('error' in opened) {
     return (
       <ThemeProvider theme={titanium}>
