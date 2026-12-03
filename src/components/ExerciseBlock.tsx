@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useDb } from '../db/DbProvider';
-import { lastSessionSets, type WExercise, type WSet } from '../db/repos/workouts';
+import { previousSessionSets, type WExercise, type WSet } from '../db/repos/workouts';
 import { TYPE_CONFIG } from '../domain/exerciseTypes';
 import { previousFor } from '../domain/prefill';
 import { fieldLabel } from '../domain/setDisplay';
@@ -18,21 +18,29 @@ export interface ExerciseBlockProps {
   workoutId: string;
   /** Display letter of this exercise's superset group, or null when it is not in one. */
   supersetLetter: string | null;
+  /**
+   * False shows the values and PR badges only: no field presses, no toggle, no set or name long-press,
+   * no add-set. Defaults to true (the live workout).
+   */
+  editable?: boolean;
   /** The field currently selected for editing, if any. */
   editing: { setId: string; field: SetField } | null;
-  onPressField(setId: string, field: SetField): void;
-  onToggle(setId: string): void;
-  onLongPressSet(set: WSet): void;
-  onLongPressName(): void;
-  onAddSet(): void;
+  onPressField?(setId: string, field: SetField): void;
+  /** Omit to hide the set checkboxes (a finished workout edits values only). */
+  onToggle?(setId: string): void;
+  onLongPressSet?(set: WSet): void;
+  onLongPressName?(): void;
+  /** Omit to hide the add-set button. */
+  onAddSet?(): void;
 }
 
-/** One exercise in the live workout: name, column headers, set rows, add-set. */
+/** One exercise: name, column headers, set rows and, when editable, the toggle and add-set. */
 export function ExerciseBlock({
   wex,
   unit,
   workoutId,
   supersetLetter,
+  editable = true,
   editing,
   onPressField,
   onToggle,
@@ -46,7 +54,7 @@ export function ExerciseBlock({
   const fields = TYPE_CONFIG[type].fields;
   // Last session's sets for this exercise, matched to this exercise's rows by position.
   const prevSets = useMemo(
-    () => lastSessionSets(db, wex.exercise.id, workoutId),
+    () => previousSessionSets(db, wex.exercise.id, workoutId),
     [db, wex.exercise.id, workoutId],
   );
 
@@ -56,7 +64,7 @@ export function ExerciseBlock({
       <Glass style={styles.card}>
         <Pressable
           testID={`exercise-name-${wex.id}`}
-          onLongPress={onLongPressName}
+          onLongPress={editable && onLongPressName ? onLongPressName : undefined}
           delayLongPress={350}
           accessibilityRole="button"
           accessibilityLabel={`${wex.exercise.name} options`}
@@ -86,15 +94,17 @@ export function ExerciseBlock({
             unit={unit}
             prev={previousFor(wex.sets, i, prevSets)}
             editingField={editing?.setId === set.id ? editing.field : null}
-            onPressField={(field) => onPressField(set.id, field)}
-            onToggle={() => onToggle(set.id)}
-            onLongPress={() => onLongPressSet(set)}
+            onPressField={editable && onPressField ? (field) => onPressField(set.id, field) : undefined}
+            onToggle={editable && onToggle ? () => onToggle(set.id) : undefined}
+            onLongPress={editable && onLongPressSet ? () => onLongPressSet(set) : undefined}
           />
         ))}
 
-        <View style={styles.addRow}>
-          <GlossButton label="+ Add set" variant="ghost" onPress={onAddSet} testID={`add-set-${wex.id}`} />
-        </View>
+        {editable && onAddSet ? (
+          <View style={styles.addRow}>
+            <GlossButton label="+ Add set" variant="ghost" onPress={onAddSet} testID={`add-set-${wex.id}`} />
+          </View>
+        ) : null}
       </Glass>
     </View>
   );

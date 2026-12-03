@@ -14,9 +14,10 @@ export interface SetRowProps {
   prev: SetValues | null;
   /** The field waiting for an edit (the dial opens on it in Task 11). Outlined in the signal colour. */
   editingField?: SetField | null;
-  onPressField(field: SetField): void;
-  onToggle(): void;
-  onLongPress(): void;
+  /** Each handler is optional. A missing one makes that control read-only: no press, no checkbox, no long-press. */
+  onPressField?(field: SetField): void;
+  onToggle?(): void;
+  onLongPress?(): void;
 }
 
 const SET_TYPE_LETTER = { warmup: 'W', drop: 'D', failure: 'F' } as const;
@@ -56,7 +57,8 @@ export function SetRow({
             key={field}
             testID={`${set.id}-${field}`}
             accessibilityLabel={fieldLabel(exerciseType, field)}
-            onPress={() => onPressField(field)}
+            onPress={onPressField ? () => onPressField(field) : undefined}
+            disabled={!onPressField}
             style={[
               styles.cell,
               {
@@ -74,7 +76,7 @@ export function SetRow({
       })}
       <View style={styles.check}>
         {set.prs.length > 0 ? <PrBadge /> : null}
-        <CheckBox checked={set.completed} onPress={onToggle} testID={`set-toggle-${set.id}`} />
+        {onToggle ? <CheckBox checked={set.completed} onPress={onToggle} testID={`set-toggle-${set.id}`} /> : null}
       </View>
     </Pressable>
   );

@@ -347,6 +347,7 @@ export function removeExercise(db: Db, workoutExerciseId: string): void {
     tx.delete(workoutExercises).where(eq(workoutExercises.id, workoutExerciseId)).run();
     renumberExercises(tx, we.workoutId, now);
     clearLoneSupersetMembers(tx, we.workoutId, now);
+    recomputePrsWith(tx, we.exerciseId, now);
     touchWorkout(tx, we.workoutId, now);
   });
 }
@@ -400,6 +401,8 @@ export function removeSet(db: Db, setId: string): void {
     const we = exerciseRow(tx, row.workoutExerciseId);
     tx.delete(workoutSets).where(eq(workoutSets.id, setId)).run();
     renumberSets(tx, we.id, now);
+    // Later completed sets may have been PRs only because of the removed set.
+    if (row.completed) recomputePrsWith(tx, we.exerciseId, now);
     touchWorkout(tx, we.workoutId, now);
   });
 }
@@ -429,6 +432,18 @@ export function updateSet(db: Db, setId: string, patch: Partial<SetValues & { se
     if (row.completed) recomputePrsWith(tx, we.exerciseId, now);
     touchWorkout(tx, we.workoutId, now);
   });
+}
+
+/**
+ * Edits a set in a finished workout (values and set type). updateSet recomputes the PRs of
+ * every set of the exercise, so later sets are corrected too. Refuses an active workout.
+ */
+export function editFinishedSet(db: Db, setId: string, patch: Partial<SetValues & { setType: SetType }>): void {
+  const row = setRow(db, setId);
+  const we = exerciseRow(db, row.workoutExerciseId);
+  const w = workoutRow(db, we.workoutId);
+  if (!w || w.finishedAt === null) throw new Error('workout is not finished');
+  updateSet(db, setId, patch);
 }
 
 export function completeSet(db: Db, setId: string, now: number): WSet {
@@ -509,9 +524,17 @@ export function discardWorkout(db: Db, id: string): void {
   db.delete(workouts).where(eq(workouts.id, id)).run();
 }
 
-/** Hard delete with cascade. Stored PRs are not recomputed here. */
+/**
+ * Hard delete with cascade. Every exercise the workout contained has its PRs recomputed,
+ * since later sets may have been PRs only against this workout's sets.
+ */
 export function deleteWorkout(db: Db, id: string): void {
-  db.delete(workouts).where(eq(workouts.id, id)).run();
+  db.transaction((tx) => {
+    const now = Date.now();
+    const exerciseIds = [...new Set(exerciseRowsOf(tx, id).map((r) => r.exerciseId))];
+    tx.delete(workouts).where(eq(workouts.id, id)).run();
+    for (const exerciseId of exerciseIds) recomputePrsWith(tx, exerciseId, now);
+  });
 }
 
 /**
@@ -520,8 +543,21 @@ export function deleteWorkout(db: Db, id: string): void {
  * null when that set was not completed. Warm-ups are left out entirely.
  */
 export function lastSessionSets(db: Db, exerciseId: string, excludeWorkoutId?: string): (SetValues | null)[] {
-  const conditions: SQL[] = [isNotNull(workouts.finishedAt), eq(workoutExercises.exerciseId, exerciseId)];
-  if (excludeWorkoutId) conditions.push(ne(workouts.id, excludeWorkoutId));
+  return latestSessionSets(db, exerciseId, excludeWorkoutId ? [ne(workouts.id, excludeWorkoutId)] : []);
+}
+
+/**
+ * The session before `workoutId`: like lastSessionSets, but only sessions finished before this
+ * workout started. A finished workout's PREV column then never reads a later session.
+ */
+export function previousSessionSets(db: Db, exerciseId: string, workoutId: string): (SetValues | null)[] {
+  const w = workoutRow(db, workoutId);
+  if (!w) return [];
+  return latestSessionSets(db, exerciseId, [ne(workouts.id, workoutId), lte(workouts.finishedAt, w.startedAt)]);
+}
+
+function latestSessionSets(db: Db, exerciseId: string, extra: SQL[]): (SetValues | null)[] {
+  const conditions: SQL[] = [isNotNull(workouts.finishedAt), eq(workoutExercises.exerciseId, exerciseId), ...extra];
   const we = db
     .select({ id: workoutExercises.id })
     .from(workoutExercises)

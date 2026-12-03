@@ -1,9 +1,122 @@
-import { Text, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useDb } from '../../src/db/DbProvider';
+import { getSettings } from '../../src/db/repos/settings';
+import { listWorkouts, workoutStats, type Workout } from '../../src/db/repos/workouts';
+import { formatWorkoutDate } from '../../src/domain/history';
+import { formatDuration, formatWeight } from '../../src/domain/units';
+import type { Unit } from '../../src/domain/types';
+import { useTheme } from '../../src/theme/ThemeProvider';
+import { Backdrop } from '../../src/ui/Backdrop';
+import { ChromeText } from '../../src/ui/ChromeText';
+import { Glass } from '../../src/ui/Glass';
+import { Mono } from '../../src/ui/Mono';
 
+const PAGE_SIZE = 20;
+
+/** Finished workouts, newest first, 20 at a time. Reloaded on focus so new and edited workouts show. */
 export default function HistoryScreen() {
+  const db = useDb();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { color, font } = useTheme();
+  const unit = useMemo(() => getSettings(db).unit, [db]);
+  const [workouts, setWorkouts] = useState<Workout[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      const first = listWorkouts(db, PAGE_SIZE);
+      setWorkouts(first);
+      setHasMore(first.length === PAGE_SIZE);
+    }, [db]),
+  );
+
+  const loadMore = () => {
+    const last = workouts[workouts.length - 1];
+    if (!hasMore || !last) return;
+    const page = listWorkouts(db, PAGE_SIZE, last.startedAt);
+    setWorkouts((prev) => [...prev, ...page]);
+    setHasMore(page.length === PAGE_SIZE);
+  };
+
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>History</Text>
-    </View>
+    <Backdrop>
+      <FlatList
+        data={workouts}
+        keyExtractor={(w) => w.id}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
+        ListHeaderComponent={<ChromeText size={44}>HISTORY</ChromeText>}
+        ListEmptyComponent={
+          <Text style={[styles.empty, { fontFamily: font.ui, color: color.textDim }]}>
+            No finished workouts yet. Finish a workout and it shows up here.
+          </Text>
+        }
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        renderItem={({ item }) => (
+          <WorkoutCard
+            workout={item}
+            unit={unit}
+            onPress={() => router.push(`/history/${item.id}`)}
+          />
+        )}
+      />
+    </Backdrop>
   );
 }
+
+function WorkoutCard({ workout, unit, onPress }: { workout: Workout; unit: Unit; onPress(): void }) {
+  const { color, font } = useTheme();
+  const stats = workoutStats(workout);
+  const durationSec = ((workout.finishedAt ?? workout.startedAt) - workout.startedAt) / 1000;
+  const names = workout.exercises.map((e) => e.exercise.name).join(' · ');
+  const unitLabel = unit === 'lb' ? 'LB' : 'KG';
+  const statStyle = { fontSize: 11, color: color.textDim };
+
+  return (
+    <Pressable testID={`history-card-${workout.id}`} onPress={onPress} accessibilityRole="button" style={styles.cardWrap}>
+      <Glass style={styles.card}>
+        <Mono style={{ fontSize: 11, color: color.textDim }}>{formatWorkoutDate(workout.startedAt)}</Mono>
+        <Text style={{ fontFamily: font.display, fontSize: 24, color: color.text }} numberOfLines={1}>
+          {workout.name}
+        </Text>
+        <View style={styles.statRow}>
+          <Mono style={statStyle}>{formatDuration(durationSec)}</Mono>
+          <Mono style={statStyle}>{`${formatWeight(stats.volumeKg, unit)} ${unitLabel}`}</Mono>
+          <Mono style={statStyle}>{`${stats.sets} SETS`}</Mono>
+          <Mono style={statStyle}>{`${stats.prs} PRS`}</Mono>
+        </View>
+        {names ? (
+          <Text numberOfLines={2} style={{ fontFamily: font.ui, fontSize: 13, color: color.textDim }}>
+            {names}
+          </Text>
+        ) : null}
+      </Glass>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    paddingHorizontal: 16,
+  },
+  empty: {
+    marginTop: 24,
+    fontSize: 14,
+  },
+  cardWrap: {
+    marginBottom: 12,
+  },
+  card: {
+    padding: 14,
+    gap: 6,
+  },
+  statRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+});

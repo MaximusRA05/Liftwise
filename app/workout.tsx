@@ -35,7 +35,7 @@ import { useTheme } from '../src/theme/ThemeProvider';
 import { ActionMenu, type MenuAction } from '../src/ui/ActionMenu';
 import { Backdrop } from '../src/ui/Backdrop';
 import { ChromeText } from '../src/ui/ChromeText';
-import { Glass } from '../src/ui/Glass';
+import { StatTile } from '../src/ui/StatTile';
 import { GlossButton } from '../src/ui/GlossButton';
 import { Mono } from '../src/ui/Mono';
 import { useWorkout } from '../src/workout/store';
@@ -441,19 +441,6 @@ function flowOf(w: Workout): FlowExercise[] {
   }));
 }
 
-function StatTile({ label, value, unitLabel }: { label: string; value: string; unitLabel?: string }) {
-  const { color, font } = useTheme();
-  return (
-    <Glass style={styles.tile}>
-      <Mono style={{ fontSize: 10, color: color.textDim }}>{label}</Mono>
-      <View style={styles.tileValue}>
-        <Text style={{ fontFamily: font.display, fontSize: 26, color: color.text }}>{value}</Text>
-        {unitLabel ? <Mono style={{ fontSize: 10, color: color.textDim, marginLeft: 4 }}>{unitLabel}</Mono> : null}
-      </View>
-    </Glass>
-  );
-}
-
 const styles = StyleSheet.create({
   empty: {
     flex: 1,
@@ -483,15 +470,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     marginVertical: 14,
-  },
-  tile: {
-    flex: 1,
-    padding: 10,
-  },
-  tileValue: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginTop: 2,
   },
   footer: {
     flexDirection: 'row',
