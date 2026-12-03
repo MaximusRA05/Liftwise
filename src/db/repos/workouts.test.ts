@@ -1,0 +1,234 @@
+import { eq } from 'drizzle-orm';
+import { createTestDb } from '../testDb';
+import { seedExercises } from '../seed';
+import type { Db } from '../client';
+import { workoutSets } from '../schema';
+import {
+  addExercise,
+  addSet,
+  completeSet,
+  deleteWorkout,
+  discardWorkout,
+  finishWorkout,
+  getActiveWorkout,
+  getWorkout,
+  lastSessionSets,
+  listWorkouts,
+  recomputePrs,
+  removeExercise,
+  removeSet,
+  setSuperset,
+  startWorkout,
+  uncompleteSet,
+  updateSet,
+  workoutStats,
+} from './workouts';
+
+jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
+
+const BENCH = 'bench-press-barbell';
+
+function freshDb(): Db {
+  const db = createTestDb();
+  seedExercises(db);
+  return db;
+}
+
+/** Starts, logs one bench set, completes it and finishes the workout. Returns the workout id. */
+function doneBench(db: Db, startedAt: number, kg: number, reps: number, completedAt: number): string {
+  const w = startWorkout(db, {}, startedAt);
+  const we = addExercise(db, w.id, BENCH);
+  updateSet(db, we.sets[0].id, { kg, reps });
+  completeSet(db, we.sets[0].id, completedAt);
+  finishWorkout(db, w.id, completedAt + 1);
+  return w.id;
+}
+
+describe('workout repository', () => {
+  test('addExercise pre-fills from last session', () => {
+    const db = freshDb();
+    doneBench(db, 1000, 80, 8, 2000);
+    const w = startWorkout(db, {}, 4000);
+    const we = addExercise(db, w.id, BENCH);
+    expect(we.sets).toHaveLength(1);
+    expect(we.sets[0]).toMatchObject({ kg: 80, reps: 8, rpe: null, completed: false, position: 0 });
+  });
+
+  test('completeSet flags PR against earlier workouts only', () => {
+    const db = freshDb();
+    doneBench(db, 1000, 100, 5, 2000);
+    const w = startWorkout(db, {}, 4000);
+    const we = addExercise(db, w.id, BENCH);
+    updateSet(db, we.sets[0].id, { kg: 110, reps: 5 });
+    const first = completeSet(db, we.sets[0].id, 5000);
+    expect(first.completed).toBe(true);
+    expect(first.completedAt).toBe(5000);
+    expect(first.prs).toContain('heaviest');
+    expect(first.prs).toContain('e1rm');
+
+    // Same load and reps as the set above, already in this workout: beats nothing.
+    const second = addSet(db, we.id);
+    expect(second).toMatchObject({ kg: 110, reps: 5 });
+    expect(completeSet(db, second.id, 6000).prs).toEqual([]);
+  });
+
+  test('warm-up sets never PR', () => {
+    const db = freshDb();
+    doneBench(db, 1000, 100, 5, 2000);
+    const w = startWorkout(db, {}, 4000);
+    const we = addExercise(db, w.id, BENCH);
+    updateSet(db, we.sets[0].id, { kg: 200, reps: 1, setType: 'warmup' });
+    expect(completeSet(db, we.sets[0].id, 5000).prs).toEqual([]);
+
+    // The 200 kg warm-up must not raise the bar: 110 kg is still the heaviest working set.
+    const working = addSet(db, we.id);
+    updateSet(db, working.id, { kg: 110, reps: 5, setType: 'normal' });
+    expect(completeSet(db, working.id, 6000).prs).toContain('heaviest');
+  });
+
+  test('finish drops incomplete sets; empty workout is deleted', () => {
+    const db = freshDb();
+    const w = startWorkout(db, {}, 1000);
+    const we = addExercise(db, w.id, BENCH);
+    completeSet(db, we.sets[0].id, 2000);
+    addSet(db, we.id); // never completed
+    addExercise(db, w.id, 'squat-barbell'); // never completed, so its exercise is dropped too
+    finishWorkout(db, w.id, 3000);
+
+    const done = getWorkout(db, w.id);
+    expect(done?.finishedAt).toBe(3000);
+    expect(done?.exercises).toHaveLength(1);
+    expect(done?.exercises[0].sets).toHaveLength(1);
+    expect(done?.exercises[0].sets[0].completed).toBe(true);
+    expect(getActiveWorkout(db)).toBeNull();
+
+    const empty = startWorkout(db, {}, 4000);
+    addExercise(db, empty.id, BENCH);
+    finishWorkout(db, empty.id, 5000);
+    expect(getWorkout(db, empty.id)).toBeNull();
+  });
+
+  test('only one active workout', () => {
+    const db = freshDb();
+    startWorkout(db, {}, 1);
+    expect(() => startWorkout(db, {}, 2)).toThrow('active workout exists');
+  });
+
+  test('stats', () => {
+    const db = freshDb();
+    const w = startWorkout(db, {}, 1000);
+    const we = addExercise(db, w.id, BENCH);
+    updateSet(db, we.sets[0].id, { kg: 80, reps: 8 });
+    completeSet(db, we.sets[0].id, 2000);
+    const second = addSet(db, we.id);
+    updateSet(db, second.id, { kg: 82.5, reps: 8 });
+    completeSet(db, second.id, 3000);
+    addSet(db, we.id); // incomplete, dropped on finish
+    finishWorkout(db, w.id, 4000);
+
+    // 80x8 and 82.5x8 are the two completed sets; only the second beats an earlier set.
+    expect(workoutStats(getWorkout(db, w.id)!)).toEqual({ volumeKg: 1300, sets: 2, prs: 1 });
+  });
+
+  test('uncompleteSet clears completed, completedAt and prs', () => {
+    const db = freshDb();
+    doneBench(db, 1000, 100, 5, 2000);
+    const w = startWorkout(db, {}, 4000);
+    const we = addExercise(db, w.id, BENCH);
+    updateSet(db, we.sets[0].id, { kg: 110, reps: 5 });
+    expect(completeSet(db, we.sets[0].id, 5000).prs.length).toBeGreaterThan(0);
+
+    uncompleteSet(db, we.sets[0].id);
+    expect(getWorkout(db, w.id)!.exercises[0].sets[0]).toMatchObject({
+      completed: false,
+      completedAt: null,
+      prs: [],
+    });
+  });
+
+  test('lastSessionSets returns completed non-warm-up sets of the latest finished workout', () => {
+    const db = freshDb();
+    const older = doneBench(db, 1000, 80, 8, 2000);
+    doneBench(db, 5000, 90, 3, 6000);
+    expect(lastSessionSets(db, BENCH)).toEqual([expect.objectContaining({ kg: 90, reps: 3 })]);
+    expect(lastSessionSets(db, BENCH, older)).toHaveLength(1);
+    expect(lastSessionSets(db, BENCH, older)[0]).toMatchObject({ kg: 90, reps: 3 });
+    expect(lastSessionSets(db, 'squat-barbell')).toEqual([]);
+  });
+
+  test('listWorkouts returns finished workouts newest first with a before cursor', () => {
+    const db = freshDb();
+    const a = doneBench(db, 1000, 80, 8, 1500);
+    const b = doneBench(db, 2000, 80, 8, 2500);
+    const c = doneBench(db, 3000, 80, 8, 3500);
+    startWorkout(db, {}, 4000); // active, so excluded
+    expect(listWorkouts(db, 10).map((w) => w.id)).toEqual([c, b, a]);
+    expect(listWorkouts(db, 2).map((w) => w.id)).toEqual([c, b]);
+    expect(listWorkouts(db, 10, 3000).map((w) => w.id)).toEqual([b, a]);
+  });
+
+  test('removeExercise and removeSet re-number positions contiguously', () => {
+    const db = freshDb();
+    const w = startWorkout(db, {}, 1);
+    const first = addExercise(db, w.id, BENCH);
+    addExercise(db, w.id, 'squat-barbell');
+    addExercise(db, w.id, 'pull-up');
+    removeExercise(db, first.id);
+    const exercises = getWorkout(db, w.id)!.exercises;
+    expect(exercises.map((e) => e.exercise.id)).toEqual(['squat-barbell', 'pull-up']);
+    expect(exercises.map((e) => e.position)).toEqual([0, 1]);
+
+    const squat = exercises[0];
+    addSet(db, squat.id);
+    addSet(db, squat.id);
+    removeSet(db, squat.sets[0].id);
+    expect(getWorkout(db, w.id)!.exercises[0].sets.map((s) => s.position)).toEqual([0, 1]);
+  });
+
+  test('setSuperset groups and ungroups exercises', () => {
+    const db = freshDb();
+    const w = startWorkout(db, {}, 1);
+    const a = addExercise(db, w.id, BENCH);
+    const b = addExercise(db, w.id, 'pull-up');
+    setSuperset(db, [a.id, b.id], 'A');
+    expect(getWorkout(db, w.id)!.exercises.map((e) => e.supersetGroup)).toEqual(['A', 'A']);
+    setSuperset(db, [a.id, b.id], null);
+    expect(getWorkout(db, w.id)!.exercises.map((e) => e.supersetGroup)).toEqual([null, null]);
+  });
+
+  test('discardWorkout removes an active workout and refuses a finished one', () => {
+    const db = freshDb();
+    const w = startWorkout(db, {}, 1);
+    discardWorkout(db, w.id);
+    expect(getActiveWorkout(db)).toBeNull();
+
+    const finished = doneBench(db, 5000, 80, 8, 6000);
+    expect(() => discardWorkout(db, finished)).toThrow();
+    expect(getWorkout(db, finished)).not.toBeNull();
+  });
+
+  test('recomputePrs clears stale PRs after the PR-setting workout is deleted', () => {
+    const db = freshDb();
+    const first = doneBench(db, 1000, 100, 5, 2000);
+    const second = doneBench(db, 4000, 110, 5, 5000);
+    expect(getWorkout(db, second)!.exercises[0].sets[0].prs).toContain('heaviest');
+
+    deleteWorkout(db, first);
+    recomputePrs(db, BENCH);
+    expect(getWorkout(db, second)!.exercises[0].sets[0].prs).toEqual([]);
+  });
+
+  test('recomputePrs gives warm-ups no PRs, even when stale PRs are stored', () => {
+    const db = freshDb();
+    doneBench(db, 1000, 100, 5, 2000);
+    const w = startWorkout(db, {}, 4000);
+    const we = addExercise(db, w.id, BENCH);
+    updateSet(db, we.sets[0].id, { kg: 200, reps: 1, setType: 'warmup' });
+    completeSet(db, we.sets[0].id, 3000);
+    finishWorkout(db, w.id, 4500);
+    db.update(workoutSets).set({ prs: ['heaviest'] }).where(eq(workoutSets.id, we.sets[0].id)).run();
+
+    recomputePrs(db, BENCH);
+    expect(getWorkout(db, w.id)!.exercises[0].sets[0].prs).toEqual([]);
+  });
+});

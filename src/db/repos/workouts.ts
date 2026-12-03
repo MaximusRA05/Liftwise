@@ -1,0 +1,508 @@
+import { and, asc, desc, eq, isNotNull, isNull, lt, lte, ne, or, type SQL } from 'drizzle-orm';
+import { randomUUID } from 'expo-crypto';
+import { setVolumeKg } from '../../domain/metrics';
+import { prefillSet } from '../../domain/prefill';
+import { applyToBests, computePrsForHistory, detectPrs, EMPTY_BESTS, type Bests } from '../../domain/records';
+import type { PrKind, SetType, SetValues } from '../../domain/types';
+import type { Db } from '../client';
+import { workoutExercises, workouts, workoutSets } from '../schema';
+import { getExercise, type Exercise } from './exercises';
+
+export interface WSet extends SetValues {
+  id: string;
+  position: number;
+  setType: SetType;
+  completed: boolean;
+  completedAt: number | null;
+  prs: PrKind[];
+}
+
+export interface WExercise {
+  id: string;
+  exercise: Exercise;
+  position: number;
+  supersetGroup: string | null;
+  restSec: number | null;
+  sets: WSet[];
+}
+
+export interface Workout {
+  id: string;
+  routineId: string | null;
+  name: string;
+  startedAt: number;
+  finishedAt: number | null;
+  note: string;
+  exercises: WExercise[];
+}
+
+type WorkoutRow = typeof workouts.$inferSelect;
+type ExerciseRow = typeof workoutExercises.$inferSelect;
+type SetRow = typeof workoutSets.$inferSelect;
+
+function valuesOf(r: SetRow): SetValues {
+  return { kg: r.kg, reps: r.reps, rpe: r.rpe, durationSec: r.durationSec, distanceM: r.distanceM };
+}
+
+function toWSet(r: SetRow): WSet {
+  return {
+    ...valuesOf(r),
+    id: r.id,
+    position: r.position,
+    setType: r.setType,
+    completed: r.completed,
+    completedAt: r.completedAt,
+    prs: r.prs,
+  };
+}
+
+function workoutRow(db: Db, id: string): WorkoutRow | undefined {
+  return db.select().from(workouts).where(eq(workouts.id, id)).get();
+}
+
+function exerciseRow(db: Db, id: string): ExerciseRow {
+  const row = db.select().from(workoutExercises).where(eq(workoutExercises.id, id)).get();
+  if (!row) throw new Error(`Workout exercise not found: ${id}`);
+  return row;
+}
+
+function setRow(db: Db, id: string): SetRow {
+  const row = db.select().from(workoutSets).where(eq(workoutSets.id, id)).get();
+  if (!row) throw new Error(`Set not found: ${id}`);
+  return row;
+}
+
+function exerciseRowsOf(db: Db, workoutId: string): ExerciseRow[] {
+  return db
+    .select()
+    .from(workoutExercises)
+    .where(eq(workoutExercises.workoutId, workoutId))
+    .orderBy(asc(workoutExercises.position))
+    .all();
+}
+
+function setRowsOf(db: Db, workoutExerciseId: string): SetRow[] {
+  return db
+    .select()
+    .from(workoutSets)
+    .where(eq(workoutSets.workoutExerciseId, workoutExerciseId))
+    .orderBy(asc(workoutSets.position))
+    .all();
+}
+
+function loadExercise(db: Db, row: ExerciseRow): WExercise {
+  const exercise = getExercise(db, row.exerciseId);
+  if (!exercise) throw new Error(`Exercise missing: ${row.exerciseId}`);
+  return {
+    id: row.id,
+    exercise,
+    position: row.position,
+    supersetGroup: row.supersetGroup,
+    restSec: row.restSec,
+    sets: setRowsOf(db, row.id).map(toWSet),
+  };
+}
+
+function loadWorkout(db: Db, row: WorkoutRow): Workout {
+  return {
+    id: row.id,
+    routineId: row.routineId,
+    name: row.name,
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
+    note: row.note,
+    exercises: exerciseRowsOf(db, row.id).map((e) => loadExercise(db, e)),
+  };
+}
+
+function touchWorkout(db: Db, workoutId: string, now: number): void {
+  db.update(workouts).set({ updatedAt: now }).where(eq(workouts.id, workoutId)).run();
+}
+
+/** Keeps positions contiguous from 0. Only rows whose position changes are written. */
+function renumberExercises(db: Db, workoutId: string, now: number): void {
+  exerciseRowsOf(db, workoutId).forEach((row, i) => {
+    if (row.position !== i) {
+      db.update(workoutExercises).set({ position: i, updatedAt: now }).where(eq(workoutExercises.id, row.id)).run();
+    }
+  });
+}
+
+function renumberSets(db: Db, workoutExerciseId: string, now: number): void {
+  setRowsOf(db, workoutExerciseId).forEach((row, i) => {
+    if (row.position !== i) {
+      db.update(workoutSets).set({ position: i, updatedAt: now }).where(eq(workoutSets.id, row.id)).run();
+    }
+  });
+}
+
+/** Inserts a pre-filled, uncompleted set at `position` and returns its id. */
+function insertPrefilledSet(
+  db: Db,
+  we: ExerciseRow,
+  position: number,
+  previous: SetValues | null,
+  now: number,
+): string {
+  const pre = prefillSet(position, lastSessionSets(db, we.exerciseId, we.workoutId), [], previous);
+  const id = randomUUID();
+  db.insert(workoutSets)
+    .values({
+      id,
+      workoutExerciseId: we.id,
+      position,
+      setType: 'normal',
+      kg: pre.kg,
+      reps: pre.reps,
+      rpe: null,
+      durationSec: pre.durationSec,
+      distanceM: pre.distanceM,
+      completed: false,
+      completedAt: null,
+      prs: [],
+      createdAt: now,
+      updatedAt: now,
+    })
+    .run();
+  return id;
+}
+
+/** Completed, non-warm-up sets of one exercise that count as history for PR checks. */
+function priorCompletedSets(
+  db: Db,
+  exerciseId: string,
+  workoutId: string,
+  now: number,
+  excludeSetId: string,
+): SetValues[] {
+  return db
+    .select({ set: workoutSets })
+    .from(workoutSets)
+    .innerJoin(workoutExercises, eq(workoutSets.workoutExerciseId, workoutExercises.id))
+    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
+    .where(
+      and(
+        eq(workoutExercises.exerciseId, exerciseId),
+        eq(workoutSets.completed, true),
+        ne(workoutSets.setType, 'warmup'),
+        ne(workoutSets.id, excludeSetId),
+        lte(workoutSets.completedAt, now),
+        or(
+          eq(workouts.id, workoutId),
+          and(isNotNull(workouts.finishedAt), lte(workouts.finishedAt, now)),
+        ),
+      ),
+    )
+    .orderBy(asc(workoutSets.completedAt))
+    .all()
+    .map((r) => valuesOf(r.set));
+}
+
+function sameKinds(a: PrKind[], b: PrKind[]): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+export function startWorkout(db: Db, from: { name?: string }, now: number): Workout {
+  return db.transaction((tx) => {
+    const active = tx.select({ id: workouts.id }).from(workouts).where(isNull(workouts.finishedAt)).get();
+    if (active) throw new Error('active workout exists');
+    const id = randomUUID();
+    tx.insert(workouts)
+      .values({
+        id,
+        routineId: null,
+        name: from.name?.trim() || 'Workout',
+        startedAt: now,
+        finishedAt: null,
+        note: '',
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    return loadWorkout(tx, workoutRow(tx, id)!);
+  });
+}
+
+export function getActiveWorkout(db: Db): Workout | null {
+  const row = db
+    .select()
+    .from(workouts)
+    .where(isNull(workouts.finishedAt))
+    .orderBy(desc(workouts.startedAt))
+    .limit(1)
+    .get();
+  return row ? loadWorkout(db, row) : null;
+}
+
+export function getWorkout(db: Db, id: string): Workout | null {
+  const row = workoutRow(db, id);
+  return row ? loadWorkout(db, row) : null;
+}
+
+export function addExercise(db: Db, workoutId: string, exerciseId: string): WExercise {
+  return db.transaction((tx) => {
+    const now = Date.now();
+    if (!getExercise(tx, exerciseId)) throw new Error(`Exercise not found: ${exerciseId}`);
+    const position = exerciseRowsOf(tx, workoutId).length;
+    const id = randomUUID();
+    tx.insert(workoutExercises)
+      .values({
+        id,
+        workoutId,
+        exerciseId,
+        position,
+        supersetGroup: null,
+        restSec: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    const we = exerciseRow(tx, id);
+    insertPrefilledSet(tx, we, 0, null, now);
+    touchWorkout(tx, workoutId, now);
+    return loadExercise(tx, exerciseRow(tx, id));
+  });
+}
+
+export function removeExercise(db: Db, workoutExerciseId: string): void {
+  db.transaction((tx) => {
+    const now = Date.now();
+    const we = exerciseRow(tx, workoutExerciseId);
+    tx.delete(workoutExercises).where(eq(workoutExercises.id, workoutExerciseId)).run();
+    renumberExercises(tx, we.workoutId, now);
+    touchWorkout(tx, we.workoutId, now);
+  });
+}
+
+export function setSuperset(db: Db, workoutExerciseIds: string[], group: string | null): void {
+  db.transaction((tx) => {
+    const now = Date.now();
+    const touched = new Set<string>();
+    for (const id of workoutExerciseIds) {
+      const we = exerciseRow(tx, id);
+      tx.update(workoutExercises).set({ supersetGroup: group, updatedAt: now }).where(eq(workoutExercises.id, id)).run();
+      touched.add(we.workoutId);
+    }
+    for (const workoutId of touched) touchWorkout(tx, workoutId, now);
+  });
+}
+
+export function addSet(db: Db, workoutExerciseId: string): WSet {
+  return db.transaction((tx) => {
+    const now = Date.now();
+    const we = exerciseRow(tx, workoutExerciseId);
+    const existing = setRowsOf(tx, workoutExerciseId);
+    const previous = existing.length > 0 ? valuesOf(existing[existing.length - 1]) : null;
+    const id = insertPrefilledSet(tx, we, existing.length, previous, now);
+    touchWorkout(tx, we.workoutId, now);
+    return toWSet(setRow(tx, id));
+  });
+}
+
+export function removeSet(db: Db, setId: string): void {
+  db.transaction((tx) => {
+    const now = Date.now();
+    const row = setRow(tx, setId);
+    const we = exerciseRow(tx, row.workoutExerciseId);
+    tx.delete(workoutSets).where(eq(workoutSets.id, setId)).run();
+    renumberSets(tx, we.id, now);
+    touchWorkout(tx, we.workoutId, now);
+  });
+}
+
+const EDITABLE_FIELDS = ['kg', 'reps', 'rpe', 'durationSec', 'distanceM', 'setType'] as const;
+
+export function updateSet(db: Db, setId: string, patch: Partial<SetValues & { setType: SetType }>): void {
+  db.transaction((tx) => {
+    const now = Date.now();
+    const row = setRow(tx, setId);
+    const we = exerciseRow(tx, row.workoutExerciseId);
+    const pick = <K extends (typeof EDITABLE_FIELDS)[number]>(k: K): (typeof row)[K] =>
+      patch[k] !== undefined ? (patch[k] as (typeof row)[K]) : row[k];
+    tx.update(workoutSets)
+      .set({
+        kg: pick('kg'),
+        reps: pick('reps'),
+        rpe: pick('rpe'),
+        durationSec: pick('durationSec'),
+        distanceM: pick('distanceM'),
+        setType: pick('setType'),
+        updatedAt: now,
+      })
+      .where(eq(workoutSets.id, setId))
+      .run();
+    // A completed set's stored PRs depend on its values and type, so recompute them.
+    if (row.completed) recomputePrsWith(tx, we.exerciseId, now);
+    touchWorkout(tx, we.workoutId, now);
+  });
+}
+
+export function completeSet(db: Db, setId: string, now: number): WSet {
+  return db.transaction((tx) => {
+    const row = setRow(tx, setId);
+    const we = exerciseRow(tx, row.workoutExerciseId);
+    const exercise = getExercise(tx, we.exerciseId);
+    if (!exercise) throw new Error(`Exercise missing: ${we.exerciseId}`);
+
+    let prs: PrKind[] = [];
+    if (row.setType !== 'warmup') {
+      let bests: Bests = EMPTY_BESTS;
+      for (const prior of priorCompletedSets(tx, we.exerciseId, we.workoutId, now, setId)) {
+        bests = applyToBests(exercise.type, prior, bests);
+      }
+      prs = detectPrs(exercise.type, valuesOf(row), bests);
+    }
+
+    tx.update(workoutSets)
+      .set({ completed: true, completedAt: now, prs, updatedAt: Date.now() })
+      .where(eq(workoutSets.id, setId))
+      .run();
+    touchWorkout(tx, we.workoutId, Date.now());
+    return toWSet(setRow(tx, setId));
+  });
+}
+
+export function uncompleteSet(db: Db, setId: string): void {
+  db.transaction((tx) => {
+    const now = Date.now();
+    const row = setRow(tx, setId);
+    const we = exerciseRow(tx, row.workoutExerciseId);
+    tx.update(workoutSets)
+      .set({ completed: false, completedAt: null, prs: [], updatedAt: now })
+      .where(eq(workoutSets.id, setId))
+      .run();
+    touchWorkout(tx, we.workoutId, now);
+  });
+}
+
+/**
+ * Finishes an active workout. Sets never completed are dropped, exercises left with no sets
+ * are dropped, and a workout with nothing completed is deleted.
+ */
+export function finishWorkout(db: Db, id: string, now: number): void {
+  db.transaction((tx) => {
+    const w = workoutRow(tx, id);
+    if (!w) throw new Error(`Workout not found: ${id}`);
+    if (w.finishedAt !== null) throw new Error('workout already finished');
+
+    for (const we of exerciseRowsOf(tx, id)) {
+      tx.delete(workoutSets)
+        .where(and(eq(workoutSets.workoutExerciseId, we.id), eq(workoutSets.completed, false)))
+        .run();
+      renumberSets(tx, we.id, now);
+      if (setRowsOf(tx, we.id).length === 0) {
+        tx.delete(workoutExercises).where(eq(workoutExercises.id, we.id)).run();
+      }
+    }
+    renumberExercises(tx, id, now);
+
+    const remaining = exerciseRowsOf(tx, id).reduce((n, we) => n + setRowsOf(tx, we.id).length, 0);
+    if (remaining === 0) {
+      tx.delete(workouts).where(eq(workouts.id, id)).run();
+      return;
+    }
+    tx.update(workouts).set({ finishedAt: now, updatedAt: now }).where(eq(workouts.id, id)).run();
+  });
+}
+
+/** Hard-deletes an active workout. Finished workouts go through deleteWorkout. */
+export function discardWorkout(db: Db, id: string): void {
+  const w = workoutRow(db, id);
+  if (!w) throw new Error(`Workout not found: ${id}`);
+  if (w.finishedAt !== null) throw new Error('cannot discard a finished workout; use deleteWorkout');
+  db.delete(workouts).where(eq(workouts.id, id)).run();
+}
+
+/** Hard delete with cascade. Stored PRs are not recomputed here. */
+export function deleteWorkout(db: Db, id: string): void {
+  db.delete(workouts).where(eq(workouts.id, id)).run();
+}
+
+/**
+ * Completed, non-warm-up sets of the most recent finished workout that contains this exercise
+ * (other than `excludeWorkoutId`), in position order.
+ */
+export function lastSessionSets(db: Db, exerciseId: string, excludeWorkoutId?: string): SetValues[] {
+  const conditions: SQL[] = [isNotNull(workouts.finishedAt), eq(workoutExercises.exerciseId, exerciseId)];
+  if (excludeWorkoutId) conditions.push(ne(workouts.id, excludeWorkoutId));
+  const we = db
+    .select({ id: workoutExercises.id })
+    .from(workoutExercises)
+    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
+    .where(and(...conditions))
+    .orderBy(desc(workouts.finishedAt), asc(workoutExercises.position))
+    .limit(1)
+    .get();
+  if (!we) return [];
+  return setRowsOf(db, we.id)
+    .filter((s) => s.completed && s.setType !== 'warmup')
+    .map(valuesOf);
+}
+
+export function listWorkouts(db: Db, limit: number, before?: number): Workout[] {
+  const conditions: SQL[] = [isNotNull(workouts.finishedAt)];
+  if (before !== undefined) conditions.push(lt(workouts.startedAt, before));
+  return db
+    .select()
+    .from(workouts)
+    .where(and(...conditions))
+    .orderBy(desc(workouts.startedAt))
+    .limit(limit)
+    .all()
+    .map((row) => loadWorkout(db, row));
+}
+
+/**
+ * Rewrites stored PRs for one exercise from its finished history, in completion order.
+ * Warm-ups get no PRs. Only rows whose PRs change are written.
+ */
+export function recomputePrs(db: Db, exerciseId: string): void {
+  db.transaction((tx) => recomputePrsWith(tx, exerciseId, Date.now()));
+}
+
+function recomputePrsWith(db: Db, exerciseId: string, now: number): void {
+  const exercise = getExercise(db, exerciseId);
+  if (!exercise) throw new Error(`Exercise not found: ${exerciseId}`);
+
+  const rows = db
+    .select({ set: workoutSets, workoutId: workoutExercises.workoutId })
+    .from(workoutSets)
+    .innerJoin(workoutExercises, eq(workoutSets.workoutExerciseId, workoutExercises.id))
+    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
+    .where(
+      and(
+        eq(workoutExercises.exerciseId, exerciseId),
+        eq(workoutSets.completed, true),
+        isNotNull(workouts.finishedAt),
+      ),
+    )
+    .orderBy(asc(workoutSets.completedAt))
+    .all();
+
+  const scored = rows.filter((r) => r.set.setType !== 'warmup');
+  const kinds = computePrsForHistory(exercise.type, scored.map((r) => valuesOf(r.set)));
+  const next = new Map<string, PrKind[]>();
+  scored.forEach((r, i) => next.set(r.set.id, kinds[i]));
+
+  for (const { set, workoutId } of rows) {
+    const prs = next.get(set.id) ?? [];
+    if (sameKinds(prs, set.prs)) continue;
+    db.update(workoutSets).set({ prs, updatedAt: now }).where(eq(workoutSets.id, set.id)).run();
+    touchWorkout(db, workoutId, now);
+  }
+}
+
+export function workoutStats(w: Workout): { volumeKg: number; sets: number; prs: number } {
+  let volumeKg = 0;
+  let sets = 0;
+  let prs = 0;
+  for (const ex of w.exercises) {
+    for (const s of ex.sets) {
+      if (!s.completed) continue;
+      sets += 1;
+      volumeKg += setVolumeKg(ex.exercise.type, s);
+      if (s.prs.length > 0) prs += 1;
+    }
+  }
+  return { volumeKg, sets, prs };
+}
