@@ -11,6 +11,7 @@ import {
   completeSet,
   discardWorkout,
   finishWorkout,
+  getWorkout,
   lastSessionSets,
   removeExercise,
   removeSet,
@@ -22,6 +23,7 @@ import {
   type WSet,
   type Workout,
 } from '../src/db/repos/workouts';
+import { routineFromWorkout } from '../src/db/repos/routines';
 import { previousFor } from '../src/domain/prefill';
 import { DialSheet, nextDialTab } from '../src/dial/DialSheet';
 import { nextFocus, shouldStartRest, type Focus, type FlowExercise } from '../src/domain/supersetFlow';
@@ -74,6 +76,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const [dialPrev, setDialPrev] = useState<SetValues | null>(null);
   const [menu, setMenu] = useState<{ title: string; actions: MenuAction[] } | null>(null);
   const [restBarHeight, setRestBarHeight] = useState(0);
+  // Set when a workout is finished and still has logged sets: the summary offers to save it as a routine.
+  const [summary, setSummary] = useState<{ workoutId: string; name: string } | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -98,6 +102,28 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
       });
     }, [db, takePick, act]),
   );
+
+  if (!workout && summary) {
+    // The workout is finished, so the store is empty. Only the summary menu is shown until the user picks an option.
+    return (
+      <Backdrop>
+        <ActionMenu
+          visible
+          title="WORKOUT DONE"
+          testID="finish-summary"
+          actions={[
+            {
+              label: 'Save as routine',
+              // The menu calls onClose (back) before this, so the save runs as the screen closes.
+              onPress: () => routineFromWorkout(db, summary.workoutId, summary.name.trim() || 'Routine'),
+            },
+            { label: 'Done', onPress: () => {} },
+          ]}
+          onClose={() => router.back()}
+        />
+      </Backdrop>
+    );
+  }
 
   if (!workout) {
     return (
@@ -217,7 +243,13 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     act(db, (d) => finishWorkout(d, id, Date.now()));
     useRest.getState().skip(db);
     setFocus(null);
-    router.back();
+    // finishWorkout deletes a workout with nothing completed, so only a kept one gets the summary.
+    const finished = getWorkout(db, id);
+    if (!finished) {
+      router.back();
+      return;
+    }
+    setSummary({ workoutId: id, name: finished.name });
   };
 
   const discard = () => {

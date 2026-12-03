@@ -7,6 +7,7 @@ import type { PrKind, SetType, SetValues } from '../../domain/types';
 import type { Db } from '../client';
 import { workoutExercises, workouts, workoutSets } from '../schema';
 import { getExercise, type Exercise } from './exercises';
+import { getRoutine } from './routines';
 
 export interface WSet extends SetValues {
   id: string;
@@ -136,29 +137,20 @@ function renumberSets(db: Db, workoutExerciseId: string, now: number): void {
   });
 }
 
-/** Inserts a pre-filled, uncompleted set at `position` and returns its id. */
-function insertPrefilledSet(
-  db: Db,
-  we: ExerciseRow,
-  position: number,
-  previous: SetValues | null,
-  now: number,
-): string {
-  // The new set is a working set, so its ordinal is the count of working sets already logged.
-  const ordinal = setRowsOf(db, we.id).filter((s) => s.setType !== 'warmup').length;
-  const pre = prefillSet(ordinal, lastSessionSets(db, we.exerciseId, we.workoutId), [], previous);
+/** Inserts an uncompleted set with the given values at `position` and returns its id. */
+function insertSet(db: Db, we: ExerciseRow, position: number, values: SetValues, setType: SetType, now: number): string {
   const id = randomUUID();
   db.insert(workoutSets)
     .values({
       id,
       workoutExerciseId: we.id,
       position,
-      setType: 'normal',
-      kg: pre.kg,
-      reps: pre.reps,
+      setType,
+      kg: values.kg,
+      reps: values.reps,
       rpe: null,
-      durationSec: pre.durationSec,
-      distanceM: pre.distanceM,
+      durationSec: values.durationSec,
+      distanceM: values.distanceM,
       completed: false,
       completedAt: null,
       prs: [],
@@ -167,6 +159,25 @@ function insertPrefilledSet(
     })
     .run();
   return id;
+}
+
+/**
+ * Inserts a working set pre-filled at `position` and returns its id. `routineTargets` are the
+ * routine's working targets (warm-ups left out), indexed by working ordinal.
+ */
+function insertPrefilledSet(
+  db: Db,
+  we: ExerciseRow,
+  position: number,
+  previous: SetValues | null,
+  now: number,
+  setType: SetType = 'normal',
+  routineTargets: SetValues[] = [],
+): string {
+  // The new set is a working set, so its ordinal is the count of working sets already logged.
+  const ordinal = setRowsOf(db, we.id).filter((s) => s.setType !== 'warmup').length;
+  const pre = prefillSet(ordinal, lastSessionSets(db, we.exerciseId, we.workoutId), routineTargets, previous);
+  return insertSet(db, we, position, pre, setType, now);
 }
 
 /** Completed, non-warm-up sets of one exercise that count as history for PR checks. */
@@ -221,6 +232,69 @@ export function startWorkout(db: Db, from: { name?: string }, now: number): Work
         updatedAt: now,
       })
       .run();
+    return loadWorkout(tx, workoutRow(tx, id)!);
+  });
+}
+
+/**
+ * Starts a workout from a routine: its exercises, groups and rest, with one set per routine target.
+ * A set's values follow prefillSet (last session, then the routine target, then the previous set).
+ * A warm-up target keeps its own values, since warm-ups never take history or routine values.
+ * An exercise with no targets gets one blank pre-filled set, as addExercise does.
+ */
+export function startWorkoutFromRoutine(db: Db, routineId: string, now: number): Workout {
+  return db.transaction((tx) => {
+    const active = tx.select({ id: workouts.id }).from(workouts).where(isNull(workouts.finishedAt)).get();
+    if (active) throw new Error('active workout exists');
+    const routine = getRoutine(tx, routineId);
+    if (!routine) throw new Error(`Routine not found: ${routineId}`);
+
+    const id = randomUUID();
+    tx.insert(workouts)
+      .values({
+        id,
+        routineId: routine.id,
+        name: routine.name,
+        startedAt: now,
+        finishedAt: null,
+        note: '',
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+
+    routine.exercises.forEach((re, i) => {
+      const weId = randomUUID();
+      tx.insert(workoutExercises)
+        .values({
+          id: weId,
+          workoutId: id,
+          exerciseId: re.exercise.id,
+          position: i,
+          supersetGroup: re.supersetGroup,
+          restSec: re.restSec,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      const we = exerciseRow(tx, weId);
+      const working = re.targets.filter((t) => t.setType !== 'warmup');
+
+      if (re.targets.length === 0) {
+        insertPrefilledSet(tx, we, 0, null, now);
+        return;
+      }
+      let previous: SetValues | null = null;
+      re.targets.forEach((t, position) => {
+        const setId =
+          t.setType === 'warmup'
+            ? insertSet(tx, we, position, t, 'warmup', now)
+            : insertPrefilledSet(tx, we, position, previous, now, t.setType, working);
+        previous = valuesOf(setRow(tx, setId));
+      });
+    });
+
+    touchWorkout(tx, id, now);
     return loadWorkout(tx, workoutRow(tx, id)!);
   });
 }
