@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ProgressScreen from '../../app/(tabs)/progress';
@@ -129,15 +129,22 @@ describe('exercise progress screen', () => {
     expect(within(screen.getByTestId('record-best')).getByText('100')).toBeTruthy();
   });
 
-  test('switching the metric chip updates the records shown', async () => {
+  test('switching the metric chip changes the chart data', async () => {
     const db = freshDb();
-    finishedBench(db, at(2026, 9, 9), BENCH, [[100, 5]]); // volume 500
+    finishedBench(db, at(2026, 9, 9), BENCH, [[100, 5]]); // best 100, volume 500
     mockParams = { exerciseId: BENCH };
 
     await render(wrap(db, <ExerciseProgressScreen />));
-    fireEvent.press(screen.getByTestId('metric-volume'));
+    // The chart is labelled with the metric it plots. The default is BEST.
+    expect(screen.getByLabelText('BEST chart')).toBeTruthy();
+    expect(screen.queryByLabelText('VOLUME chart')).toBeNull();
 
-    expect(within(screen.getByTestId('record-volume')).getByText('500')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('metric-volume'));
+    });
+
+    expect(screen.getByLabelText('VOLUME chart')).toBeTruthy();
+    expect(screen.queryByLabelText('BEST chart')).toBeNull();
   });
 
   test('shows an empty state when the exercise has no finished workouts', async () => {

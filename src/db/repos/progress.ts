@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, isNotNull, lt, ne } from 'drizzle-orm';
 import { e1rm, pace, setVolumeKg } from '../../domain/metrics';
 import type { ExerciseType, SetValues, Unit } from '../../domain/types';
-import { distanceFromM, fromKg } from '../../domain/units';
+import { distanceFromM, formatDuration, fromKg } from '../../domain/units';
 import type { Db } from '../client';
 import { exercises, workoutExercises, workoutSets, workouts } from '../schema';
 import { getExercise } from './exercises';
@@ -278,13 +278,8 @@ export function formatDisplay(metric: Metric, v: number): string {
     case 'reps':
       return String(Math.round(v));
     case 'duration':
-    case 'pace': {
-      const total = Math.round(v);
-      const h = Math.floor(total / 3600);
-      const m = Math.floor((total % 3600) / 60);
-      const s = String(total % 60).padStart(2, '0');
-      return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-    }
+    case 'pace':
+      return formatDuration(v);
     default:
       return trim(v);
   }

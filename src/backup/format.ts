@@ -75,6 +75,50 @@ export function buildBackup(db: Db, now: number): BackupV1 {
   };
 }
 
+function isFiniteNum(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+type FieldKind = 'text' | 'textN' | 'num' | 'numN' | 'bool' | 'arr';
+type TableKey = (typeof TABLE_KEYS)[number];
+
+/** Column kinds per table, from src/db/schema.ts. Every column is listed. */
+const ROW_SHAPES: Record<TableKey, Record<string, FieldKind>> = {
+  exercises: { name: 'text', type: 'text', equipment: 'text', muscle: 'text', isCustom: 'bool', restSec: 'numN', createdAt: 'num', updatedAt: 'num', deletedAt: 'numN' },
+  routines: { name: 'text', position: 'num', createdAt: 'num', updatedAt: 'num', deletedAt: 'numN' },
+  routineExercises: { routineId: 'text', exerciseId: 'text', position: 'num', supersetGroup: 'textN', restSec: 'numN', createdAt: 'num', updatedAt: 'num' },
+  routineSets: { routineExerciseId: 'text', position: 'num', setType: 'text', kg: 'numN', reps: 'numN', durationSec: 'numN', distanceM: 'numN', createdAt: 'num', updatedAt: 'num' },
+  workouts: { routineId: 'textN', name: 'text', startedAt: 'num', finishedAt: 'num', note: 'text', createdAt: 'num', updatedAt: 'num' },
+  workoutExercises: { workoutId: 'text', exerciseId: 'text', position: 'num', supersetGroup: 'textN', restSec: 'numN', createdAt: 'num', updatedAt: 'num' },
+  workoutSets: { workoutExerciseId: 'text', position: 'num', setType: 'text', kg: 'numN', reps: 'numN', rpe: 'numN', durationSec: 'numN', distanceM: 'numN', completed: 'bool', completedAt: 'numN', prs: 'arr', createdAt: 'num', updatedAt: 'num' },
+};
+
+function kindOk(kind: FieldKind, v: unknown): boolean {
+  switch (kind) {
+    case 'text':
+      return typeof v === 'string';
+    case 'textN':
+      return v === null || typeof v === 'string';
+    case 'num':
+      return isFiniteNum(v);
+    case 'numN':
+      return v === null || isFiniteNum(v);
+    case 'bool':
+      return typeof v === 'boolean';
+    case 'arr':
+      return Array.isArray(v);
+  }
+}
+
+/** First problem with a row, or null. A backup holds finished workouts only: buildBackup never writes an unfinished one. */
+function checkRow(key: TableKey, row: Row): string | null {
+  if (key === 'workouts' && row.finishedAt === null) return 'Backup contains an unfinished workout.';
+  for (const [field, kind] of Object.entries(ROW_SHAPES[key])) {
+    if (!kindOk(kind, row[field])) return `Backup ${key} row ${row.id} has an invalid ${field}.`;
+  }
+  return null;
+}
+
 export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -92,11 +136,11 @@ function parseSettings(value: unknown): Settings | string {
     out.unit = value.unit;
   }
   if (value.defaultRestSec !== undefined) {
-    if (typeof value.defaultRestSec !== 'number' || !(value.defaultRestSec > 0)) return 'Backup has an invalid rest time.';
+    if (!isFiniteNum(value.defaultRestSec) || value.defaultRestSec <= 0) return 'Backup has an invalid rest time.';
     out.defaultRestSec = value.defaultRestSec;
   }
   if (value.plateStepKg !== undefined) {
-    if (typeof value.plateStepKg !== 'number' || !(value.plateStepKg > 0)) return 'Backup has an invalid plate step.';
+    if (!isFiniteNum(value.plateStepKg) || value.plateStepKg <= 0) return 'Backup has an invalid plate step.';
     out.plateStepKg = value.plateStepKg;
   }
   if (value.haptics !== undefined) {
@@ -121,7 +165,7 @@ export function parseBackup(text: string): ParseResult {
   if (raw.version !== BACKUP_VERSION) {
     return fail(`Unsupported backup version ${String(raw.version)}. This app reads version ${BACKUP_VERSION}.`);
   }
-  if (typeof raw.exportedAt !== 'number') return fail('Backup is missing exportedAt.');
+  if (!isFiniteNum(raw.exportedAt)) return fail('Backup is missing exportedAt.');
 
   const settingsOrError = parseSettings(raw.settings);
   if (typeof settingsOrError === 'string') return fail(settingsOrError);
@@ -132,6 +176,8 @@ export function parseBackup(text: string): ParseResult {
     if (!Array.isArray(rows)) return fail(`Backup is missing ${key}.`);
     for (const row of rows) {
       if (!isObject(row) || typeof row.id !== 'string') return fail(`Backup ${key} has a row without an id.`);
+      const problem = checkRow(key, row as Row);
+      if (problem) return fail(problem);
     }
     const ids = new Set((rows as Row[]).map((r) => r.id));
     if (ids.size !== rows.length) return fail(`Backup ${key} has duplicate ids.`);

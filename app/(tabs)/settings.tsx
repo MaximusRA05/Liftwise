@@ -26,7 +26,8 @@ const MIN_REST_SEC = 5;
 
 /** Picks a backup file and returns its validated contents, or null when the user cancels. Throws on an invalid file. */
 async function pickBackup(): Promise<BackupV1 | null> {
-  const result = await getDocumentAsync({ type: 'application/json', copyToCacheDirectory: true });
+  // Any type: Android providers often report a saved .json as octet-stream. parseBackup rejects a wrong file.
+  const result = await getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
   if (result.canceled) return null;
   const text = await new File(result.assets[0].uri).text();
   const parsed = parseBackup(text);

@@ -116,13 +116,15 @@ export default function ExerciseProgressScreen() {
               No data for this metric yet. Finish a workout with this exercise and it shows up here.
             </Text>
           ) : (
-            <LineChart
-              data={activePoints}
-              unitLabel={metricUnitLabel(active, unit)}
-              width={chartWidth}
-              height={CHART_HEIGHT}
-              formatValue={(v) => formatDisplay(active, v)}
-            />
+            <View testID="progress-chart" accessible accessibilityLabel={`${METRIC_LABEL[active]} chart`}>
+              <LineChart
+                data={activePoints}
+                unitLabel={metricUnitLabel(active, unit)}
+                width={chartWidth}
+                height={CHART_HEIGHT}
+                formatValue={(v) => formatDisplay(active, v)}
+              />
+            </View>
           )}
         </Glass>
 

@@ -130,3 +130,54 @@ describe('workoutsCsv', () => {
     expect(lines[1]).toBe(`${local},"Push, day",Bench Press (Barbell),1,normal,102.06,5,,,`);
   });
 });
+
+describe('parseBackup row validation', () => {
+  /** Parsed backup JSON from a db with one finished workout, for editing in a test. */
+  function editable(): Record<string, any> {
+    return plain(buildBackup(withOneWorkout(), 5000)) as Record<string, any>;
+  }
+
+  test('rejects an unfinished workout and leaves data untouched', () => {
+    const db = withOneWorkout();
+    const before = plain(buildBackup(db, 5000));
+    const backup = editable();
+    backup.workouts[0].finishedAt = null;
+
+    const r = parseBackup(JSON.stringify(backup));
+
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/unfinished/);
+    expect(listWorkouts(db, 10)).toHaveLength(1);
+    expect(plain(buildBackup(db, 5000))).toEqual(before);
+  });
+
+  test('rejects a string where a number belongs', () => {
+    const backup = editable();
+    backup.workoutSets[0].kg = '100';
+    const r = parseBackup(JSON.stringify(backup));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/kg/);
+  });
+
+  test('rejects a string timestamp', () => {
+    const backup = editable();
+    backup.workouts[0].startedAt = '1000';
+    expect(parseBackup(JSON.stringify(backup)).ok).toBe(false);
+  });
+
+  test('rejects null where the column is not nullable', () => {
+    const backup = editable();
+    backup.workoutSets[0].createdAt = null;
+    expect(parseBackup(JSON.stringify(backup)).ok).toBe(false);
+  });
+
+  test('rejects a non-boolean completed flag', () => {
+    const backup = editable();
+    backup.workoutSets[0].completed = 1;
+    expect(parseBackup(JSON.stringify(backup)).ok).toBe(false);
+  });
+
+  test('a clean backup still passes', () => {
+    expect(parseBackup(JSON.stringify(editable())).ok).toBe(true);
+  });
+});
