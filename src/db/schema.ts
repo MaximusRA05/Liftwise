@@ -38,6 +38,8 @@ export const routineExercises = sqliteTable(
     position: integer('position').notNull(),
     supersetGroup: text('supersetGroup'),
     restSec: integer('restSec'),
+    createdAt: integer('createdAt').notNull(),
+    updatedAt: integer('updatedAt').notNull(),
   },
   (t) => [
     index('routineExercises_routineId_idx').on(t.routineId),
@@ -58,6 +60,8 @@ export const routineSets = sqliteTable(
     reps: integer('reps'),
     durationSec: integer('durationSec'),
     distanceM: real('distanceM'),
+    createdAt: integer('createdAt').notNull(),
+    updatedAt: integer('updatedAt').notNull(),
   },
   (t) => [index('routineSets_routineExerciseId_idx').on(t.routineExerciseId)],
 );
@@ -94,6 +98,8 @@ export const workoutExercises = sqliteTable(
     position: integer('position').notNull(),
     supersetGroup: text('supersetGroup'),
     restSec: integer('restSec'),
+    createdAt: integer('createdAt').notNull(),
+    updatedAt: integer('updatedAt').notNull(),
   },
   (t) => [
     index('workoutExercises_workoutId_idx').on(t.workoutId),
@@ -118,6 +124,8 @@ export const workoutSets = sqliteTable(
     completed: integer('completed', { mode: 'boolean' }).notNull().default(false),
     completedAt: integer('completedAt'),
     prs: text('prs', { mode: 'json' }).$type<PrKind[]>().notNull().default([]),
+    createdAt: integer('createdAt').notNull(),
+    updatedAt: integer('updatedAt').notNull(),
   },
   (t) => [index('workoutSets_workoutExerciseId_idx').on(t.workoutExerciseId)],
 );
@@ -125,4 +133,5 @@ export const workoutSets = sqliteTable(
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(), // JSON-encoded
+  updatedAt: integer('updatedAt').notNull(),
 });

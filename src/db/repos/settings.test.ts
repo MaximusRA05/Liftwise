@@ -19,7 +19,15 @@ describe('settings repo', () => {
 
   test('ignores unknown stored keys', () => {
     const db = createTestDb();
-    db.insert(settings).values({ key: 'activeRest', value: JSON.stringify({ x: 1 }) }).run();
+    db.insert(settings).values({ key: 'activeRest', value: JSON.stringify({ x: 1 }), updatedAt: 1 }).run();
     expect(getSettings(db)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  test('a corrupt stored value falls back to the default for that key', () => {
+    const db = createTestDb();
+    db.insert(settings).values({ key: 'haptics', value: '{not json', updatedAt: 1 }).run();
+    db.insert(settings).values({ key: 'unit', value: '"lb"', updatedAt: 1 }).run();
+    expect(() => getSettings(db)).not.toThrow();
+    expect(getSettings(db)).toEqual({ ...DEFAULT_SETTINGS, unit: 'lb' });
   });
 });

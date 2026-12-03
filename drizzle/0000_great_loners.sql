@@ -18,6 +18,8 @@ CREATE TABLE `routineExercises` (
 	`position` integer NOT NULL,
 	`supersetGroup` text,
 	`restSec` integer,
+	`createdAt` integer NOT NULL,
+	`updatedAt` integer NOT NULL,
 	FOREIGN KEY (`routineId`) REFERENCES `routines`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`exerciseId`) REFERENCES `exercises`(`id`) ON UPDATE no action ON DELETE no action
 );
@@ -33,6 +35,8 @@ CREATE TABLE `routineSets` (
 	`reps` integer,
 	`durationSec` integer,
 	`distanceM` real,
+	`createdAt` integer NOT NULL,
+	`updatedAt` integer NOT NULL,
 	FOREIGN KEY (`routineExerciseId`) REFERENCES `routineExercises`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
@@ -48,7 +52,8 @@ CREATE TABLE `routines` (
 --> statement-breakpoint
 CREATE TABLE `settings` (
 	`key` text PRIMARY KEY NOT NULL,
-	`value` text NOT NULL
+	`value` text NOT NULL,
+	`updatedAt` integer NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `workoutExercises` (
@@ -58,6 +63,8 @@ CREATE TABLE `workoutExercises` (
 	`position` integer NOT NULL,
 	`supersetGroup` text,
 	`restSec` integer,
+	`createdAt` integer NOT NULL,
+	`updatedAt` integer NOT NULL,
 	FOREIGN KEY (`workoutId`) REFERENCES `workouts`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`exerciseId`) REFERENCES `exercises`(`id`) ON UPDATE no action ON DELETE no action
 );
@@ -77,6 +84,8 @@ CREATE TABLE `workoutSets` (
 	`completed` integer DEFAULT false NOT NULL,
 	`completedAt` integer,
 	`prs` text DEFAULT '[]' NOT NULL,
+	`createdAt` integer NOT NULL,
+	`updatedAt` integer NOT NULL,
 	FOREIGN KEY (`workoutExerciseId`) REFERENCES `workoutExercises`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint

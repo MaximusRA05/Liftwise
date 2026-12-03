@@ -12,24 +12,51 @@ import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 import { titanium } from '../src/theme/titanium';
-import { openDb } from '../src/db/client';
+import { openDb, type Db } from '../src/db/client';
 import { DbProvider } from '../src/db/DbProvider';
 import migrations from '../drizzle/migrations';
 
-function MigrationError({ message }: { message: string }) {
+function ErrorScreen({ title, message }: { title: string; message: string }) {
   const theme = useTheme();
   return (
     <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: theme.color.bg }}>
-      <Text style={{ color: theme.color.text, fontFamily: theme.font.ui }}>
-        Database setup failed: {message}
-      </Text>
+      <Text style={{ color: theme.color.text, fontFamily: theme.font.uiBold, marginBottom: 8 }}>{title}</Text>
+      <Text style={{ color: theme.color.textDim, fontFamily: theme.font.ui }}>{message}</Text>
     </View>
   );
 }
 
-export default function RootLayout() {
-  const [db] = useState(() => openDb());
+// Runs migrations against the opened database. Renders nothing until they succeed,
+// so no screen ever reads an unmigrated schema.
+function MigratedApp({ db }: { db: Db }) {
   const migration = useMigrations(db, migrations);
+
+  if (migration.error) {
+    return (
+      <ThemeProvider theme={titanium}>
+        <ErrorScreen title="Database migration failed" message={migration.error.message} />
+      </ThemeProvider>
+    );
+  }
+  if (!migration.success) return null;
+
+  return (
+    <DbProvider db={db}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+    </DbProvider>
+  );
+}
+
+export default function RootLayout() {
+  const [opened] = useState<{ db: Db } | { error: Error }>(() => {
+    try {
+      return { db: openDb() };
+    } catch (e) {
+      return { error: e instanceof Error ? e : new Error(String(e)) };
+    }
+  });
 
   const [loaded, error] = useFonts({
     BarlowCondensed_700Bold,
@@ -43,16 +70,13 @@ export default function RootLayout() {
     if (error) console.warn('Font load failed; using system fonts', error);
   }, [error]);
 
-  if (migration.error) {
+  if ('error' in opened) {
     return (
       <ThemeProvider theme={titanium}>
-        <MigrationError message={migration.error.message} />
+        <ErrorScreen title="Could not open the database" message={opened.error.message} />
       </ThemeProvider>
     );
   }
-
-  // Render nothing until migrations have run, so no screen ever reads an unmigrated schema.
-  if (!migration.success) return null;
 
   // Continue on font error so the app never hangs; the theme falls back to system fonts.
   if (!loaded && !error) return null;
@@ -60,11 +84,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider theme={titanium}>
-        <DbProvider db={db}>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-          </Stack>
-        </DbProvider>
+        <MigratedApp db={opened.db} />
       </ThemeProvider>
     </GestureHandlerRootView>
   );

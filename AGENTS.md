@@ -12,6 +12,8 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 
+better-sqlite3 is pinned to 12.11.1 (test-only); 13.x segfaults on Windows/Node 22.12.
+
 ```bash
 npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
 npx expo start              # start the dev server
