@@ -10,6 +10,8 @@ import { getExercise } from '../db/repos/exercises';
 import { seedExercises } from '../db/seed';
 import { createTestDb } from '../db/testDb';
 import { usePickStore } from '../exercises/pickStore';
+import { updateSettings } from '../db/repos/settings';
+import { toKg } from '../domain/units';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
 
@@ -104,5 +106,72 @@ describe('routine editor', () => {
     expect(listRoutines(db)).toEqual([]);
     expect(getRoutine(db, saved.id)).toBeNull();
     expect(mockRouter.back).toHaveBeenCalled();
+  });
+});
+
+describe('routine editor keeps stored values at full precision', () => {
+  const DISTANCE = 'bicycling';
+
+  test('saving without editing leaves kg (lb mode) and distance exactly as stored', async () => {
+    const db = freshDb();
+    updateSettings(db, { unit: 'lb' });
+    const saved = saveRoutine(db, {
+      name: 'Precise',
+      exercises: [
+        {
+          id: 'a',
+          exercise: getExercise(db, BENCH)!,
+          position: 0,
+          supersetGroup: null,
+          restSec: null,
+          targets: [{ setType: 'normal', kg: 102.0583, reps: 8, rpe: null, durationSec: null, distanceM: null }],
+        },
+        {
+          id: 'b',
+          exercise: getExercise(db, DISTANCE)!,
+          position: 1,
+          supersetGroup: null,
+          restSec: null,
+          targets: [{ setType: 'normal', kg: null, reps: null, rpe: null, durationSec: 1500, distanceM: 5123 }],
+        },
+      ],
+    });
+    mockParams = { id: saved.id };
+    await renderEditor(db);
+
+    await fireEvent.press(screen.getByTestId('routine-save'));
+
+    const [routine] = listRoutines(db);
+    expect(routine.exercises[0].targets[0].kg).toBe(102.0583);
+    expect(routine.exercises[1].targets[0].distanceM).toBe(5123);
+    expect(routine.exercises[1].targets[0].durationSec).toBe(1500);
+  });
+
+  test('editing a kg value in lb mode stores toKg(value, lb)', async () => {
+    const db = freshDb();
+    updateSettings(db, { unit: 'lb' });
+    const saved = saveRoutine(db, {
+      name: 'Edit',
+      exercises: [
+        {
+          id: 'a',
+          exercise: getExercise(db, BENCH)!,
+          position: 0,
+          supersetGroup: null,
+          restSec: null,
+          targets: [{ setType: 'normal', kg: 102.0583, reps: 8, rpe: null, durationSec: null, distanceM: null }],
+        },
+      ],
+    });
+    mockParams = { id: saved.id };
+    await renderEditor(db);
+
+    await fireEvent.changeText(screen.getAllByTestId(/^target-.*-0-kg$/)[0], '100');
+    await fireEvent.press(screen.getByTestId('routine-save'));
+
+    const [routine] = listRoutines(db);
+    expect(routine.exercises[0].targets[0].kg).toBe(toKg(100, 'lb'));
+    // An untouched field of the same set keeps its stored value.
+    expect(routine.exercises[0].targets[0].reps).toBe(8);
   });
 });

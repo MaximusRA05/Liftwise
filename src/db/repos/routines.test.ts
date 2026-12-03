@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { createTestDb } from '../testDb';
 import { seedExercises } from '../seed';
 import type { Db } from '../client';
-import { routineExercises, routineSets, workoutExercises, workouts } from '../schema';
+import { routineExercises, routines, routineSets, workoutExercises, workouts } from '../schema';
 import type { SetType, SetValues } from '../../domain/types';
 import { getExercise } from './exercises';
 import {
@@ -167,7 +167,7 @@ describe('routine repository', () => {
     expect(listRoutines(db).map((r) => r.position)).toEqual([0, 1, 2]);
   });
 
-  test('delete is soft, hides the routine, and clears workouts.routineId', () => {
+  test('delete is soft: hides the routine but leaves workout history intact', () => {
     const db = freshDb();
     const routine = pushDay(db);
     const done = startWorkoutFromRoutine(db, routine.id, 3000);
@@ -179,10 +179,11 @@ describe('routine repository', () => {
 
     expect(listRoutines(db)).toEqual([]);
     expect(getRoutine(db, routine.id)).toBeNull();
-    expect(getWorkout(db, done.id)?.routineId).toBeNull();
-    // The row is still there (soft delete), so the list and the id stay stable.
-    const row = db.select().from(workouts).where(eq(workouts.id, done.id)).get();
-    expect(row).toBeDefined();
+    // The workout still points at the routine: history is not rewritten by a soft delete.
+    expect(getWorkout(db, done.id)?.routineId).toBe(routine.id);
+    // The row is still there (soft delete).
+    const row = db.select().from(routines).where(eq(routines.id, routine.id)).get();
+    expect(row?.deletedAt).not.toBeNull();
   });
 
   test('saving a deleted routine is refused', () => {

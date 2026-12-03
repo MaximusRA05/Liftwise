@@ -26,10 +26,18 @@ const PICK_TARGET = 'routine-editor';
 /** The fields a routine target can hold. RPE is for the live log only. */
 type TargetField = 'kg' | 'reps' | 'durationSec' | 'distanceM';
 
-/** Form state is kept as text so a half-typed value ("2.") is not rewritten while typing. */
+/**
+ * A target field. `stored` is the saved number (kg, m, s or a count) at full precision. `text` is set only
+ * once the user edits the field, so an untouched value is saved exactly as it was loaded.
+ */
+interface FieldValue {
+  stored: number | null;
+  text: string | null;
+}
+
 interface DraftSet {
   setType: SetType;
-  values: Record<TargetField, string>;
+  values: Record<TargetField, FieldValue>;
 }
 
 interface DraftExercise {
@@ -53,7 +61,7 @@ export default function RoutineEditorScreen() {
 
   const [routine] = useState(() => (isNew ? null : getRoutine(db, id)));
   const [name, setName] = useState(routine?.name ?? '');
-  const [draft, setDraft] = useState<DraftExercise[]>(() => (routine ? routine.exercises.map(draftFromRoutine(unit)) : []));
+  const [draft, setDraft] = useState<DraftExercise[]>(() => (routine ? routine.exercises.map(draftFromRoutine()) : []));
   const [selected, setSelected] = useState<string[]>([]);
 
   // Exercises chosen in the picker are appended when this screen regains focus.
@@ -236,7 +244,9 @@ function ExerciseCard({
   const setValue = (setIndex: number, field: TargetField, text: string) =>
     onUpdate((d) => ({
       ...d,
-      sets: d.sets.map((s, i) => (i === setIndex ? { ...s, values: { ...s.values, [field]: text } } : s)),
+      sets: d.sets.map((s, i) =>
+        i === setIndex ? { ...s, values: { ...s.values, [field]: { stored: s.values[field].stored, text } } } : s,
+      ),
     }));
   const addSet = () => onUpdate((d) => ({ ...d, sets: [...d.sets, emptySet()] }));
   const removeSet = (setIndex: number) => onUpdate((d) => ({ ...d, sets: d.sets.filter((_, i) => i !== setIndex) }));
@@ -291,7 +301,7 @@ function ExerciseCard({
             <View key={field} style={styles.cell}>
               <NumberField
                 label={`${headerFor(type, field, unit)} for set ${setIndex + 1} of ${draft.exercise.name}`}
-                value={set.values[field]}
+                value={shownText(field, set.values[field], unit)}
                 onChangeText={(text) => setValue(setIndex, field, text)}
                 placeholder="—"
                 testID={`target-${draft.key}-${setIndex}-${field}`}
@@ -395,15 +405,17 @@ function targetFields(type: Exercise['type']): TargetField[] {
   return TYPE_CONFIG[type].fields.filter((f): f is TargetField => f !== 'rpe');
 }
 
+const EMPTY_FIELD: FieldValue = { stored: null, text: null };
+
 function emptySet(setType: SetType = 'normal'): DraftSet {
-  return { setType, values: { kg: '', reps: '', durationSec: '', distanceM: '' } };
+  return { setType, values: { kg: EMPTY_FIELD, reps: EMPTY_FIELD, durationSec: EMPTY_FIELD, distanceM: EMPTY_FIELD } };
 }
 
 function newDraftExercise(exercise: Exercise): DraftExercise {
   return { key: randomUUID(), exercise, group: null, restSec: '', sets: [] };
 }
 
-function draftFromRoutine(unit: Unit): (re: RoutineExercise) => DraftExercise {
+function draftFromRoutine(): (re: RoutineExercise) => DraftExercise {
   return (re) => ({
     key: re.id,
     exercise: re.exercise,
@@ -412,16 +424,21 @@ function draftFromRoutine(unit: Unit): (re: RoutineExercise) => DraftExercise {
     sets: re.targets.map((t) => ({
       setType: t.setType,
       values: {
-        kg: showValue('kg', t.kg, unit),
-        reps: showValue('reps', t.reps, unit),
-        durationSec: showValue('durationSec', t.durationSec, unit),
-        distanceM: showValue('distanceM', t.distanceM, unit),
+        kg: { stored: t.kg, text: null },
+        reps: { stored: t.reps, text: null },
+        durationSec: { stored: t.durationSec, text: null },
+        distanceM: { stored: t.distanceM, text: null },
       },
     })),
   });
 }
 
-/** Stored value to the text shown in the field, in the user's unit. */
+/** The text shown for a field: what the user typed, else the stored value in the user's unit. */
+function shownText(field: TargetField, v: FieldValue, unit: Unit): string {
+  return v.text ?? showValue(field, v.stored, unit);
+}
+
+/** Stored value to the text shown in the field, in the user's unit. Display only: never saved back. */
 function showValue(field: TargetField, stored: number | null, unit: Unit): string {
   if (stored == null) return '';
   const shown = field === 'kg' ? fromKg(stored, unit) : field === 'distanceM' ? distanceFromM(stored, unit) : stored;
@@ -454,12 +471,17 @@ function toRoutineExercise(d: DraftExercise, position: number, unit: Unit): Rout
   };
 }
 
-function targetFieldsValues(values: Record<TargetField, string>, unit: Unit) {
+/** A field's value to save: the untouched stored number, or the typed text converted to storage units. */
+function resolveValue(field: TargetField, v: FieldValue, unit: Unit): number | null {
+  return v.text === null ? v.stored : storeValue(field, v.text, unit);
+}
+
+function targetFieldsValues(values: Record<TargetField, FieldValue>, unit: Unit) {
   return {
-    kg: storeValue('kg', values.kg, unit),
-    reps: storeValue('reps', values.reps, unit),
-    durationSec: storeValue('durationSec', values.durationSec, unit),
-    distanceM: storeValue('distanceM', values.distanceM, unit),
+    kg: resolveValue('kg', values.kg, unit),
+    reps: resolveValue('reps', values.reps, unit),
+    durationSec: resolveValue('durationSec', values.durationSec, unit),
+    distanceM: resolveValue('distanceM', values.distanceM, unit),
   };
 }
 

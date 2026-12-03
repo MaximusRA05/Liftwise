@@ -162,13 +162,13 @@ function writeRoutine(db: Db, r: Omit<Routine, 'id' | 'position'> & { id?: strin
   return loadRoutine(db, liveRow(db, id)!);
 }
 
-/** Soft delete. Workouts that came from the routine keep their sets but lose the link. */
+/**
+ * Soft delete. The routine is hidden from lists and lookups. Workouts that came from it keep their
+ * routineId: workout history is not rewritten.
+ */
 export function deleteRoutine(db: Db, id: string): void {
-  db.transaction((tx) => {
-    const now = Date.now();
-    tx.update(routines).set({ deletedAt: now, updatedAt: now }).where(eq(routines.id, id)).run();
-    tx.update(workouts).set({ routineId: null, updatedAt: now }).where(eq(workouts.routineId, id)).run();
-  });
+  const now = Date.now();
+  db.update(routines).set({ deletedAt: now, updatedAt: now }).where(eq(routines.id, id)).run();
 }
 
 /** `ids` is the full list in its new order; positions become 0..n-1. */

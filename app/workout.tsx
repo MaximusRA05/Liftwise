@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -78,6 +78,19 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const [restBarHeight, setRestBarHeight] = useState(0);
   // Set when a workout is finished and still has logged sets: the summary offers to save it as a routine.
   const [summary, setSummary] = useState<{ workoutId: string; name: string } | null>(null);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  // True once the summary has navigated away or stays on an error. Stops the close-to-leave effect below.
+  const summaryResolved = useRef(false);
+
+  // Dismissing the summary without choosing an option leaves the screen. Choosing one navigates itself,
+  // after its work: ActionMenu calls onClose before the action, so onClose must not navigate.
+  useEffect(() => {
+    if (summary && !summaryOpen && !summaryResolved.current) {
+      summaryResolved.current = true;
+      router.back();
+    }
+  }, [summary, summaryOpen, router]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -104,22 +117,41 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   );
 
   if (!workout && summary) {
-    // The workout is finished, so the store is empty. Only the summary menu is shown until the user picks an option.
+    // The workout is finished, so the store is empty. Only the summary menu (or its error) is shown.
+    const saveAsRoutine = () => {
+      summaryResolved.current = true;
+      try {
+        routineFromWorkout(db, summary.workoutId, summary.name.trim() || 'Routine');
+      } catch (e) {
+        // Stay on screen with the error. The Back button below leaves.
+        setSummaryError(`Could not save the routine: ${e instanceof Error ? e.message : 'unknown error'}`);
+        return;
+      }
+      router.back();
+    };
     return (
       <Backdrop>
+        {summaryError ? (
+          <View style={[styles.empty, { paddingTop: insets.top + 24 }]}>
+            <Text style={{ fontFamily: font.ui, color: color.text, marginBottom: 16 }}>{summaryError}</Text>
+            <GlossButton label="Back" variant="ghost" onPress={() => router.back()} testID="workout-back" />
+          </View>
+        ) : null}
         <ActionMenu
-          visible
+          visible={summaryOpen}
           title="WORKOUT DONE"
           testID="finish-summary"
           actions={[
+            { label: 'Save as routine', onPress: saveAsRoutine },
             {
-              label: 'Save as routine',
-              // The menu calls onClose (back) before this, so the save runs as the screen closes.
-              onPress: () => routineFromWorkout(db, summary.workoutId, summary.name.trim() || 'Routine'),
+              label: 'Done',
+              onPress: () => {
+                summaryResolved.current = true;
+                router.back();
+              },
             },
-            { label: 'Done', onPress: () => {} },
           ]}
-          onClose={() => router.back()}
+          onClose={() => setSummaryOpen(false)}
         />
       </Backdrop>
     );
@@ -250,6 +282,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
       return;
     }
     setSummary({ workoutId: id, name: finished.name });
+    setSummaryOpen(true);
   };
 
   const discard = () => {
