@@ -1,13 +1,7 @@
 import { create } from 'zustand';
 import type { Db } from '../db/client';
 import { getActiveWorkout, startWorkout, type Workout } from '../db/repos/workouts';
-import type { SetField } from '../domain/types';
-
-/** Which set field the dial is editing. Held in memory only. */
-export interface Focus {
-  setId: string;
-  field: SetField;
-}
+import type { Focus } from '../domain/supersetFlow';
 
 interface WorkoutState {
   workout: Workout | null;

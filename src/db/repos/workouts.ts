@@ -354,10 +354,10 @@ export function completeSet(db: Db, setId: string, now: number): WSet {
     }
 
     tx.update(workoutSets)
-      .set({ completed: true, completedAt: now, prs, updatedAt: Date.now() })
+      .set({ completed: true, completedAt: now, prs, updatedAt: now })
       .where(eq(workoutSets.id, setId))
       .run();
-    touchWorkout(tx, we.workoutId, Date.now());
+    touchWorkout(tx, we.workoutId, now);
     return toWSet(setRow(tx, setId));
   });
 }
@@ -371,6 +371,8 @@ export function uncompleteSet(db: Db, setId: string): void {
       .set({ completed: false, completedAt: null, prs: [], updatedAt: now })
       .where(eq(workoutSets.id, setId))
       .run();
+    // Later completed sets may have been PRs only because of this set.
+    recomputePrsWith(tx, we.exerciseId, now);
     touchWorkout(tx, we.workoutId, now);
   });
 }
@@ -453,8 +455,9 @@ export function listWorkouts(db: Db, limit: number, before?: number): Workout[] 
 }
 
 /**
- * Rewrites stored PRs for one exercise from its finished history, in completion order.
- * Warm-ups get no PRs. Only rows whose PRs change are written.
+ * Rewrites stored PRs for one exercise from its history, in completion order.
+ * Covers finished workouts and the active workout; the active workout's sets come after
+ * all finished ones. Warm-ups get no PRs. Only rows whose PRs change are written.
  */
 export function recomputePrs(db: Db, exerciseId: string): void {
   db.transaction((tx) => recomputePrsWith(tx, exerciseId, Date.now()));
@@ -464,20 +467,20 @@ function recomputePrsWith(db: Db, exerciseId: string, now: number): void {
   const exercise = getExercise(db, exerciseId);
   if (!exercise) throw new Error(`Exercise not found: ${exerciseId}`);
 
-  const rows = db
-    .select({ set: workoutSets, workoutId: workoutExercises.workoutId })
+  const found = db
+    .select({ set: workoutSets, workoutId: workoutExercises.workoutId, finishedAt: workouts.finishedAt })
     .from(workoutSets)
     .innerJoin(workoutExercises, eq(workoutSets.workoutExerciseId, workoutExercises.id))
     .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
-    .where(
-      and(
-        eq(workoutExercises.exerciseId, exerciseId),
-        eq(workoutSets.completed, true),
-        isNotNull(workouts.finishedAt),
-      ),
-    )
-    .orderBy(asc(workoutSets.completedAt))
+    .where(and(eq(workoutExercises.exerciseId, exerciseId), eq(workoutSets.completed, true)))
     .all();
+  // Finished workouts first (by completedAt), then the active workout (by completedAt).
+  const rows = found.sort((a, b) => {
+    const activeA = a.finishedAt === null ? 1 : 0;
+    const activeB = b.finishedAt === null ? 1 : 0;
+    if (activeA !== activeB) return activeA - activeB;
+    return (a.set.completedAt ?? 0) - (b.set.completedAt ?? 0);
+  });
 
   const scored = rows.filter((r) => r.set.setType !== 'warmup');
   const kinds = computePrsForHistory(exercise.type, scored.map((r) => valuesOf(r.set)));

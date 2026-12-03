@@ -218,6 +218,34 @@ describe('workout repository', () => {
     expect(getWorkout(db, second)!.exercises[0].sets[0].prs).toEqual([]);
   });
 
+  test('editing a completed set in the active workout recomputes its PRs', () => {
+    const db = freshDb();
+    doneBench(db, 1000, 80, 8, 2000);
+    const w = startWorkout(db, {}, 3000);
+    const we = addExercise(db, w.id, BENCH);
+    const setId = we.sets[0].id;
+    expect(completeSet(db, setId, 4000).prs).toEqual([]);
+
+    updateSet(db, setId, { kg: 90, reps: 8 });
+    expect(getWorkout(db, w.id)!.exercises[0].sets[0].prs).toContain('heaviest');
+  });
+
+  test('uncompleting a PR set gives a later completed set in the same workout the PR', () => {
+    const db = freshDb();
+    doneBench(db, 1000, 100, 5, 2000);
+    const w = startWorkout(db, {}, 3000);
+    const we = addExercise(db, w.id, BENCH);
+    const first = we.sets[0].id;
+    updateSet(db, first, { kg: 110, reps: 5 });
+    expect(completeSet(db, first, 4000).prs).toContain('heaviest');
+
+    const second = addSet(db, we.id); // prefilled 110x5 from the set above
+    expect(completeSet(db, second.id, 5000).prs).toEqual([]);
+
+    uncompleteSet(db, first);
+    expect(getWorkout(db, w.id)!.exercises[0].sets[1].prs).toContain('heaviest');
+  });
+
   test('recomputePrs gives warm-ups no PRs, even when stale PRs are stored', () => {
     const db = freshDb();
     doneBench(db, 1000, 100, 5, 2000);

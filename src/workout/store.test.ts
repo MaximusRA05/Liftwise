@@ -44,8 +44,8 @@ describe('live workout store', () => {
   });
 
   test('focus is held in the store and can be cleared', () => {
-    useWorkout.getState().setFocus({ setId: 'set-1', field: 'kg' });
-    expect(useWorkout.getState().focus).toEqual({ setId: 'set-1', field: 'kg' });
+    useWorkout.getState().setFocus({ exerciseId: 'ex-1', setId: 'set-1' });
+    expect(useWorkout.getState().focus).toEqual({ exerciseId: 'ex-1', setId: 'set-1' });
     useWorkout.getState().setFocus(null);
     expect(useWorkout.getState().focus).toBeNull();
   });
