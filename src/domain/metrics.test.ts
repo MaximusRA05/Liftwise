@@ -14,6 +14,12 @@ describe('metrics', () => {
     expect(setVolumeKg('weight_reps', { ...EMPTY_SET, reps: 8 })).toBe(0));
   test('pace is sec per meter', () =>
     expect(pace({ ...EMPTY_SET, distanceM: 1000, durationSec: 300 })).toBeCloseTo(0.3, 10));
+  test('pace null when duration or distance is zero or negative', () => {
+    expect(pace({ ...EMPTY_SET, distanceM: 1000, durationSec: 0 })).toBeNull();
+    expect(pace({ ...EMPTY_SET, distanceM: 0, durationSec: 300 })).toBeNull();
+    expect(pace({ ...EMPTY_SET, distanceM: 1000, durationSec: -5 })).toBeNull();
+    expect(pace({ ...EMPTY_SET, distanceM: -1000, durationSec: 300 })).toBeNull();
+  });
   test('pace null when distance or time missing', () => {
     expect(pace(EMPTY_SET)).toBeNull();
     expect(pace({ ...EMPTY_SET, distanceM: 1000 })).toBeNull();
