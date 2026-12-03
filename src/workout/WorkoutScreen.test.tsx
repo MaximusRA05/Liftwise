@@ -72,7 +72,12 @@ beforeEach(() => {
 describe('workout screen ends the rest', () => {
   test('finish ends the rest, removes its row and cancels its notification', async () => {
     const db = await renderWithRest();
+    // The rest's exercise has an unlogged set, so FINISH asks first. Confirm it.
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+      buttons?.find((b) => b.text === 'Finish')?.onPress?.();
+    });
     fireEvent.press(screen.getByTestId('workout-finish'));
+    alert.mockRestore();
     expect(mockRouter.back).toHaveBeenCalled();
     expectRestEnded(db);
   });

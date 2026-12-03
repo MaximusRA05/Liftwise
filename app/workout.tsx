@@ -82,6 +82,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const [summaryError, setSummaryError] = useState<string | null>(null);
   // True once the summary has navigated away or stays on an error. Stops the close-to-leave effect below.
   const summaryResolved = useRef(false);
+  // Set while a save-as-routine runs, so a double tap saves once.
+  const savingRef = useRef(false);
 
   // Dismissing the summary without choosing an option leaves the screen. Choosing one navigates itself,
   // after its work: ActionMenu calls onClose before the action, so onClose must not navigate.
@@ -119,11 +121,14 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   if (!workout && summary) {
     // The workout is finished, so the store is empty. Only the summary menu (or its error) is shown.
     const saveAsRoutine = () => {
+      if (savingRef.current) return;
+      savingRef.current = true;
       summaryResolved.current = true;
       try {
         routineFromWorkout(db, summary.workoutId, summary.name.trim() || 'Routine');
       } catch (e) {
         // Stay on screen with the error. The Back button below leaves.
+        savingRef.current = false;
         setSummaryError(`Could not save the routine: ${e instanceof Error ? e.message : 'unknown error'}`);
         return;
       }
@@ -270,7 +275,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     setMenu({ title: wex.exercise.name.toUpperCase(), actions });
   };
 
-  const finish = () => {
+  const doFinish = () => {
     const id = workout.id;
     act(db, (d) => finishWorkout(d, id, Date.now()));
     useRest.getState().skip(db);
@@ -283,6 +288,19 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     }
     setSummary({ workoutId: id, name: finished.name });
     setSummaryOpen(true);
+  };
+
+  // Unlogged sets are dropped on finish, so ask first when there are any.
+  const finish = () => {
+    const unlogged = workout.exercises.reduce((n, wex) => n + wex.sets.filter((set) => !set.completed).length, 0);
+    if (unlogged === 0) {
+      doFinish();
+      return;
+    }
+    Alert.alert('Finish workout?', `${unlogged} ${unlogged === 1 ? 'set' : 'sets'} not logged will be dropped`, [
+      { text: 'Keep logging', style: 'cancel' },
+      { text: 'Finish', style: 'destructive', onPress: doFinish },
+    ]);
   };
 
   const discard = () => {

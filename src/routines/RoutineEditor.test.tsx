@@ -80,6 +80,18 @@ describe('routine editor', () => {
     expect(mockRouter.back).toHaveBeenCalled();
   });
 
+  test('a double tap on save creates one routine', async () => {
+    const db = freshDb();
+    await renderEditor(db);
+    await fireEvent.changeText(screen.getByTestId('routine-name'), 'Push Day');
+
+    await fireEvent.press(screen.getByTestId('routine-save'));
+    await fireEvent.press(screen.getByTestId('routine-save'));
+
+    expect(listRoutines(db)).toHaveLength(1);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
   test('edits an existing routine and deletes it after confirming', async () => {
     const db = freshDb();
     const bench: RoutineExercise = {

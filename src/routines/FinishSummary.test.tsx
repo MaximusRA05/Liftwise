@@ -1,11 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
+import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WorkoutScreen } from '../../app/workout';
 import { DbProvider } from '../db/DbProvider';
 import type { Db } from '../db/client';
 import { listRoutines, routineFromWorkout } from '../db/repos/routines';
-import { addExercise, completeSet, startWorkout, updateSet } from '../db/repos/workouts';
+import { addExercise, addSet, completeSet, getWorkout, listWorkouts, startWorkout, updateSet } from '../db/repos/workouts';
 import { seedExercises } from '../db/seed';
 import { createTestDb } from '../db/testDb';
 import { useRest } from '../workout/restStore';
@@ -126,4 +127,94 @@ test('Done leaves the screen without saving', async () => {
   await fireEvent.press(screen.getByLabelText('Done'));
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
   expect(listRoutines(db)).toEqual([]);
+});
+
+test('a double tap on Save as routine saves once', async () => {
+  const db = await renderFinishable();
+  const save = screen.getByLabelText('Save as routine');
+  await fireEvent.press(save);
+  await fireEvent.press(save);
+  expect(routineFromWorkout).toHaveBeenCalledTimes(1);
+  expect(listRoutines(db)).toHaveLength(1);
+});
+
+describe('finish with unlogged sets', () => {
+  /** An active workout with one logged bench set and one unlogged set. Rendered, not finished. */
+  async function renderWithUnlogged(): Promise<Db> {
+    const db: Db = createTestDb();
+    seedExercises(db);
+    const w = startWorkout(db, { name: 'Push Day' }, 1000);
+    const bench = addExercise(db, w.id, 'bench-press-barbell');
+    updateSet(db, bench.sets[0].id, { kg: 80, reps: 8 });
+    completeSet(db, bench.sets[0].id, 2000);
+    addSet(db, bench.id);
+    useWorkout.getState().load(db);
+    await render(
+      <DbProvider db={db}>
+        <SafeAreaProvider initialMetrics={metrics}>
+          <WorkoutScreen />
+        </SafeAreaProvider>
+      </DbProvider>,
+    );
+    return db;
+  }
+
+  /** Runs the button with the given label from the most recent Alert.alert call. */
+  function pressAlertButton(label: string) {
+    const alert = jest.mocked(Alert.alert);
+    const buttons = alert.mock.calls[alert.mock.calls.length - 1][2] ?? [];
+    const button = buttons.find((b) => b.text === label);
+    expect(button?.onPress).toBeDefined();
+    act(() => {
+      button?.onPress?.();
+    });
+  }
+
+  test('asks first and names the unlogged sets', async () => {
+    jest.spyOn(Alert, 'alert');
+    await renderWithUnlogged();
+
+    await fireEvent.press(screen.getByTestId('workout-finish'));
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Finish workout?',
+      '1 set not logged will be dropped',
+      expect.any(Array),
+    );
+    expect(useWorkout.getState().workout).not.toBeNull();
+  });
+
+  test('Keep logging leaves the workout open', async () => {
+    jest.spyOn(Alert, 'alert');
+    const db = await renderWithUnlogged();
+    const id = useWorkout.getState().workout!.id;
+
+    await fireEvent.press(screen.getByTestId('workout-finish'));
+    const buttons = jest.mocked(Alert.alert).mock.calls[0][2] ?? [];
+    expect(buttons.map((b) => b.text)).toEqual(['Keep logging', 'Finish']);
+
+    expect(getWorkout(db, id)!.finishedAt).toBeNull();
+    expect(useWorkout.getState().workout).not.toBeNull();
+  });
+
+  test('with every set logged, finishing does not ask', async () => {
+    jest.spyOn(Alert, 'alert');
+    await renderFinishable();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  test('Finish drops the unlogged set and finishes', async () => {
+    jest.spyOn(Alert, 'alert');
+    const db = await renderWithUnlogged();
+    const id = useWorkout.getState().workout!.id;
+
+    await fireEvent.press(screen.getByTestId('workout-finish'));
+    pressAlertButton('Finish');
+
+    const finished = getWorkout(db, id)!;
+    expect(finished.finishedAt).not.toBeNull();
+    expect(finished.exercises[0].sets).toHaveLength(1);
+    expect(listWorkouts(db, 10)).toHaveLength(1);
+  });
 });

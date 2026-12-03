@@ -43,6 +43,7 @@ export default function SettingsScreen() {
   const [restOpen, setRestOpen] = useState(false);
   const [pending, setPending] = useState<BackupV1 | null>(null);
   const restScale = useMemo(() => dialScale('durationSec', s.unit), [s.unit]);
+  const workoutInProgress = useWorkout((st) => st.workout !== null);
 
   const save = (patch: Partial<Settings>) => setS(updateSettings(db, patch));
 
@@ -138,6 +139,11 @@ export default function SettingsScreen() {
             label="EXPORT BACKUP (.JSON)"
             onPress={() => report('Export', () => exportBackupFile(db, Date.now()))}
           />
+          {workoutInProgress ? (
+            <Text testID="export-backup-note" style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
+              The workout in progress is not included until you finish it.
+            </Text>
+          ) : null}
           <View style={styles.gap} />
           <GlossButton
             testID="export-csv"

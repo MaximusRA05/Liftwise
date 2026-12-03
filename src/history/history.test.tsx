@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import HistoryScreen from '../../app/(tabs)/history';
 import WorkoutDetailScreen from '../../app/history/[id]';
 import { DbProvider } from '../db/DbProvider';
 import { addExercise, completeSet, finishWorkout, getWorkout, startWorkout, updateSet } from '../db/repos/workouts';
+import { updateSettings } from '../db/repos/settings';
 import { seedExercises } from '../db/seed';
 import { createTestDb } from '../db/testDb';
 import type { Db } from '../db/client';
@@ -13,10 +14,16 @@ jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('
 
 const mockRouter = { back: jest.fn(), push: jest.fn() };
 let mockParams: { id?: string } = {};
+// Holds the latest focus callback, so a test can fire focus again as returning to a tab does.
+const mockFocus: { run?: () => void } = {};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
-  // Runs the focus callback once on mount, as a focused screen would.
-  useFocusEffect: (cb: () => void) => jest.requireActual<typeof import('react')>('react').useEffect(cb, []),
+  // Runs the focus callback on mount, as a focused screen would, and keeps it for mockFocus.run.
+  useFocusEffect: (cb: () => void) =>
+    jest.requireActual<typeof import('react')>('react').useEffect(() => {
+      mockFocus.run = cb;
+      cb();
+    }, []),
   useLocalSearchParams: () => mockParams,
 }));
 
@@ -73,6 +80,21 @@ describe('history list', () => {
     expect(screen.getByTestId(`history-card-${older.workoutId}`)).toBeTruthy();
     expect(screen.getByText('Push B')).toBeTruthy();
     expect(screen.getAllByText('Bench Press (Barbell)').length).toBeGreaterThan(0);
+  });
+
+  test('the unit on the cards follows a Settings change when the tab is focused again', async () => {
+    const db = freshDb();
+    doneBench(db, 'Push A', 1000, 80, 2000);
+    await render(wrap(db, <HistoryScreen />));
+    expect(screen.getAllByText(/ KG$/).length).toBeGreaterThan(0);
+
+    updateSettings(db, { unit: 'lb' });
+    await act(async () => {
+      mockFocus.run?.();
+    });
+
+    expect(screen.getAllByText(/ LB$/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/ KG$/)).toHaveLength(0);
   });
 
   test('opens the detail route when a card is pressed', async () => {

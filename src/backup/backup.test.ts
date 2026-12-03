@@ -177,6 +177,40 @@ describe('parseBackup row validation', () => {
     expect(parseBackup(JSON.stringify(backup)).ok).toBe(false);
   });
 
+  test('rejects an unknown exercise type and leaves data untouched', () => {
+    const db = withOneWorkout();
+    const before = plain(buildBackup(db, 5000));
+    const backup = editable();
+    backup.exercises[0].type = 'weights';
+
+    const r = parseBackup(JSON.stringify(backup));
+
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/type/);
+    expect(plain(buildBackup(db, 5000))).toEqual(before);
+  });
+
+  test('rejects an unknown setType and leaves data untouched', () => {
+    const db = withOneWorkout();
+    const before = plain(buildBackup(db, 5000));
+    const backup = editable();
+    backup.workoutSets[0].setType = 'giant';
+
+    const r = parseBackup(JSON.stringify(backup));
+
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/setType/);
+    expect(plain(buildBackup(db, 5000))).toEqual(before);
+  });
+
+  test('rejects an unknown PR kind in prs', () => {
+    const backup = editable();
+    backup.workoutSets[0].prs = ['heaviest', 'mostWeight'];
+    const r = parseBackup(JSON.stringify(backup));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/prs/);
+  });
+
   test('a clean backup still passes', () => {
     expect(parseBackup(JSON.stringify(editable())).ok).toBe(true);
   });

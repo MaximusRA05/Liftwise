@@ -407,14 +407,12 @@ export function removeSet(db: Db, setId: string): void {
   });
 }
 
-const EDITABLE_FIELDS = ['kg', 'reps', 'rpe', 'durationSec', 'distanceM', 'setType'] as const;
-
 export function updateSet(db: Db, setId: string, patch: Partial<SetValues & { setType: SetType }>): void {
   db.transaction((tx) => {
     const now = Date.now();
     const row = setRow(tx, setId);
     const we = exerciseRow(tx, row.workoutExerciseId);
-    const pick = <K extends (typeof EDITABLE_FIELDS)[number]>(k: K): (typeof row)[K] =>
+    const pick = <K extends keyof SetValues | 'setType'>(k: K): (typeof row)[K] =>
       patch[k] !== undefined ? (patch[k] as (typeof row)[K]) : row[k];
     tx.update(workoutSets)
       .set({

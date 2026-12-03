@@ -1,12 +1,15 @@
-export type ExerciseType =
-  | 'weight_reps'
-  | 'bodyweight_reps'
-  | 'weighted_bodyweight'
-  | 'assisted_bodyweight'
-  | 'duration'
-  | 'distance_time';
+export const EXERCISE_TYPES = [
+  'weight_reps',
+  'bodyweight_reps',
+  'weighted_bodyweight',
+  'assisted_bodyweight',
+  'duration',
+  'distance_time',
+] as const;
+export type ExerciseType = (typeof EXERCISE_TYPES)[number];
 
-export type SetType = 'normal' | 'warmup' | 'drop' | 'failure';
+export const SET_TYPES = ['normal', 'warmup', 'drop', 'failure'] as const;
+export type SetType = (typeof SET_TYPES)[number];
 
 export type Unit = 'kg' | 'lb';
 
@@ -21,15 +24,17 @@ export interface SetValues {
   distanceM: number | null;
 }
 
-export type PrKind =
-  | 'heaviest'
-  | 'e1rm'
-  | 'repsAtWeight'
-  | 'mostReps'
-  | 'leastAssist'
-  | 'longestTime'
-  | 'longestDistance'
-  | 'fastestPace';
+export const PR_KINDS = [
+  'heaviest',
+  'e1rm',
+  'repsAtWeight',
+  'mostReps',
+  'leastAssist',
+  'longestTime',
+  'longestDistance',
+  'fastestPace',
+] as const;
+export type PrKind = (typeof PR_KINDS)[number];
 
 export const EMPTY_SET: SetValues = Object.freeze({
   kg: null,

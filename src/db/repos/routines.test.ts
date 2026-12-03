@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { createTestDb } from '../testDb';
 import { seedExercises } from '../seed';
 import type { Db } from '../client';
-import { routineExercises, routines, routineSets, workoutExercises, workouts } from '../schema';
+import { routineExercises, routines, routineSets, workoutExercises } from '../schema';
 import type { SetType, SetValues } from '../../domain/types';
 import { getExercise } from './exercises';
 import {

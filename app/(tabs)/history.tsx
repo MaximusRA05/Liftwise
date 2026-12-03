@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,12 +22,14 @@ export default function HistoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { color, font } = useTheme();
-  const unit = useMemo(() => getSettings(db).unit, [db]);
+  const [unit, setUnit] = useState<Unit>(() => getSettings(db).unit);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [hasMore, setHasMore] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
+      // Unit is read on focus too, so a change in Settings shows here without a restart.
+      setUnit(getSettings(db).unit);
       const first = listWorkouts(db, PAGE_SIZE);
       setWorkouts(first);
       setHasMore(first.length === PAGE_SIZE);
@@ -46,6 +48,7 @@ export default function HistoryScreen() {
     <Backdrop>
       <FlatList
         data={workouts}
+        extraData={unit}
         keyExtractor={(w) => w.id}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
         ListHeaderComponent={<ChromeText size={44}>HISTORY</ChromeText>}

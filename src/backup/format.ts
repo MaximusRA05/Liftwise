@@ -9,6 +9,7 @@ import {
   workoutSets,
   workouts,
 } from '../db/schema';
+import { EXERCISE_TYPES, PR_KINDS, SET_TYPES } from '../domain/types';
 
 export const BACKUP_VERSION = 1;
 
@@ -79,21 +80,34 @@ function isFiniteNum(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-type FieldKind = 'text' | 'textN' | 'num' | 'numN' | 'bool' | 'arr';
+type FieldKind =
+  | 'text'
+  | 'textN'
+  | 'num'
+  | 'numN'
+  | 'bool'
+  /** A string that must be one of the listed values. */
+  | { enum: readonly string[] }
+  /** An array whose every entry must be one of the listed values. */
+  | { enumArr: readonly string[] };
 type TableKey = (typeof TABLE_KEYS)[number];
 
 /** Column kinds per table, from src/db/schema.ts. Every column is listed. */
 const ROW_SHAPES: Record<TableKey, Record<string, FieldKind>> = {
-  exercises: { name: 'text', type: 'text', equipment: 'text', muscle: 'text', isCustom: 'bool', restSec: 'numN', createdAt: 'num', updatedAt: 'num', deletedAt: 'numN' },
+  exercises: { name: 'text', type: { enum: EXERCISE_TYPES }, equipment: 'text', muscle: 'text', isCustom: 'bool', restSec: 'numN', createdAt: 'num', updatedAt: 'num', deletedAt: 'numN' },
   routines: { name: 'text', position: 'num', createdAt: 'num', updatedAt: 'num', deletedAt: 'numN' },
   routineExercises: { routineId: 'text', exerciseId: 'text', position: 'num', supersetGroup: 'textN', restSec: 'numN', createdAt: 'num', updatedAt: 'num' },
-  routineSets: { routineExerciseId: 'text', position: 'num', setType: 'text', kg: 'numN', reps: 'numN', durationSec: 'numN', distanceM: 'numN', createdAt: 'num', updatedAt: 'num' },
+  routineSets: { routineExerciseId: 'text', position: 'num', setType: { enum: SET_TYPES }, kg: 'numN', reps: 'numN', durationSec: 'numN', distanceM: 'numN', createdAt: 'num', updatedAt: 'num' },
   workouts: { routineId: 'textN', name: 'text', startedAt: 'num', finishedAt: 'num', note: 'text', createdAt: 'num', updatedAt: 'num' },
   workoutExercises: { workoutId: 'text', exerciseId: 'text', position: 'num', supersetGroup: 'textN', restSec: 'numN', createdAt: 'num', updatedAt: 'num' },
-  workoutSets: { workoutExerciseId: 'text', position: 'num', setType: 'text', kg: 'numN', reps: 'numN', rpe: 'numN', durationSec: 'numN', distanceM: 'numN', completed: 'bool', completedAt: 'numN', prs: 'arr', createdAt: 'num', updatedAt: 'num' },
+  workoutSets: { workoutExerciseId: 'text', position: 'num', setType: { enum: SET_TYPES }, kg: 'numN', reps: 'numN', rpe: 'numN', durationSec: 'numN', distanceM: 'numN', completed: 'bool', completedAt: 'numN', prs: { enumArr: PR_KINDS }, createdAt: 'num', updatedAt: 'num' },
 };
 
 function kindOk(kind: FieldKind, v: unknown): boolean {
+  if (typeof kind === 'object') {
+    if ('enum' in kind) return typeof v === 'string' && kind.enum.includes(v);
+    return Array.isArray(v) && v.every((item) => typeof item === 'string' && kind.enumArr.includes(item));
+  }
   switch (kind) {
     case 'text':
       return typeof v === 'string';
@@ -105,8 +119,6 @@ function kindOk(kind: FieldKind, v: unknown): boolean {
       return v === null || isFiniteNum(v);
     case 'bool':
       return typeof v === 'boolean';
-    case 'arr':
-      return Array.isArray(v);
   }
 }
 

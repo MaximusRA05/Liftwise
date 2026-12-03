@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -63,6 +63,8 @@ export default function RoutineEditorScreen() {
   const [name, setName] = useState(routine?.name ?? '');
   const [draft, setDraft] = useState<DraftExercise[]>(() => (routine ? routine.exercises.map(draftFromRoutine()) : []));
   const [selected, setSelected] = useState<string[]>([]);
+  // Set while a save runs, so a double tap saves once.
+  const savingRef = useRef(false);
 
   // Exercises chosen in the picker are appended when this screen regains focus.
   useFocusEffect(
@@ -122,12 +124,18 @@ export default function RoutineEditorScreen() {
   };
 
   const save = () => {
-    if (!canSave) return;
-    saveRoutine(db, {
-      id: routine?.id,
-      name,
-      exercises: draft.map((d, i) => toRoutineExercise(d, i, unit)),
-    });
+    if (!canSave || savingRef.current) return;
+    savingRef.current = true;
+    try {
+      saveRoutine(db, {
+        id: routine?.id,
+        name,
+        exercises: draft.map((d, i) => toRoutineExercise(d, i, unit)),
+      });
+    } catch (e) {
+      savingRef.current = false;
+      throw e;
+    }
     router.back();
   };
 
