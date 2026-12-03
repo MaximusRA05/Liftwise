@@ -37,6 +37,9 @@ import { Glass } from '../src/ui/Glass';
 import { GlossButton } from '../src/ui/GlossButton';
 import { Mono } from '../src/ui/Mono';
 import { useWorkout } from '../src/workout/store';
+import { useRest } from '../src/workout/restStore';
+import { RestBar, type NextCard } from '../src/dial/RestDial';
+import { restRemaining } from '../src/domain/restTimer';
 
 export interface WorkoutScreenProps {
   /** Task 11 opens the radial dial on this field. Called after the screen records the selection. */
@@ -60,6 +63,9 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const takePick = usePickStore((s) => s.takePick);
   const settings = useMemo(() => getSettings(db), [db]);
   const unit: Unit = settings.unit;
+  const restEndsAt = useRest((s) => s.endsAt);
+  const restTotal = useRest((s) => s.totalSec);
+  const focus = useWorkout((s) => s.focus);
 
   const [now, setNow] = useState(() => Date.now());
   const [editing, setEditing] = useState<{ setId: string; field: SetField } | null>(null);
@@ -72,6 +78,11 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // Restores a rest timer that was running when the app was last closed.
+  useEffect(() => {
+    useRest.getState().hydrate(db, Date.now());
+  }, [db]);
 
   // Exercises chosen on the library screen (mode=pick) are added when this screen regains focus.
   useFocusEffect(
@@ -125,7 +136,13 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     act(db, (d) => completeSet(d, setId, Date.now()));
     const next = nextFocus(flow, justCompleted);
     setFocus(next);
-    onSetCompleted?.(next, shouldStartRest(flow, justCompleted));
+    const startRest = shouldStartRest(flow, justCompleted);
+    if (startRest) {
+      const nextTarget = next ? findSet(workout, next.setId) : null;
+      const nextLabel = nextTarget ? setLabel(nextTarget.owner.exercise.name, nextTarget.set, unit) : null;
+      useRest.getState().start(db, restSecFor(owner, settings.defaultRestSec), Date.now(), nextLabel);
+    }
+    onSetCompleted?.(next, startRest);
   };
 
   const toggleSet = (setId: string) => {
@@ -219,10 +236,22 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
 
   const elapsedSec = Math.max(0, (now - workout.startedAt) / 1000);
 
+  const focused = focus ? findSet(workout, focus.setId) : null;
+  const nextCard: NextCard | null = focused
+    ? {
+        ordinal: focused.owner.sets.indexOf(focused.set) + 1,
+        total: focused.owner.sets.length,
+        title: setLabel(focused.owner.exercise.name, focused.set, unit),
+      }
+    : null;
+
   return (
     <Backdrop>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 + (restEndsAt !== null ? 120 : 0) },
+        ]}
       >
         <View style={styles.header}>
           <View style={styles.rec}>
@@ -267,6 +296,18 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
         </View>
       </ScrollView>
 
+      {restEndsAt !== null ? (
+        <RestBar
+          remainingSec={restRemaining(restEndsAt, now)}
+          totalSec={restTotal}
+          haptics={settings.haptics}
+          next={nextCard}
+          onAdjust={(delta) => useRest.getState().adjust(db, delta, Date.now())}
+          onSkip={() => useRest.getState().skip(db)}
+          onExpire={() => useRest.getState().expire(db)}
+        />
+      ) : null}
+
       <ActionMenu
         visible={menu !== null}
         title={menu?.title ?? ''}
@@ -308,6 +349,17 @@ function findSet(w: Workout, setId: string): { owner: WExercise; set: WSet } | n
     if (set) return { owner, set };
   }
   return null;
+}
+
+/** Rest length for a completed exercise: its workout override, then the exercise default, then the setting. */
+function restSecFor(owner: WExercise, defaultRestSec: number): number {
+  return owner.restSec ?? owner.exercise.restSec ?? defaultRestSec;
+}
+
+/** e.g. "Bench Press 82.5 kg × 8". Only the name when the set has no weight or reps. */
+function setLabel(name: string, set: WSet, unit: Unit): string {
+  if (set.kg == null || set.reps == null) return name;
+  return `${name} ${formatWeight(set.kg, unit)} ${unit === 'lb' ? 'lb' : 'kg'} × ${set.reps}`;
 }
 
 function flowOf(w: Workout): FlowExercise[] {

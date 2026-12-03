@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { Unit } from '../../domain/types';
 import type { Db } from '../client';
 import { settings } from '../schema';
@@ -52,4 +52,40 @@ export function updateSettings(db: Db, patch: Partial<Settings>): Settings {
     }
   });
   return getSettings(db);
+}
+
+/** The running rest timer. Stored as a settings row, but not a user setting: getSettings never reads it. */
+export interface ActiveRest {
+  endsAt: number;
+  totalSec: number;
+  nextLabel: string | null;
+  notificationId: string | null;
+}
+
+const ACTIVE_REST_KEY = 'activeRest';
+
+export function getActiveRest(db: Db): ActiveRest | null {
+  const row = db.select().from(settings).where(eq(settings.key, ACTIVE_REST_KEY)).get();
+  if (!row) return null;
+  const value = parseStored(row.value) as Partial<ActiveRest> | undefined;
+  if (!value || typeof value.endsAt !== 'number' || typeof value.totalSec !== 'number') return null;
+  return {
+    endsAt: value.endsAt,
+    totalSec: value.totalSec,
+    nextLabel: typeof value.nextLabel === 'string' ? value.nextLabel : null,
+    notificationId: typeof value.notificationId === 'string' ? value.notificationId : null,
+  };
+}
+
+/** Passing null removes the row. */
+export function setActiveRest(db: Db, rest: ActiveRest | null, now: number): void {
+  if (rest === null) {
+    db.delete(settings).where(eq(settings.key, ACTIVE_REST_KEY)).run();
+    return;
+  }
+  const json = JSON.stringify(rest);
+  db.insert(settings)
+    .values({ key: ACTIVE_REST_KEY, value: json, updatedAt: now })
+    .onConflictDoUpdate({ target: settings.key, set: { value: json, updatedAt: now } })
+    .run();
 }
