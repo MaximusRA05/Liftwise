@@ -27,6 +27,16 @@ export function formatDistance(m: number, unit: Unit): string {
   return `${trimNumber(m / M_PER_KM)} km`;
 }
 
+/** Display distance (km for unit kg, mi for unit lb) to stored meters. */
+export function distanceToM(value: number, unit: Unit): number {
+  return unit === 'lb' ? value * M_PER_MI : value * M_PER_KM;
+}
+
+/** Stored meters to display distance (km for unit kg, mi for unit lb). */
+export function distanceFromM(m: number, unit: Unit): number {
+  return unit === 'lb' ? m / M_PER_MI : m / M_PER_KM;
+}
+
 /** `m:ss`, or `h:mm:ss` from one hour. */
 export function formatDuration(sec: number): string {
   const total = Math.round(sec);

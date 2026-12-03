@@ -1,4 +1,4 @@
-import { toKg, fromKg, formatWeight, formatDistance, formatDuration } from './units';
+import { toKg, fromKg, formatWeight, formatDistance, formatDuration, distanceToM, distanceFromM } from './units';
 
 describe('units', () => {
   test('lb round-trip is exact for display', () => {
@@ -22,6 +22,12 @@ describe('units', () => {
     expect(formatDistance(5000, 'kg')).toBe('5 km');
     expect(formatDistance(1609.344, 'lb')).toBe('1 mi');
     expect(formatDistance(1234, 'kg')).toBe('1.23 km');
+  });
+  test('distance converts between display units and meters', () => {
+    expect(distanceToM(5, 'kg')).toBe(5000);
+    expect(distanceFromM(5000, 'kg')).toBe(5);
+    expect(distanceToM(1, 'lb')).toBe(1609.344);
+    expect(distanceFromM(1609.344, 'lb')).toBeCloseTo(1, 10);
   });
   test('formatDuration', () => {
     expect(formatDuration(84)).toBe('1:24');

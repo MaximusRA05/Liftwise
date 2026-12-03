@@ -38,6 +38,7 @@ export function dialScale(field: SetField, unit: Unit, plateStepKg?: number): Di
 
 /** Clamp to the scale, then round to its step. Rounding goes through toFixed so 0.5 steps stay exact. */
 export function snap(value: number, scale: DialScale): number {
+  'worklet';
   const clamp = (v: number) => Math.min(scale.max, Math.max(scale.min, v));
   const rounded = Math.round(clamp(value) / scale.step) * scale.step;
   return clamp(Number(rounded.toFixed(scale.decimals)));
@@ -45,6 +46,7 @@ export function snap(value: number, scale: DialScale): number {
 
 /** Dragging left (negative dx) increases the value. The needle is fixed and the ticks move. */
 export function valueFromDrag(start: number, dxPx: number, pxPerStep: number, scale: DialScale): number {
+  'worklet';
   const steps = -dxPx / pxPerStep;
   return snap(start + steps * scale.step, scale);
 }

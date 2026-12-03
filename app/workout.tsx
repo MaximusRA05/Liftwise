@@ -11,6 +11,7 @@ import {
   completeSet,
   discardWorkout,
   finishWorkout,
+  lastSessionSets,
   removeExercise,
   removeSet,
   setSuperset,
@@ -21,10 +22,11 @@ import {
   type WSet,
   type Workout,
 } from '../src/db/repos/workouts';
+import { DialSheet, nextDialTab } from '../src/dial/DialSheet';
 import { nextFocus, shouldStartRest, type Focus, type FlowExercise } from '../src/domain/supersetFlow';
 import { groupLabels, nextGroupLetter } from '../src/domain/supersetGroups';
 import { formatDuration, formatWeight } from '../src/domain/units';
-import type { SetField, SetType, Unit } from '../src/domain/types';
+import type { SetField, SetType, SetValues, Unit } from '../src/domain/types';
 import { usePickStore } from '../src/exercises/pickStore';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { ActionMenu, type MenuAction } from '../src/ui/ActionMenu';
@@ -55,10 +57,14 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const act = useWorkout((s) => s.act);
   const setFocus = useWorkout((s) => s.setFocus);
   const takePick = usePickStore((s) => s.takePick);
-  const unit = useMemo<Unit>(() => getSettings(db).unit, [db]);
+  const settings = useMemo(() => getSettings(db), [db]);
+  const unit: Unit = settings.unit;
 
   const [now, setNow] = useState(() => Date.now());
   const [editing, setEditing] = useState<{ setId: string; field: SetField } | null>(null);
+  // The target stays set after the sheet closes, so the sheet still has its data while it slides out.
+  const [dialOpen, setDialOpen] = useState(false);
+  const [dialPrev, setDialPrev] = useState<SetValues | null>(null);
   const [menu, setMenu] = useState<{ title: string; actions: MenuAction[] } | null>(null);
 
   useEffect(() => {
@@ -96,18 +102,15 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const unitLabel = unit === 'lb' ? 'LB' : 'KG';
 
   const pressField = (setId: string, field: SetField) => {
+    const target = findSet(workout, setId);
     setEditing({ setId, field });
+    setDialPrev(target ? (lastSessionSets(db, target.owner.exercise.id, workout.id)[target.set.position] ?? null) : null);
+    setDialOpen(true);
     onPressField?.(setId, field);
   };
 
-  const toggleSet = (setId: string) => {
-    const owner = workout.exercises.find((e) => e.sets.some((s) => s.id === setId));
-    const set = owner?.sets.find((s) => s.id === setId);
-    if (!owner || !set) return;
-    if (set.completed) {
-      act(db, (d) => uncompleteSet(d, setId));
-      return;
-    }
+  /** Completes a set, focuses the next one and reports whether the rest timer should start. */
+  const completeSetFlow = (owner: WExercise, setId: string) => {
     const flow = flowOf(workout);
     const justCompleted: Focus = { exerciseId: owner.id, setId };
     act(db, (d) => completeSet(d, setId, Date.now()));
@@ -115,6 +118,25 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     setFocus(next);
     onSetCompleted?.(next, shouldStartRest(flow, justCompleted));
   };
+
+  const toggleSet = (setId: string) => {
+    const target = findSet(workout, setId);
+    if (!target) return;
+    if (target.set.completed) {
+      act(db, (d) => uncompleteSet(d, setId));
+      return;
+    }
+    completeSetFlow(target.owner, setId);
+  };
+
+  /** LOG SET from the dial. A set already completed is left as it is. */
+  const logDialSet = (setId: string) => {
+    const target = findSet(workout, setId);
+    if (target && !target.set.completed) completeSetFlow(target.owner, setId);
+    setDialOpen(false);
+  };
+
+  const dialTarget = editing ? findSet(workout, editing.setId) : null;
 
   const openSetMenu = (set: WSet) => {
     const changeType = (setType: SetType, label: string): MenuAction => ({
@@ -216,7 +238,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
             unit={unit}
             workoutId={workout.id}
             supersetLetter={wex.supersetGroup ? (letters.get(wex.supersetGroup) ?? null) : null}
-            editing={editing}
+            editing={dialOpen ? editing : null}
             onPressField={pressField}
             onToggle={toggleSet}
             onLongPressSet={openSetMenu}
@@ -243,12 +265,40 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
         onClose={() => setMenu(null)}
         testID="workout-menu"
       />
+
+      {dialTarget && editing ? (
+        <DialSheet
+          visible={dialOpen}
+          exerciseType={dialTarget.owner.exercise.type}
+          unit={unit}
+          initialField={editing.field}
+          set={dialTarget.set}
+          prev={dialPrev}
+          plateStepKg={settings.plateStepKg}
+          haptics={settings.haptics}
+          onChange={(patch) => act(db, (d) => updateSet(d, dialTarget.set.id, patch))}
+          onNext={() => {
+            const next = nextDialTab(dialTarget.owner.exercise.type, editing.field);
+            if (next) setEditing({ setId: editing.setId, field: next });
+          }}
+          onLog={() => logDialSet(dialTarget.set.id)}
+          onClose={() => setDialOpen(false)}
+        />
+      ) : null}
     </Backdrop>
   );
 }
 
 export default function WorkoutRoute() {
   return <WorkoutScreen />;
+}
+
+function findSet(w: Workout, setId: string): { owner: WExercise; set: WSet } | null {
+  for (const owner of w.exercises) {
+    const set = owner.sets.find((s) => s.id === setId);
+    if (set) return { owner, set };
+  }
+  return null;
 }
 
 function flowOf(w: Workout): FlowExercise[] {
