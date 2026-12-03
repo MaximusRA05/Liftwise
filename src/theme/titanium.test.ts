@@ -7,3 +7,8 @@ test('signal red only in signal token', () => {
 
 test('palette values', () =>
   expect(titanium.color).toMatchObject({ bg: '#0c0c0e', text: '#ededf0', accent: '#c9ccd6' }));
+
+test('chromeStops match chrome stops and mockup positions', () => {
+  expect(titanium.chromeStops).toHaveLength(titanium.chrome.length);
+  expect(titanium.chromeStops).toEqual([0, 0.42, 0.52, 1]);
+});

@@ -16,6 +16,7 @@ export interface Theme {
   font: { display: string; displayHeavy: string; ui: string; uiBold: string; mono: string };
   radius: { sm: number; md: number; lg: number; pill: number };
   chrome: string[];
+  chromeStops: number[];
   glowOpacity: number;
   blurIntensity: number;
 }

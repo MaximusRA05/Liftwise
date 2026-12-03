@@ -16,7 +16,7 @@ export function Glass({ style, fallback = false, testID, children }: GlassProps)
 
   if (fallback || Platform.OS !== 'ios') {
     return (
-      <View testID={testID} style={[shape, { backgroundColor: color.glassFallback }, style]}>
+      <View testID={testID} style={[shape, { backgroundColor: color.glassFallback, overflow: 'hidden' }, style]}>
         {children}
       </View>
     );

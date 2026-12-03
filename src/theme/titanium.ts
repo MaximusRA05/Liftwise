@@ -24,6 +24,7 @@ export const titanium: Theme = {
   },
   radius: { sm: 6, md: 12, lg: 20, pill: 999 },
   chrome: ['#ffffff', '#d4d4da', '#7c7c86', '#e6e6ea'],
+  chromeStops: [0, 0.42, 0.52, 1],
   glowOpacity: 0.25,
   blurIntensity: 16,
 };

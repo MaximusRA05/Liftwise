@@ -4,11 +4,13 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useSvgId } from './useSvgId';
 
 export function ChromeText({ children, size = 44 }: { children: string; size?: number }) {
-  const { chrome, font } = useTheme();
+  const { chrome, chromeStops, font } = useTheme();
   const gradientId = useSvgId('chrome');
-  const stops = chrome.map((stopColor, i) => (
-    <Stop key={`${i}-${stopColor}`} offset={chrome.length === 1 ? 0 : i / (chrome.length - 1)} stopColor={stopColor} />
-  ));
+  const useStops = chromeStops.length === chrome.length;
+  const stops = chrome.map((stopColor, i) => {
+    const offset = useStops ? chromeStops[i] : chrome.length === 1 ? 0 : i / (chrome.length - 1);
+    return <Stop key={`${i}-${stopColor}`} offset={offset} stopColor={stopColor} />;
+  });
 
   return (
     <Svg width="100%" height={size}>

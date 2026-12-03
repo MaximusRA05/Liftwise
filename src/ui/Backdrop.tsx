@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Pattern, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Mask, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
 import { useSvgId } from './useSvgId';
 
@@ -11,7 +11,8 @@ export function Backdrop({ children }: { children?: React.ReactNode }) {
   const { color, glowOpacity } = useTheme();
   const glowId = useSvgId('glow');
   const gridId = useSvgId('grid');
-  const fadeId = useSvgId('fade');
+  const maskId = useSvgId('gridfade');
+  const fadeId = useSvgId('fadegrad');
 
   return (
     <View style={[styles.root, { backgroundColor: color.bg }]}>
@@ -32,15 +33,17 @@ export function Backdrop({ children }: { children?: React.ReactNode }) {
             <Pattern id={gridId} x={0} y={0} width={GRID} height={GRID} patternUnits="userSpaceOnUse">
               <Path d={`M ${GRID} 0 L 0 0 0 ${GRID}`} fill="none" stroke={color.gridLine} strokeWidth={1} />
             </Pattern>
-            {/* Overlay that is transparent at the top and solid bg by 60% height, so the grid fades out. */}
+            {/* Mask luminance: light at the top (grid visible), dark by 60% height (grid gone). */}
             <LinearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset={0} stopColor={color.bg} stopOpacity={0} />
+              <Stop offset={0} stopColor={color.text} stopOpacity={1} />
               <Stop offset={0.6} stopColor={color.bg} stopOpacity={1} />
               <Stop offset={1} stopColor={color.bg} stopOpacity={1} />
             </LinearGradient>
+            <Mask id={maskId} x={0} y={0} width="100%" height="100%" maskUnits="userSpaceOnUse">
+              <Rect x={0} y={0} width="100%" height="100%" fill={`url(#${fadeId})`} />
+            </Mask>
           </Defs>
-          <Rect x={0} y={0} width="100%" height="100%" fill={`url(#${gridId})`} />
-          <Rect x={0} y={0} width="100%" height="100%" fill={`url(#${fadeId})`} />
+          <Rect x={0} y={0} width="100%" height="100%" fill={`url(#${gridId})`} mask={`url(#${maskId})`} />
         </Svg>
       </View>
       {children}
