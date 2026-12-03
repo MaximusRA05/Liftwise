@@ -14,6 +14,7 @@ import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 import { titanium } from '../src/theme/titanium';
 import { openDb, type Db } from '../src/db/client';
 import { DbProvider } from '../src/db/DbProvider';
+import { seedExercises } from '../src/db/seed';
 import migrations from '../drizzle/migrations';
 
 function ErrorScreen({ title, message }: { title: string; message: string }) {
@@ -28,6 +29,13 @@ function ErrorScreen({ title, message }: { title: string; message: string }) {
 
 // Runs migrations against the opened database. Renders nothing until they succeed,
 // so no screen ever reads an unmigrated schema.
+// Seeds once, during its first render, so the seed exists before any screen queries it.
+// Mounted only after migrations succeed. seedExercises is idempotent, so later launches only check ids.
+function SeedOnce({ db, children }: { db: Db; children: React.ReactNode }) {
+  useState(() => seedExercises(db));
+  return <>{children}</>;
+}
+
 function MigratedApp({ db }: { db: Db }) {
   const migration = useMigrations(db, migrations);
 
@@ -41,11 +49,13 @@ function MigratedApp({ db }: { db: Db }) {
   if (!migration.success) return null;
 
   return (
-    <DbProvider db={db}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" />
-      </Stack>
-    </DbProvider>
+    <SeedOnce db={db}>
+      <DbProvider db={db}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(tabs)" />
+        </Stack>
+      </DbProvider>
+    </SeedOnce>
   );
 }
 

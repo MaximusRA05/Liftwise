@@ -1,0 +1,45 @@
+import React from 'react';
+import { Pressable, Text } from 'react-native';
+import { useTheme } from '../theme/ThemeProvider';
+
+export function FilterChip({
+  label,
+  selected,
+  onPress,
+  testID,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  testID?: string;
+}) {
+  const { color, font, radius } = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      hitSlop={6}
+      style={{
+        marginRight: 8,
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        borderRadius: radius.pill,
+        borderWidth: 1,
+        borderColor: selected ? color.accent : color.glassBorder,
+        backgroundColor: selected ? color.accent : 'transparent',
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: font.uiBold,
+          fontSize: 12,
+          color: selected ? color.accentInk : color.textDim,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}

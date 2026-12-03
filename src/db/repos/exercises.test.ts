@@ -1,0 +1,91 @@
+import { createTestDb } from '../testDb';
+import { seedExercises } from '../seed';
+import seedJson from '../seed/exercises.json';
+import { createExercise, deleteExercise, getExercise, listExercises } from './exercises';
+
+jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
+
+const NEW_INPUT = {
+  name: 'Cable Lateral Pull',
+  type: 'weight_reps' as const,
+  equipment: 'cable',
+  muscle: 'back',
+  restSec: null,
+};
+
+describe('exercise library', () => {
+  test('seed is idempotent', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    seedExercises(db);
+    expect(listExercises(db).length).toBeGreaterThanOrEqual(150);
+    expect(listExercises(db)).toHaveLength(seedJson.length);
+  });
+
+  test('every type is seeded', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    const types = new Set(listExercises(db).map((e) => e.type));
+    expect(types.size).toBe(6);
+  });
+
+  test('search is case-insensitive', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    expect(listExercises(db, { search: 'BENCH' }).length).toBeGreaterThan(0);
+  });
+
+  test('search treats % and _ literally', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    expect(listExercises(db, { search: '%' })).toEqual([]);
+    expect(listExercises(db, { search: '_' })).toEqual([]);
+  });
+
+  test('muscle and equipment filters combine', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    const rows = listExercises(db, { muscle: 'legs', equipment: 'barbell' });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((e) => e.muscle === 'legs' && e.equipment === 'barbell')).toBe(true);
+  });
+
+  test('list is sorted by name, ignoring case', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    const names = listExercises(db).map((e) => e.name);
+    expect(names).toEqual([...names].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1)));
+  });
+
+  test('override ids exist', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    for (const id of ['bench-press-barbell', 'squat-barbell', 'pull-up', 'plank', 'lat-pulldown-cable']) {
+      expect(getExercise(db, id)?.isCustom).toBe(false);
+    }
+  });
+
+  test('deleted custom stays readable for history', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    const e = createExercise(db, NEW_INPUT);
+    deleteExercise(db, e.id);
+    expect(listExercises(db).find((x) => x.id === e.id)).toBeUndefined();
+    expect(getExercise(db, e.id)?.name).toBe(e.name);
+  });
+
+  test('create sets custom flag, trims the name and rejects an empty name', () => {
+    const db = createTestDb();
+    const e = createExercise(db, { ...NEW_INPUT, name: '  Lateral Pull  ' });
+    expect(e.isCustom).toBe(true);
+    expect(e.name).toBe('Lateral Pull');
+    expect(() => createExercise(db, { ...NEW_INPUT, name: '   ' })).toThrow();
+  });
+
+  test('seeded exercises cannot be deleted', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    expect(() => deleteExercise(db, 'squat-barbell')).toThrow();
+    expect(getExercise(db, 'squat-barbell')).not.toBeNull();
+  });
+});
