@@ -1,0 +1,145 @@
+import React, { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useDb } from '../db/DbProvider';
+import { lastSessionSets, type WExercise, type WSet } from '../db/repos/workouts';
+import { TYPE_CONFIG } from '../domain/exerciseTypes';
+import { fieldLabel } from '../domain/setDisplay';
+import type { SetField, Unit } from '../domain/types';
+import { useTheme } from '../theme/ThemeProvider';
+import { Glass } from '../ui/Glass';
+import { GlossButton } from '../ui/GlossButton';
+import { Mono } from '../ui/Mono';
+import { SetRow } from './SetRow';
+
+export interface ExerciseBlockProps {
+  wex: WExercise;
+  unit: Unit;
+  workoutId: string;
+  /** Display letter of this exercise's superset group, or null when it is not in one. */
+  supersetLetter: string | null;
+  /** The field currently selected for editing, if any. */
+  editing: { setId: string; field: SetField } | null;
+  onPressField(setId: string, field: SetField): void;
+  onToggle(setId: string): void;
+  onLongPressSet(set: WSet): void;
+  onLongPressName(): void;
+  onAddSet(): void;
+}
+
+/** One exercise in the live workout: name, column headers, set rows, add-set. */
+export function ExerciseBlock({
+  wex,
+  unit,
+  workoutId,
+  supersetLetter,
+  editing,
+  onPressField,
+  onToggle,
+  onLongPressSet,
+  onLongPressName,
+  onAddSet,
+}: ExerciseBlockProps) {
+  const db = useDb();
+  const { color, font } = useTheme();
+  const type = wex.exercise.type;
+  const fields = TYPE_CONFIG[type].fields;
+  // Last session's sets for this exercise, matched to this exercise's rows by position.
+  const prevSets = useMemo(
+    () => lastSessionSets(db, wex.exercise.id, workoutId),
+    [db, wex.exercise.id, workoutId],
+  );
+
+  return (
+    <View style={styles.wrap}>
+      {supersetLetter ? <View testID={`superset-bracket-${wex.id}`} style={[styles.bracket, { backgroundColor: color.accent }]} /> : null}
+      <Glass style={styles.card}>
+        <Pressable
+          testID={`exercise-name-${wex.id}`}
+          onLongPress={onLongPressName}
+          delayLongPress={350}
+          accessibilityRole="button"
+          accessibilityLabel={`${wex.exercise.name} options`}
+        >
+          <Text style={[styles.name, { fontFamily: font.display, color: color.text }]}>{wex.exercise.name}</Text>
+        </Pressable>
+        {supersetLetter ? (
+          <Mono style={{ fontSize: 10, color: color.accent, marginTop: 2 }}>{`SUPERSET:[${supersetLetter}]`}</Mono>
+        ) : null}
+
+        <View style={styles.headerRow}>
+          <Mono style={[styles.headerNum, { fontSize: 10, color: color.textDim }]}>SET</Mono>
+          <Mono style={[styles.headerPrev, { fontSize: 10, color: color.textDim }]}>PREV</Mono>
+          {fields.map((field) => (
+            <Mono key={field} style={[styles.headerCell, { fontSize: 10, color: color.textDim }]}>
+              {fieldLabel(type, field)}
+            </Mono>
+          ))}
+          <View style={styles.headerCheck} />
+        </View>
+
+        {wex.sets.map((set, i) => (
+          <SetRow
+            key={set.id}
+            set={set}
+            exerciseType={type}
+            unit={unit}
+            prev={prevSets[i] ?? null}
+            editingField={editing?.setId === set.id ? editing.field : null}
+            onPressField={(field) => onPressField(set.id, field)}
+            onToggle={() => onToggle(set.id)}
+            onLongPress={() => onLongPressSet(set)}
+          />
+        ))}
+
+        <View style={styles.addRow}>
+          <GlossButton label="+ Add set" variant="ghost" onPress={onAddSet} testID={`add-set-${wex.id}`} />
+        </View>
+      </Glass>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    flexDirection: 'row',
+    marginBottom: 14,
+  },
+  bracket: {
+    width: 3,
+    borderRadius: 2,
+    marginRight: 8,
+    marginVertical: 4,
+  },
+  card: {
+    flex: 1,
+    padding: 14,
+  },
+  name: {
+    fontSize: 22,
+    lineHeight: 26,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 2,
+  },
+  headerNum: {
+    width: 28,
+    textAlign: 'center',
+  },
+  headerPrev: {
+    width: 84,
+    paddingHorizontal: 4,
+  },
+  headerCell: {
+    flex: 1,
+    textAlign: 'center',
+  },
+  headerCheck: {
+    width: 56,
+  },
+  addRow: {
+    marginTop: 8,
+  },
+});

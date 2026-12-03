@@ -15,6 +15,7 @@ import { titanium } from '../src/theme/titanium';
 import { openDb, type Db } from '../src/db/client';
 import { DbProvider } from '../src/db/DbProvider';
 import { seedExercises } from '../src/db/seed';
+import { useWorkout } from '../src/workout/store';
 import migrations from '../drizzle/migrations';
 
 function ErrorScreen({ title, message }: { title: string; message: string }) {
@@ -34,6 +35,8 @@ function SeedOnce({ db, children }: { db: Db; children: React.ReactNode }) {
   const [seedError] = useState<Error | null>(() => {
     try {
       seedExercises(db);
+      // A workout left unfinished (app killed mid-session) comes back here.
+      useWorkout.getState().load(db);
       return null;
     } catch (e) {
       return e instanceof Error ? e : new Error(String(e));
@@ -62,6 +65,7 @@ function MigratedApp({ db }: { db: Db }) {
       <DbProvider db={db}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal' }} />
         </Stack>
       </DbProvider>
     </SeedOnce>
