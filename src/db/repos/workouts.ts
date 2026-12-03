@@ -270,6 +270,7 @@ export function removeExercise(db: Db, workoutExerciseId: string): void {
     const we = exerciseRow(tx, workoutExerciseId);
     tx.delete(workoutExercises).where(eq(workoutExercises.id, workoutExerciseId)).run();
     renumberExercises(tx, we.workoutId, now);
+    clearLoneSupersetMembers(tx, we.workoutId, now);
     touchWorkout(tx, we.workoutId, now);
   });
 }

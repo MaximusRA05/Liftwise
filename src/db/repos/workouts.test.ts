@@ -207,6 +207,16 @@ describe('workout repository', () => {
     expect(getWorkout(db, w.id)!.exercises.map((e) => e.supersetGroup)).toEqual([null, 'B', 'B']);
   });
 
+  test('removeExercise clears a superset left with one member', () => {
+    const db = freshDb();
+    const w = startWorkout(db, {}, 1);
+    const a = addExercise(db, w.id, BENCH);
+    const b = addExercise(db, w.id, 'pull-up');
+    setSuperset(db, [a.id, b.id], 'A');
+    removeExercise(db, b.id);
+    expect(getWorkout(db, w.id)!.exercises.map((e) => e.supersetGroup)).toEqual([null]);
+  });
+
   test('discardWorkout removes an active workout and refuses a finished one', () => {
     const db = freshDb();
     const w = startWorkout(db, {}, 1);
