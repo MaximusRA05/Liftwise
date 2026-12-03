@@ -42,6 +42,15 @@ describe('superset flow', () => {
     expect(nextFocus(ungrouped([]), { exerciseId: 'X', setId: 'x1' })).toEqual({ exerciseId: 'X', setId: 'x2' }));
   test('ungrouped: then first incomplete set of the next exercise', () =>
     expect(nextFocus(ungrouped(['x1', 'x2']), { exerciseId: 'X', setId: 'x2' })).toEqual({ exerciseId: 'Y', setId: 'y1' }));
+  test('ungrouped: wraps back to an earlier exercise with a skipped set', () =>
+    // x1 was skipped; the just-completed y2 is the last set in the list
+    expect(nextFocus(
+      [
+        { id: 'X', group: null, sets: [{ id: 'x1', completed: false }, { id: 'x2', completed: true }] },
+        { id: 'Y', group: null, sets: [{ id: 'y1', completed: true }, { id: 'y2', completed: false }] },
+      ],
+      { exerciseId: 'Y', setId: 'y2' },
+    )).toEqual({ exerciseId: 'X', setId: 'x1' }));
   test('ungrouped: null when everything is done', () =>
     expect(nextFocus(ungrouped(['x1', 'x2', 'y1', 'y2']), { exerciseId: 'Y', setId: 'y2' })).toBeNull());
   test('ungrouped: always rests after a set', () => {

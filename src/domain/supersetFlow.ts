@@ -29,7 +29,7 @@ export function nextFocus(exs: FlowExercise[], justCompleted: Focus): Focus | nu
     if (laterSame) return { exerciseId: current.id, setId: laterSame.id };
 
     const pos = exs.indexOf(current);
-    for (const ex of exs.slice(pos + 1)) {
+    for (const ex of [...exs.slice(pos + 1), ...exs.slice(0, pos + 1)]) {
       const setId = firstIncomplete(ex, justCompleted);
       if (setId) return { exerciseId: ex.id, setId };
     }

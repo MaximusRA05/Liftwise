@@ -20,6 +20,12 @@ describe('records (PR detection)', () => {
     expect(detectPrs('weight_reps', s(toKg(225, 'lb'), 5), b)).toEqual([]);
   });
 
+  test('a 1e-9 kg difference is inside the epsilon and is not a PR', () => {
+    const base = toKg(225, 'lb');
+    const b = applyToBests('weight_reps', s(base, 5), EMPTY_BESTS);
+    expect(detectPrs('weight_reps', s(base + 1e-9, 5), b)).toEqual([]);
+  });
+
   test('more reps at the same weight is repsAtWeight, not heaviest', () => {
     const b = applyToBests('weight_reps', s(80, 8), EMPTY_BESTS);
     const kinds = detectPrs('weight_reps', s(80, 9), b);
