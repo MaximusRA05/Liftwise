@@ -28,7 +28,7 @@ export function FilterChip({
         borderRadius: radius.pill,
         borderWidth: 1,
         borderColor: selected ? color.accent : color.glassBorder,
-        backgroundColor: selected ? color.accent : 'transparent',
+        backgroundColor: selected ? color.accent : color.glassFill,
       }}
     >
       <Text

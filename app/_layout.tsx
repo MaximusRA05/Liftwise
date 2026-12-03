@@ -27,15 +27,24 @@ function ErrorScreen({ title, message }: { title: string; message: string }) {
   );
 }
 
-// Runs migrations against the opened database. Renders nothing until they succeed,
-// so no screen ever reads an unmigrated schema.
 // Seeds once, during its first render, so the seed exists before any screen queries it.
 // Mounted only after migrations succeed. seedExercises is idempotent, so later launches only check ids.
+// A failed seed shows an error screen instead of crashing the app.
 function SeedOnce({ db, children }: { db: Db; children: React.ReactNode }) {
-  useState(() => seedExercises(db));
+  const [seedError] = useState<Error | null>(() => {
+    try {
+      seedExercises(db);
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e : new Error(String(e));
+    }
+  });
+  if (seedError) return <ErrorScreen title="Could not load exercises" message={seedError.message} />;
   return <>{children}</>;
 }
 
+// Runs migrations against the opened database. Renders nothing until they succeed,
+// so no screen ever reads an unmigrated schema.
 function MigratedApp({ db }: { db: Db }) {
   const migration = useMigrations(db, migrations);
 

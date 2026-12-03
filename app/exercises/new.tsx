@@ -114,7 +114,7 @@ export default function NewExerciseScreen() {
           ))}
         </View>
 
-        {error ? <Text style={[styles.error, { fontFamily: font.ui, color: color.signal }]}>{error}</Text> : null}
+        {error ? <Text style={[styles.error, { fontFamily: font.ui, color: color.text }]}>{error}</Text> : null}
 
         <View style={styles.save}>
           <GlossButton label="Save" onPress={save} testID="new-exercise-save" />

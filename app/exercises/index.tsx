@@ -143,6 +143,7 @@ export default function ExerciseLibraryScreen() {
             <GlossButton
               label={`Add ${picked.length}`}
               onPress={confirmPick}
+              disabled={picked.length === 0}
               testID="exercises-confirm"
             />
           </View>

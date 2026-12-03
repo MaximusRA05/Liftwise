@@ -80,12 +80,15 @@ const HAND_ADDED = [
   { name: 'Assisted Dip (Machine)', type: 'assisted_bodyweight', equipment: 'machine', muscle: 'triceps' },
   { name: 'Assisted Chin-up (Band)', type: 'assisted_bodyweight', equipment: 'band', muscle: 'back' },
   { name: 'Assisted Pull-up (Band)', type: 'assisted_bodyweight', equipment: 'band', muscle: 'back' },
+  { name: 'Assisted Dip (Band)', type: 'assisted_bodyweight', equipment: 'band', muscle: 'triceps' },
+  { name: 'Assisted Chin-up (Machine)', type: 'assisted_bodyweight', equipment: 'machine', muscle: 'back' },
   { name: 'Side Plank', type: 'duration', equipment: 'bodyweight', muscle: 'core' },
   { name: 'Hollow Hold', type: 'duration', equipment: 'bodyweight', muscle: 'core' },
   { name: 'Dead Hang', type: 'duration', equipment: 'bodyweight', muscle: 'back' },
   { name: 'Wall Sit', type: 'duration', equipment: 'bodyweight', muscle: 'legs' },
   { name: 'L-Sit', type: 'duration', equipment: 'bodyweight', muscle: 'core' },
   { name: 'Ski Erg', type: 'distance_time', equipment: 'machine', muscle: 'cardio' },
+  { name: 'Run', type: 'distance_time', equipment: 'other', muscle: 'cardio' },
 ];
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -218,7 +221,7 @@ function main() {
     if (!TYPES.includes(h.type)) fail(`bad type on "${h.name}"`);
     if (!EQUIPMENT.includes(h.equipment)) fail(`bad equipment on "${h.name}"`);
     if (!MUSCLES.includes(h.muscle)) fail(`bad muscle on "${h.name}"`);
-    add(toRow(h.name, h.type, h.equipment, h.muscle), null);
+    if (!add(toRow(h.name, h.type, h.equipment, h.muscle), null)) fail(`hand-added "${h.name}" was not added (duplicate key)`);
   }
 
   const rows = chosen.sort((a, b) => a.name.localeCompare(b.name));

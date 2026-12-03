@@ -14,26 +14,20 @@ interface SeedExercise {
 }
 
 const SEED = seedJson as SeedExercise[];
+// SQLite caps bound parameters per statement; 50 rows x 9 columns stays well under the limit.
+const CHUNK = 50;
 
-/** Inserts seed exercises whose ids are not yet present. Safe to call on every launch. */
+/** Inserts seed exercises whose ids are not yet present, in one transaction. Safe to call on every launch. */
 export function seedExercises(db: Db): void {
   const existing = new Set(db.select({ id: exercises.id }).from(exercises).all().map((r) => r.id));
   const missing = SEED.filter((e) => !existing.has(e.id));
   if (missing.length === 0) return;
 
   const now = Date.now();
+  const rows = missing.map((e) => ({ ...e, isCustom: false, restSec: null, createdAt: now, updatedAt: now }));
   db.transaction((tx) => {
-    tx.insert(exercises)
-      .values(
-        missing.map((e) => ({
-          ...e,
-          isCustom: false,
-          restSec: null,
-          createdAt: now,
-          updatedAt: now,
-        })),
-      )
-      .onConflictDoNothing()
-      .run();
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      tx.insert(exercises).values(rows.slice(i, i + CHUNK)).onConflictDoNothing().run();
+    }
   });
 }

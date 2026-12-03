@@ -1,4 +1,6 @@
 import { createTestDb } from '../testDb';
+import { eq } from 'drizzle-orm';
+import { exercises } from '../schema';
 import { seedExercises } from '../seed';
 import seedJson from '../seed/exercises.json';
 import { createExercise, deleteExercise, getExercise, listExercises } from './exercises';
@@ -20,6 +22,17 @@ describe('exercise library', () => {
     seedExercises(db);
     expect(listExercises(db).length).toBeGreaterThanOrEqual(150);
     expect(listExercises(db)).toHaveLength(seedJson.length);
+  });
+
+  test('re-seeding keeps existing rows untouched', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    db.update(exercises).set({ createdAt: 1, updatedAt: 1 }).where(eq(exercises.id, 'squat-barbell')).run();
+    seedExercises(db);
+    const row = getExercise(db, 'squat-barbell');
+    expect(row).not.toBeNull();
+    const raw = db.select({ createdAt: exercises.createdAt }).from(exercises).where(eq(exercises.id, 'squat-barbell')).get();
+    expect(raw?.createdAt).toBe(1);
   });
 
   test('every type is seeded', () => {

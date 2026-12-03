@@ -8,10 +8,11 @@ export interface GlossButtonProps {
   label: string;
   onPress: () => void;
   variant?: 'primary' | 'ghost';
+  disabled?: boolean;
   testID?: string;
 }
 
-export function GlossButton({ label, onPress, variant = 'primary', testID }: GlossButtonProps) {
+export function GlossButton({ label, onPress, variant = 'primary', disabled = false, testID }: GlossButtonProps) {
   const { color, font, radius } = useTheme();
   const gradientId = useSvgId('gloss');
   const primary = variant === 'primary';
@@ -22,6 +23,8 @@ export function GlossButton({ label, onPress, variant = 'primary', testID }: Glo
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.base,
         {
@@ -29,7 +32,7 @@ export function GlossButton({ label, onPress, variant = 'primary', testID }: Glo
           backgroundColor: primary ? color.accent : 'transparent',
           borderWidth: primary ? 0 : 1,
           borderColor: color.glassBorder,
-          opacity: pressed ? 0.7 : 1,
+          opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
         },
       ]}
     >

@@ -140,6 +140,20 @@
     "muscle": "back"
   },
   {
+    "id": "assisted-chin-up-machine",
+    "name": "Assisted Chin-up (Machine)",
+    "type": "assisted_bodyweight",
+    "equipment": "machine",
+    "muscle": "back"
+  },
+  {
+    "id": "assisted-dip-band",
+    "name": "Assisted Dip (Band)",
+    "type": "assisted_bodyweight",
+    "equipment": "band",
+    "muscle": "triceps"
+  },
+  {
     "id": "assisted-dip-machine",
     "name": "Assisted Dip (Machine)",
     "type": "assisted_bodyweight",
@@ -882,13 +896,6 @@
     "muscle": "chest"
   },
   {
-    "id": "flat-bench-leg-pull-in",
-    "name": "Flat Bench Leg Pull-In",
-    "type": "bodyweight_reps",
-    "equipment": "bodyweight",
-    "muscle": "core"
-  },
-  {
     "id": "flexor-incline-dumbbell-curls",
     "name": "Flexor Incline Dumbbell Curls",
     "type": "weight_reps",
@@ -1183,13 +1190,6 @@
     "muscle": "biceps"
   },
   {
-    "id": "incline-hammer-curls",
-    "name": "Incline Hammer Curls",
-    "type": "weight_reps",
-    "equipment": "dumbbell",
-    "muscle": "biceps"
-  },
-  {
     "id": "incline-push-up-close-grip",
     "name": "Incline Push-Up Close-Grip",
     "type": "bodyweight_reps",
@@ -1463,6 +1463,13 @@
     "muscle": "cardio"
   },
   {
+    "id": "run",
+    "name": "Run",
+    "type": "distance_time",
+    "equipment": "other",
+    "muscle": "cardio"
+  },
+  {
     "id": "running-treadmill",
     "name": "Running, Treadmill",
     "type": "distance_time",
@@ -1500,13 +1507,6 @@
   {
     "id": "snatch",
     "name": "Snatch",
-    "type": "weight_reps",
-    "equipment": "barbell",
-    "muscle": "full body"
-  },
-  {
-    "id": "snatch-balance",
-    "name": "Snatch Balance",
     "type": "weight_reps",
     "equipment": "barbell",
     "muscle": "full body"
