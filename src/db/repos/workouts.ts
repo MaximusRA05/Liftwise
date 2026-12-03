@@ -572,14 +572,25 @@ function latestSessionSets(db: Db, exerciseId: string, extra: SQL[]): (SetValues
     .map((s) => (s.completed ? valuesOf(s) : null));
 }
 
-export function listWorkouts(db: Db, limit: number, before?: number): Workout[] {
+/**
+ * Finished workouts, newest first, ordered by (startedAt, id). `before` is the startedAt of the last
+ * row of the previous page; with `beforeId` it is a keyset cursor, so rows sharing a startedAt are
+ * not skipped or repeated.
+ */
+export function listWorkouts(db: Db, limit: number, before?: number, beforeId?: string): Workout[] {
   const conditions: SQL[] = [isNotNull(workouts.finishedAt)];
-  if (before !== undefined) conditions.push(lt(workouts.startedAt, before));
+  if (before !== undefined) {
+    conditions.push(
+      beforeId !== undefined
+        ? or(lt(workouts.startedAt, before), and(eq(workouts.startedAt, before), lt(workouts.id, beforeId)))!
+        : lt(workouts.startedAt, before),
+    );
+  }
   return db
     .select()
     .from(workouts)
     .where(and(...conditions))
-    .orderBy(desc(workouts.startedAt))
+    .orderBy(desc(workouts.startedAt), desc(workouts.id))
     .limit(limit)
     .all()
     .map((row) => loadWorkout(db, row));

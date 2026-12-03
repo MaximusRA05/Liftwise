@@ -37,7 +37,7 @@ export default function HistoryScreen() {
   const loadMore = () => {
     const last = workouts[workouts.length - 1];
     if (!hasMore || !last) return;
-    const page = listWorkouts(db, PAGE_SIZE, last.startedAt);
+    const page = listWorkouts(db, PAGE_SIZE, last.startedAt, last.id);
     setWorkouts((prev) => [...prev, ...page]);
     setHasMore(page.length === PAGE_SIZE);
   };

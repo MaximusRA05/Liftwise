@@ -8,6 +8,7 @@ import {
   editFinishedSet,
   finishWorkout,
   getWorkout,
+  listWorkouts,
   previousSessionSets,
   removeSet,
   startWorkout,
@@ -83,6 +84,24 @@ describe('editing and deleting finished workouts', () => {
     const we = getWorkout(db, middle.workoutId)!.exercises[0];
     expect(previousSessionSets(db, BENCH, middle.workoutId)).toEqual([expect.objectContaining({ kg: 80, reps: 8 })]);
     expect(we.sets[0].kg).toBe(85);
+  });
+
+  test('paging with a keyset cursor shows each workout once when startedAt ties', () => {
+    const db = freshDb();
+    // Three finished workouts sharing one startedAt. Each finishes before the next starts.
+    const ids = [
+      doneBench(db, 1000, 80, 8, 2000).workoutId,
+      doneBench(db, 1000, 81, 8, 3000).workoutId,
+      doneBench(db, 1000, 82, 8, 4000).workoutId,
+    ];
+
+    const first = listWorkouts(db, 2);
+    expect(first).toHaveLength(2);
+    const last = first[first.length - 1];
+    const second = listWorkouts(db, 2, last.startedAt, last.id);
+
+    const seen = [...first, ...second].map((w) => w.id);
+    expect(seen.sort()).toEqual([...ids].sort());
   });
 
   test('editFinishedSet refuses a workout that is still active', () => {

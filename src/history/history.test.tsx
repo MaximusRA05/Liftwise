@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import HistoryScreen from '../../app/(tabs)/history';
@@ -104,12 +104,9 @@ describe('workout detail', () => {
     expect(screen.queryByTestId(`${w.setId}-kg`)).toBeTruthy();
   });
 
-  test('editing a past set through the detail screen moves its PR badge', async () => {
+  test('the Warm-up item on the detail screen stores the set as a warm-up', async () => {
     const db = freshDb();
     const first = doneBench(db, 'Push A', 1000, 80, 2000);
-    const second = doneBench(db, 'Push B', 3000, 85, 4000);
-
-    // Mark the earlier 80 kg set as a warm-up in its own detail screen. Warm-ups take no part in PRs.
     mockParams = { id: first.workoutId };
     await render(wrap(db, <WorkoutDetailScreen />));
     await fireEvent.press(screen.getByTestId('detail-edit'));
@@ -117,7 +114,39 @@ describe('workout detail', () => {
     await fireEvent(screen.getByTestId(`set-row-${first.setId}`), 'longPress');
     await fireEvent.press(await screen.findByLabelText('Warm-up'));
     expect(getWorkout(db, first.workoutId)!.exercises[0].sets[0].setType).toBe('warmup');
-    expect(getWorkout(db, second.workoutId)!.exercises[0].sets[0].prs).toEqual([]);
+  });
+
+  test('a later workout loses its PR badge once an earlier set is a warm-up', async () => {
+    const db = freshDb();
+    const first = doneBench(db, 'Push A', 1000, 80, 2000);
+    const second = doneBench(db, 'Push B', 3000, 85, 4000);
+    // Warm-ups never take part in PRs, so the 80 kg set no longer counts against the 85 kg one.
+    updateSet(db, first.setId, { setType: 'warmup' });
+
+    mockParams = { id: second.workoutId };
+    await render(wrap(db, <WorkoutDetailScreen />));
+    expect(await screen.findByTestId(`set-row-${second.setId}`)).toBeTruthy();
+    expect(screen.queryByText('PR')).toBeNull();
+  });
+
+  test('a value edited through the dial clears its own PR badge on screen', async () => {
+    const db = freshDb();
+    doneBench(db, 'Push A', 1000, 80, 2000);
+    const second = doneBench(db, 'Push B', 3000, 85, 4000);
+
+    mockParams = { id: second.workoutId };
+    await render(wrap(db, <WorkoutDetailScreen />));
+    expect(await screen.findByText('PR')).toBeTruthy();
+
+    // Edit mode, then the dial on the set's weight. Typing 80 ties the earlier 80 kg set, so no PR.
+    await fireEvent.press(screen.getByTestId('detail-edit'));
+    await fireEvent.press(await screen.findByTestId(`${second.setId}-kg`));
+    await fireEvent.press(await screen.findByTestId('dial-readout'));
+    await fireEvent.changeText(await screen.findByTestId('dial-input'), '80');
+    await fireEvent(screen.getByTestId('dial-input'), 'submitEditing');
+
+    expect(getWorkout(db, second.workoutId)!.exercises[0].sets[0].kg).toBe(80);
+    await waitFor(() => expect(screen.queryByText('PR')).toBeNull());
   });
 
   test('the later workout shows its PR badge', async () => {
