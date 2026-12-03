@@ -73,6 +73,10 @@ async function renderFinishable(): Promise<Db> {
   return db;
 }
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockOrder.length = 0;
@@ -160,12 +164,12 @@ describe('finish with unlogged sets', () => {
   }
 
   /** Runs the button with the given label from the most recent Alert.alert call. */
-  function pressAlertButton(label: string) {
+  async function pressAlertButton(label: string) {
     const alert = jest.mocked(Alert.alert);
     const buttons = alert.mock.calls[alert.mock.calls.length - 1][2] ?? [];
     const button = buttons.find((b) => b.text === label);
     expect(button?.onPress).toBeDefined();
-    act(() => {
+    await act(async () => {
       button?.onPress?.();
     });
   }
@@ -197,24 +201,23 @@ describe('finish with unlogged sets', () => {
     expect(useWorkout.getState().workout).not.toBeNull();
   });
 
-  test('with every set logged, finishing does not ask', async () => {
-    jest.spyOn(Alert, 'alert');
-    await renderFinishable();
-    expect(Alert.alert).not.toHaveBeenCalled();
-    expect(mockRouter.back).not.toHaveBeenCalled();
-  });
-
   test('Finish drops the unlogged set and finishes', async () => {
     jest.spyOn(Alert, 'alert');
     const db = await renderWithUnlogged();
     const id = useWorkout.getState().workout!.id;
 
     await fireEvent.press(screen.getByTestId('workout-finish'));
-    pressAlertButton('Finish');
+    await pressAlertButton('Finish');
 
     const finished = getWorkout(db, id)!;
     expect(finished.finishedAt).not.toBeNull();
     expect(finished.exercises[0].sets).toHaveLength(1);
     expect(listWorkouts(db, 10)).toHaveLength(1);
+  });
+  test('with every set logged, finishing does not ask', async () => {
+    jest.spyOn(Alert, 'alert');
+    await renderFinishable();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });
