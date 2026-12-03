@@ -48,13 +48,13 @@ export function ActionMenu({
                 style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}
               >
                 <Text
-                  style={{
-                    fontFamily: font.uiBold,
-                    fontSize: 16,
-                    color: action.destructive ? color.signal : color.text,
-                  }}
+                  style={
+                    action.destructive
+                      ? { fontFamily: font.mono, fontSize: 14, letterSpacing: 0.8, color: color.text }
+                      : { fontFamily: font.uiBold, fontSize: 16, color: color.text }
+                  }
                 >
-                  {action.label}
+                  {action.destructive ? action.label.toUpperCase() : action.label}
                 </Text>
               </Pressable>
             ))}

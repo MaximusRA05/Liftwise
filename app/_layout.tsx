@@ -35,7 +35,15 @@ function SeedOnce({ db, children }: { db: Db; children: React.ReactNode }) {
   const [seedError] = useState<Error | null>(() => {
     try {
       seedExercises(db);
-      // A workout left unfinished (app killed mid-session) comes back here.
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e : new Error(String(e));
+    }
+  });
+  // Runs after the seed. A workout left unfinished (app killed mid-session) comes back here.
+  const [restoreError] = useState<Error | null>(() => {
+    if (seedError) return null;
+    try {
       useWorkout.getState().load(db);
       return null;
     } catch (e) {
@@ -43,6 +51,7 @@ function SeedOnce({ db, children }: { db: Db; children: React.ReactNode }) {
     }
   });
   if (seedError) return <ErrorScreen title="Could not load exercises" message={seedError.message} />;
+  if (restoreError) return <ErrorScreen title="Could not restore the active workout" message={restoreError.message} />;
   return <>{children}</>;
 }
 

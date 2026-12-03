@@ -283,8 +283,25 @@ export function setSuperset(db: Db, workoutExerciseIds: string[], group: string 
       tx.update(workoutExercises).set({ supersetGroup: group, updatedAt: now }).where(eq(workoutExercises.id, id)).run();
       touched.add(we.workoutId);
     }
-    for (const workoutId of touched) touchWorkout(tx, workoutId, now);
+    for (const workoutId of touched) {
+      clearLoneSupersetMembers(tx, workoutId, now);
+      touchWorkout(tx, workoutId, now);
+    }
   });
+}
+
+/** A superset group needs at least two exercises, so a group left with one member is cleared. */
+function clearLoneSupersetMembers(db: Db, workoutId: string, now: number): void {
+  const rows = exerciseRowsOf(db, workoutId);
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (row.supersetGroup) counts.set(row.supersetGroup, (counts.get(row.supersetGroup) ?? 0) + 1);
+  }
+  for (const row of rows) {
+    if (row.supersetGroup && counts.get(row.supersetGroup) === 1) {
+      db.update(workoutExercises).set({ supersetGroup: null, updatedAt: now }).where(eq(workoutExercises.id, row.id)).run();
+    }
+  }
 }
 
 export function addSet(db: Db, workoutExerciseId: string): WSet {

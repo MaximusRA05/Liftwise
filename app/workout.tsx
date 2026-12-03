@@ -69,9 +69,11 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   // Exercises chosen on the library screen (mode=pick) are added when this screen regains focus.
   useFocusEffect(
     useCallback(() => {
-      const ids = takePick('workout');
+      // Check for an active workout first, so a pick is never taken and then dropped.
       const current = useWorkout.getState().workout;
-      if (!ids || !current) return;
+      if (!current) return;
+      const ids = takePick('workout');
+      if (!ids) return;
       act(db, (d) => {
         for (const id of ids) addExercise(d, current.id, id);
       });
@@ -131,13 +133,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     });
   };
 
-  const leaveSuperset = (wex: WExercise) => {
-    const group = wex.supersetGroup;
-    const others = workout.exercises.filter((e) => e.supersetGroup === group && e.id !== wex.id);
-    // A group of one is not a superset, so the last remaining member leaves too.
-    const ids = others.length === 1 ? [wex.id, others[0].id] : [wex.id];
-    act(db, (d) => setSuperset(d, ids, null));
-  };
+  // setSuperset clears a group left with one member, so this needs no extra cleanup.
+  const leaveSuperset = (wex: WExercise) => act(db, (d) => setSuperset(d, [wex.id], null));
 
   const confirmRemoveExercise = (wex: WExercise) => {
     Alert.alert(
