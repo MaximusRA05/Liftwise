@@ -1,4 +1,4 @@
-import { restRemaining, adjustRest, restProgress } from './restTimer';
+import { restRemaining, adjustRest, restProgress, shouldBuzzOnExpiry } from './restTimer';
 
 describe('rest timer', () => {
   test('rest +15 / -15 floor', () => {
@@ -26,4 +26,15 @@ describe('rest timer', () => {
     expect(restProgress(120, -5)).toBe(0);
   });
   test('progress is 0 for a zero-length rest', () => expect(restProgress(0, 0)).toBe(0));
+});
+
+describe('expiry haptic window', () => {
+  test('buzzes when the expiry is seen at the end', () => expect(shouldBuzzOnExpiry(10_000, 10_000)).toBe(true));
+  test('buzzes when the expiry is seen 500 ms late', () => expect(shouldBuzzOnExpiry(10_000, 10_500)).toBe(true));
+  test('the window closes 2 s after the end', () => {
+    expect(shouldBuzzOnExpiry(10_000, 12_000)).toBe(true);
+    expect(shouldBuzzOnExpiry(10_000, 12_001)).toBe(false);
+  });
+  test('stays silent when resumed a minute after the end', () => expect(shouldBuzzOnExpiry(10_000, 70_000)).toBe(false));
+  test('stays silent before the end', () => expect(shouldBuzzOnExpiry(10_000, 9_000)).toBe(false));
 });

@@ -73,6 +73,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const [dialOpen, setDialOpen] = useState(false);
   const [dialPrev, setDialPrev] = useState<SetValues | null>(null);
   const [menu, setMenu] = useState<{ title: string; actions: MenuAction[] } | null>(null);
+  const [restBarHeight, setRestBarHeight] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -214,6 +215,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const finish = () => {
     const id = workout.id;
     act(db, (d) => finishWorkout(d, id, Date.now()));
+    useRest.getState().skip(db);
     setFocus(null);
     router.back();
   };
@@ -227,6 +229,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
         onPress: () => {
           const id = workout.id;
           act(db, (d) => discardWorkout(d, id));
+          useRest.getState().skip(db);
           setFocus(null);
           router.back();
         },
@@ -250,7 +253,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 + (restEndsAt !== null ? 120 : 0) },
+          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 + (restEndsAt !== null ? restBarHeight + 24 : 0) },
         ]}
       >
         <View style={styles.header}>
@@ -300,7 +303,10 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
         <RestBar
           remainingSec={restRemaining(restEndsAt, now)}
           totalSec={restTotal}
+          endsAt={restEndsAt}
+          now={now}
           haptics={settings.haptics}
+          onHeightChange={setRestBarHeight}
           next={nextCard}
           onAdjust={(delta) => useRest.getState().adjust(db, delta, Date.now())}
           onSkip={() => useRest.getState().skip(db)}

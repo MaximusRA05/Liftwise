@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
+import { shouldBuzzOnExpiry } from '../domain/restTimer';
 import { useTheme } from '../theme/ThemeProvider';
 import { ChromeText } from '../ui/ChromeText';
 import { Glass } from '../ui/Glass';
@@ -185,12 +186,17 @@ export function RestDial({ remainingSec, totalSec, onAdjust, onSkip, next = null
 export interface RestBarProps {
   remainingSec: number;
   totalSec: number;
+  /** Epoch ms when the rest ends, and the time this render saw. Together they gate the expiry haptic. */
+  endsAt: number;
+  now: number;
   haptics: boolean;
   next?: NextCard | null;
   onAdjust(deltaSec: number): void;
   onSkip(): void;
   /** Called once when the rest runs out. The screen clears the rest here. */
   onExpire(): void;
+  /** Reports the bar's rendered height, so the list can reserve room for it. */
+  onHeightChange?(height: number): void;
 }
 
 /** Compact glass bar pinned to the bottom of the workout screen. Tap it to open the full dial. */
@@ -208,13 +214,19 @@ export function RestBar(props: RestBarProps) {
 
   useEffect(() => {
     if (!done) return;
-    const { haptics, onExpire } = latest.current;
-    if (haptics) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
+    const { haptics, onExpire, endsAt, now } = latest.current;
+    // A late observation means the app was backgrounded. The notification was the alert then.
+    if (haptics && shouldBuzzOnExpiry(endsAt, now)) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
     onExpire();
   }, [done]);
 
   return (
-    <View pointerEvents="box-none" style={[styles.anchor, { bottom: insets.bottom + 12 }]}>
+    <View
+      testID="rest-bar"
+      pointerEvents="box-none"
+      style={[styles.anchor, { bottom: insets.bottom + 12 }]}
+      onLayout={(e) => props.onHeightChange?.(e.nativeEvent.layout.height)}
+    >
       <Glass style={styles.bar}>
         {expanded ? (
           <>
