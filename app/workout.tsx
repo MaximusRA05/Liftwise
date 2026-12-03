@@ -22,6 +22,7 @@ import {
   type WSet,
   type Workout,
 } from '../src/db/repos/workouts';
+import { previousFor } from '../src/domain/prefill';
 import { DialSheet, nextDialTab } from '../src/dial/DialSheet';
 import { nextFocus, shouldStartRest, type Focus, type FlowExercise } from '../src/domain/supersetFlow';
 import { groupLabels, nextGroupLetter } from '../src/domain/supersetGroups';
@@ -104,7 +105,15 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const pressField = (setId: string, field: SetField) => {
     const target = findSet(workout, setId);
     setEditing({ setId, field });
-    setDialPrev(target ? (lastSessionSets(db, target.owner.exercise.id, workout.id)[target.set.position] ?? null) : null);
+    setDialPrev(
+      target
+        ? previousFor(
+            target.owner.sets,
+            target.owner.sets.findIndex((s) => s.id === setId),
+            lastSessionSets(db, target.owner.exercise.id, workout.id),
+          )
+        : null,
+    );
     setDialOpen(true);
     onPressField?.(setId, field);
   };

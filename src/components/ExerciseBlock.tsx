@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useDb } from '../db/DbProvider';
 import { lastSessionSets, type WExercise, type WSet } from '../db/repos/workouts';
 import { TYPE_CONFIG } from '../domain/exerciseTypes';
+import { previousFor } from '../domain/prefill';
 import { fieldLabel } from '../domain/setDisplay';
 import type { SetField, Unit } from '../domain/types';
 import { useTheme } from '../theme/ThemeProvider';
@@ -83,7 +84,7 @@ export function ExerciseBlock({
             set={set}
             exerciseType={type}
             unit={unit}
-            prev={prevSets[i] ?? null}
+            prev={previousFor(wex.sets, i, prevSets)}
             editingField={editing?.setId === set.id ? editing.field : null}
             onPressField={(field) => onPressField(set.id, field)}
             onToggle={() => onToggle(set.id)}

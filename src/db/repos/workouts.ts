@@ -144,7 +144,9 @@ function insertPrefilledSet(
   previous: SetValues | null,
   now: number,
 ): string {
-  const pre = prefillSet(position, lastSessionSets(db, we.exerciseId, we.workoutId), [], previous);
+  // The new set is a working set, so its ordinal is the count of working sets already logged.
+  const ordinal = setRowsOf(db, we.id).filter((s) => s.setType !== 'warmup').length;
+  const pre = prefillSet(ordinal, lastSessionSets(db, we.exerciseId, we.workoutId), [], previous);
   const id = randomUUID();
   db.insert(workoutSets)
     .values({
@@ -439,10 +441,11 @@ export function deleteWorkout(db: Db, id: string): void {
 }
 
 /**
- * Completed, non-warm-up sets of the most recent finished workout that contains this exercise
- * (other than `excludeWorkoutId`), in position order.
+ * Working (non-warm-up) sets of the most recent finished workout that contains this exercise
+ * (other than `excludeWorkoutId`), in position order. Indexed by working ordinal: an entry is
+ * null when that set was not completed. Warm-ups are left out entirely.
  */
-export function lastSessionSets(db: Db, exerciseId: string, excludeWorkoutId?: string): SetValues[] {
+export function lastSessionSets(db: Db, exerciseId: string, excludeWorkoutId?: string): (SetValues | null)[] {
   const conditions: SQL[] = [isNotNull(workouts.finishedAt), eq(workoutExercises.exerciseId, exerciseId)];
   if (excludeWorkoutId) conditions.push(ne(workouts.id, excludeWorkoutId));
   const we = db
@@ -455,8 +458,8 @@ export function lastSessionSets(db: Db, exerciseId: string, excludeWorkoutId?: s
     .get();
   if (!we) return [];
   return setRowsOf(db, we.id)
-    .filter((s) => s.completed && s.setType !== 'warmup')
-    .map(valuesOf);
+    .filter((s) => s.setType !== 'warmup')
+    .map((s) => (s.completed ? valuesOf(s) : null));
 }
 
 export function listWorkouts(db: Db, limit: number, before?: number): Workout[] {

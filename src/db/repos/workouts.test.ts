@@ -156,6 +156,26 @@ describe('workout repository', () => {
     expect(lastSessionSets(db, 'squat-barbell')).toEqual([]);
   });
 
+  test('prefill matches working sets by ordinal, so a warm-up does not shift the match', () => {
+    const db = freshDb();
+    const first = startWorkout(db, {}, 1000);
+    const a = addExercise(db, first.id, BENCH);
+    updateSet(db, a.sets[0].id, { kg: 40, reps: 10, setType: 'warmup' });
+    completeSet(db, a.sets[0].id, 1100);
+    const work = addSet(db, a.id);
+    updateSet(db, work.id, { kg: 100, reps: 5 });
+    completeSet(db, work.id, 1200);
+    finishWorkout(db, first.id, 1300);
+
+    const second = startWorkout(db, {}, 2000);
+    const b = addExercise(db, second.id, BENCH);
+    updateSet(db, b.sets[0].id, { kg: 40, reps: 10, setType: 'warmup' });
+    // Working set #1 sits at position 1, after the warm-up. It must match last session's working #1.
+    const next = addSet(db, b.id);
+    expect(next.position).toBe(1);
+    expect(next).toMatchObject({ kg: 100, reps: 5 });
+  });
+
   test('listWorkouts returns finished workouts newest first with a before cursor', () => {
     const db = freshDb();
     const a = doneBench(db, 1000, 80, 8, 1500);
