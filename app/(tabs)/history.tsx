@@ -8,6 +8,7 @@ import { listWorkouts, workoutStats, type Workout } from '../../src/db/repos/wor
 import { formatWorkoutDate } from '../../src/domain/history';
 import { formatDuration, formatWeight } from '../../src/domain/units';
 import type { Unit } from '../../src/domain/types';
+import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
@@ -21,6 +22,7 @@ export default function HistoryScreen() {
   const db = useDb();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
   const { color, font } = useTheme();
   const [unit, setUnit] = useState<Unit>(() => getSettings(db).unit);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
@@ -50,7 +52,7 @@ export default function HistoryScreen() {
         data={workouts}
         extraData={unit}
         keyExtractor={(w) => w.id}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: tabSpace }]}
         ListHeaderComponent={<ChromeText size={44}>HISTORY</ChromeText>}
         ListEmptyComponent={
           <Text style={[styles.empty, { fontFamily: font.ui, color: color.textDim }]}>
@@ -83,7 +85,7 @@ function WorkoutCard({ workout, unit, onPress }: { workout: Workout; unit: Unit;
     <Pressable testID={`history-card-${workout.id}`} onPress={onPress} accessibilityRole="button" style={styles.cardWrap}>
       <Glass style={styles.card}>
         <Mono style={{ fontSize: 11, color: color.textDim }}>{formatWorkoutDate(workout.startedAt)}</Mono>
-        <Text style={{ fontFamily: font.display, fontSize: 24, color: color.text }} numberOfLines={1}>
+        <Text style={{ fontFamily: font.display, fontSize: 20, color: color.text, textTransform: 'uppercase' }} numberOfLines={1}>
           {workout.name}
         </Text>
         <View style={styles.statRow}>
@@ -114,12 +116,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   card: {
-    padding: 14,
-    gap: 6,
+    padding: 12,
+    gap: 4,
   },
   statRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    columnGap: 12,
+    rowGap: 4,
+    marginBottom: 4,
   },
 });

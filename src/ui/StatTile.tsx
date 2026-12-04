@@ -11,7 +11,7 @@ export function StatTile({ label, value, unitLabel }: { label: string; value: st
     <Glass style={styles.tile}>
       <Mono style={{ fontSize: 10, color: color.textDim }}>{label}</Mono>
       <View style={styles.tileValue}>
-        <Text style={{ fontFamily: font.display, fontSize: 26, color: color.text }}>{value}</Text>
+        <Text style={{ fontFamily: font.display, fontSize: 26, color: color.text, fontVariant: ['tabular-nums'] }}>{value}</Text>
         {unitLabel ? <Mono style={{ fontSize: 10, color: color.textDim, marginLeft: 4 }}>{unitLabel}</Mono> : null}
       </View>
     </Glass>
@@ -21,11 +21,11 @@ export function StatTile({ label, value, unitLabel }: { label: string; value: st
 const styles = StyleSheet.create({
   tile: {
     flex: 1,
-    padding: 10,
+    padding: 12,
   },
   tileValue: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginTop: 2,
+    marginTop: 4,
   },
 });

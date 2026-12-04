@@ -23,7 +23,7 @@ export function FilterChip({
       hitSlop={6}
       style={{
         marginRight: 8,
-        paddingVertical: 6,
+        paddingVertical: 8,
         paddingHorizontal: 12,
         borderRadius: radius.pill,
         borderWidth: 1,
@@ -33,8 +33,10 @@ export function FilterChip({
     >
       <Text
         style={{
-          fontFamily: font.uiBold,
-          fontSize: 12,
+          fontFamily: font.mono,
+          fontSize: 11,
+          letterSpacing: 0.5,
+          textTransform: 'uppercase',
           color: selected ? color.accentInk : color.textDim,
         }}
       >

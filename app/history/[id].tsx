@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseBlock } from '../../src/components/ExerciseBlock';
 import { useDb } from '../../src/db/DbProvider';
@@ -29,6 +29,7 @@ import { ChromeText } from '../../src/ui/ChromeText';
 import { GlossButton } from '../../src/ui/GlossButton';
 import { Mono } from '../../src/ui/Mono';
 import { StatTile } from '../../src/ui/StatTile';
+import { goBack } from '../../src/navigation/goBack';
 
 /**
  * A finished workout. Read-only until EDIT, which allows changing set values and set types and
@@ -37,7 +38,6 @@ import { StatTile } from '../../src/ui/StatTile';
 export default function WorkoutDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { color, font } = useTheme();
   const settings = useMemo(() => getSettings(db), [db]);
@@ -65,7 +65,7 @@ export default function WorkoutDetailScreen() {
       <Backdrop>
         <View style={[styles.center, { paddingTop: insets.top + 24 }]}>
           <Text style={{ fontFamily: font.ui, color: color.textDim, marginBottom: 16 }}>Workout not found.</Text>
-          <GlossButton label="Back" variant="ghost" onPress={() => router.back()} testID="detail-back" />
+          <GlossButton label="Back" variant="ghost" onPress={() => goBack()} testID="detail-back" />
         </View>
       </Backdrop>
     );
@@ -126,7 +126,7 @@ export default function WorkoutDetailScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 }]}
       >
         <View style={styles.header}>
-          <GlossButton label="Back" variant="ghost" onPress={() => router.back()} testID="detail-back" />
+          <GlossButton label="Back" variant="ghost" onPress={() => goBack()} testID="detail-back" />
           {editMode ? (
             <GlossButton label="Done" onPress={leaveEditMode} testID="detail-done" />
           ) : (
@@ -186,7 +186,7 @@ export default function WorkoutDetailScreen() {
             destructive: true,
             onPress: () => {
               deleteWorkout(db, workout.id);
-              router.back();
+              goBack();
             },
           },
         ]}

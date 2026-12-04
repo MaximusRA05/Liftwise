@@ -64,6 +64,33 @@ export function listExercises(db: Db, q: ExerciseQuery = {}): Exercise[] {
     .all();
 }
 
+/** Number of exercises (not deleted) per muscle. Muscles with none are left out. */
+export function muscleCounts(db: Db): Record<string, number> {
+  const rows = db
+    .select({ muscle: exercises.muscle, n: sql<number>`count(*)` })
+    .from(exercises)
+    .where(isNull(exercises.deletedAt))
+    .groupBy(exercises.muscle)
+    .all();
+  const out: Record<string, number> = {};
+  for (const r of rows) out[r.muscle] = Number(r.n);
+  return out;
+}
+
+/** The equipment used by a muscle's exercises (not deleted), in `EQUIPMENT` order, unknown values last. */
+export function equipmentFor(db: Db, muscle: string): string[] {
+  const rows = db
+    .selectDistinct({ equipment: exercises.equipment })
+    .from(exercises)
+    .where(and(isNull(exercises.deletedAt), eq(exercises.muscle, muscle)))
+    .all();
+  const rank = (e: string) => {
+    const i = EQUIPMENT.indexOf(e);
+    return i === -1 ? EQUIPMENT.length : i;
+  };
+  return rows.map((r) => r.equipment).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
 /** Includes deleted exercises, so past workouts can still show their names. */
 export function getExercise(db: Db, id: string): Exercise | null {
   return db.select(SHAPE).from(exercises).where(eq(exercises.id, id)).get() ?? null;

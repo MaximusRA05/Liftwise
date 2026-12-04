@@ -48,3 +48,32 @@ export function formatPrev(type: ExerciseType, unit: Unit, prev: SetValues | nul
   }
   return parts.length > 0 ? parts.join(' · ') : '—';
 }
+
+/**
+ * The best set of one session, the one a `LAST:[…]` summary shows: longest distance, else longest
+ * time, else heaviest weight (lightest assistance for assisted bodyweight) with reps breaking ties,
+ * else most reps. Null when there are no sets.
+ */
+export function topSet(type: ExerciseType, sets: readonly SetValues[]): SetValues | null {
+  const fields = TYPE_CONFIG[type].fields;
+  const lowerKgBetter = type === 'assisted_bodyweight';
+  const score = (s: SetValues): [number, number] => {
+    if (fields.includes('distanceM')) return [s.distanceM ?? -Infinity, s.durationSec ?? -Infinity];
+    if (fields.includes('durationSec')) return [s.durationSec ?? -Infinity, s.kg ?? -Infinity];
+    if (fields.includes('kg')) {
+      const kg = s.kg == null ? -Infinity : lowerKgBetter ? -s.kg : s.kg;
+      return [kg, s.reps ?? -Infinity];
+    }
+    return [s.reps ?? -Infinity, 0];
+  };
+  let best: SetValues | null = null;
+  let bestScore: [number, number] = [-Infinity, -Infinity];
+  for (const s of sets) {
+    const sc = score(s);
+    if (best === null || sc[0] > bestScore[0] || (sc[0] === bestScore[0] && sc[1] > bestScore[1])) {
+      best = s;
+      bestScore = sc;
+    }
+  }
+  return best;
+}

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { exercises } from '../schema';
 import { seedExercises } from '../seed';
 import seedJson from '../seed/exercises.json';
-import { createExercise, deleteExercise, getExercise, listExercises } from './exercises';
+import { createExercise, deleteExercise, equipmentFor, getExercise, listExercises, muscleCounts } from './exercises';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
 
@@ -100,5 +100,31 @@ describe('exercise library', () => {
     seedExercises(db);
     expect(() => deleteExercise(db, 'squat-barbell')).toThrow();
     expect(getExercise(db, 'squat-barbell')).not.toBeNull();
+  });
+});
+
+describe('picker helpers', () => {
+  test('muscleCounts counts exercises per muscle and skips deleted ones', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    const counts = muscleCounts(db);
+    const chest = seedJson.filter((e) => e.muscle === 'chest').length;
+    expect(counts.chest).toBe(chest);
+    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(seedJson.length);
+
+    const custom = createExercise(db, { ...NEW_INPUT, muscle: 'chest' });
+    expect(muscleCounts(db).chest).toBe(chest + 1);
+    deleteExercise(db, custom.id);
+    expect(muscleCounts(db).chest).toBe(chest);
+  });
+
+  test('equipmentFor lists the equipment a muscle uses, in EQUIPMENT order', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    const expected = [...new Set(seedJson.filter((e) => e.muscle === 'chest').map((e) => e.equipment))];
+    const got = equipmentFor(db, 'chest');
+    expect([...got].sort()).toEqual(expected.sort());
+    expect(got[0]).toBe('barbell');
+    expect(equipmentFor(db, 'no such muscle')).toEqual([]);
   });
 });

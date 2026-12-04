@@ -12,6 +12,12 @@ export interface Theme {
     glassBorder: string;
     glassFallback: string;
     gridLine: string;
+    /** Faint row fill for a completed set. */
+    rowDone: string;
+    /** Outline of the active set row; unchecked checkbox border. */
+    lineStrong: string;
+    /** Darker glass for bottom sheets. */
+    sheet: string;
   };
   font: { display: string; displayHeavy: string; ui: string; uiBold: string; mono: string };
   radius: { sm: number; md: number; lg: number; pill: number };

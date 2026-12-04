@@ -37,11 +37,12 @@ import { Backdrop } from '../src/ui/Backdrop';
 import { ChromeText } from '../src/ui/ChromeText';
 import { StatTile } from '../src/ui/StatTile';
 import { GlossButton } from '../src/ui/GlossButton';
-import { Mono } from '../src/ui/Mono';
+import { RecChip } from '../src/ui/RecChip';
 import { useWorkout } from '../src/workout/store';
 import { useRest } from '../src/workout/restStore';
 import { RestBar, type NextCard } from '../src/dial/RestDial';
 import { restRemaining } from '../src/domain/restTimer';
+import { goBack } from '../src/navigation/goBack';
 
 export interface WorkoutScreenProps {
   /** Task 11 opens the radial dial on this field. Called after the screen records the selection. */
@@ -90,7 +91,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   useEffect(() => {
     if (summary && !summaryOpen && !summaryResolved.current) {
       summaryResolved.current = true;
-      router.back();
+      goBack();
     }
   }, [summary, summaryOpen, router]);
 
@@ -132,14 +133,14 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
         setSummaryError(`Could not save the routine: ${e instanceof Error ? e.message : 'unknown error'}`);
         return;
       }
-      router.back();
+      goBack();
     };
     return (
       <Backdrop>
         {summaryError ? (
           <View style={[styles.empty, { paddingTop: insets.top + 24 }]}>
             <Text style={{ fontFamily: font.ui, color: color.text, marginBottom: 16 }}>{summaryError}</Text>
-            <GlossButton label="Back" variant="ghost" onPress={() => router.back()} testID="workout-back" />
+            <GlossButton label="Back" variant="ghost" onPress={() => goBack()} testID="workout-back" />
           </View>
         ) : null}
         <ActionMenu
@@ -152,7 +153,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
               label: 'Done',
               onPress: () => {
                 summaryResolved.current = true;
-                router.back();
+                goBack();
               },
             },
           ]}
@@ -167,7 +168,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
       <Backdrop>
         <View style={[styles.empty, { paddingTop: insets.top + 24 }]}>
           <Text style={{ fontFamily: font.ui, color: color.textDim, marginBottom: 16 }}>No workout in progress.</Text>
-          <GlossButton label="Back" variant="ghost" onPress={() => router.back()} testID="workout-back" />
+          <GlossButton label="Back" variant="ghost" onPress={() => goBack()} testID="workout-back" />
         </View>
       </Backdrop>
     );
@@ -283,7 +284,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     // finishWorkout deletes a workout with nothing completed, so only a kept one gets the summary.
     const finished = getWorkout(db, id);
     if (!finished) {
-      router.back();
+      goBack();
       return;
     }
     setSummary({ workoutId: id, name: finished.name });
@@ -314,7 +315,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
           act(db, (d) => discardWorkout(d, id));
           useRest.getState().skip(db);
           setFocus(null);
-          router.back();
+          goBack();
         },
       },
     ]);
@@ -340,10 +341,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
         ]}
       >
         <View style={styles.header}>
-          <View style={styles.rec}>
-            <View style={[styles.dot, { backgroundColor: color.signal }]} />
-            <Mono testID="workout-elapsed">{`REC ${formatDuration(elapsedSec)}`}</Mono>
-          </View>
+          <RecChip testID="workout-elapsed" label={`REC ${formatDuration(elapsedSec)}`} />
           <GlossButton label="Finish" onPress={finish} testID="workout-finish" />
         </View>
 
@@ -472,22 +470,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  rec: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    marginBottom: 16,
   },
   tiles: {
     flexDirection: 'row',
     gap: 8,
-    marginVertical: 14,
+    marginTop: 12,
+    marginBottom: 16,
   },
   footer: {
     flexDirection: 'row',

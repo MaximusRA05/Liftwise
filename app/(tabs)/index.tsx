@@ -5,18 +5,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDb } from '../../src/db/DbProvider';
 import { listRoutines, reorderRoutines, type Routine } from '../../src/db/repos/routines';
 import { formatDuration } from '../../src/domain/units';
+import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
 import { Glass } from '../../src/ui/Glass';
 import { GlossButton } from '../../src/ui/GlossButton';
 import { Mono } from '../../src/ui/Mono';
+import { RecChip } from '../../src/ui/RecChip';
 import { useWorkout } from '../../src/workout/store';
 
 export default function TrainScreen() {
   const db = useDb();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
   const { color, font } = useTheme();
   const workout = useWorkout((s) => s.workout);
   const start = useWorkout((s) => s.start);
@@ -43,7 +46,7 @@ export default function TrainScreen() {
 
   return (
     <Backdrop>
-      <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
+      <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 16, paddingBottom: tabSpace }]}>
         <ChromeText size={44}>TRAIN</ChromeText>
 
         {workout ? (
@@ -115,7 +118,7 @@ function RoutineCard({
   const names = routine.exercises.map((e) => e.exercise.name).join(' · ');
   return (
     <Glass style={styles.card} testID={`routine-card-${routine.id}`}>
-      <Text style={{ fontFamily: font.display, fontSize: 24, color: color.text }}>{routine.name}</Text>
+      <Text style={{ fontFamily: font.display, fontSize: 20, color: color.text, textTransform: 'uppercase' }}>{routine.name}</Text>
       <Mono style={{ fontSize: 10, color: color.textDim }}>{`${routine.exercises.length} EXERCISES`}</Mono>
       {names ? (
         <Text numberOfLines={2} style={{ fontFamily: font.ui, fontSize: 13, color: color.textDim }}>
@@ -184,12 +187,9 @@ function ResumeBanner({ name, startedAt, onResume }: { name: string; startedAt: 
 
   return (
     <Glass style={styles.banner} testID="resume-banner">
-      <Text style={{ fontFamily: font.display, fontSize: 24, color: color.text }}>{name}</Text>
+      <Text style={{ fontFamily: font.display, fontSize: 20, color: color.text, textTransform: 'uppercase' }}>{name}</Text>
       <View style={styles.bannerRow}>
-        <View style={styles.rec}>
-          <View style={[styles.dot, { backgroundColor: color.signal }]} />
-          <Mono>{`REC ${formatDuration(Math.max(0, (now - startedAt) / 1000))}`}</Mono>
-        </View>
+        <RecChip label={`REC ${formatDuration(Math.max(0, (now - startedAt) / 1000))}`} />
         <GlossButton label="Resume" onPress={onResume} testID="resume-workout" />
       </View>
     </Glass>
@@ -199,19 +199,19 @@ function ResumeBanner({ name, startedAt, onResume }: { name: string; startedAt: 
 const styles = StyleSheet.create({
   screen: {
     paddingHorizontal: 16,
-    gap: 16,
+    gap: 12,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 8,
+    marginTop: 12,
   },
   empty: {
     fontSize: 14,
   },
   card: {
-    padding: 16,
+    padding: 12,
     gap: 8,
   },
   cardRow: {
@@ -232,22 +232,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   banner: {
-    padding: 16,
+    padding: 12,
     gap: 12,
   },
   bannerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  rec: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
 });

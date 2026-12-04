@@ -7,6 +7,8 @@ import {
   displaySeries,
   exerciseSeries,
   exercisesDone,
+  lastTopSets,
+  recentExercises,
   metricsFor,
   weeklySummary,
 } from './progress';
@@ -215,5 +217,44 @@ describe('exercisesDone', () => {
     finishedWorkout(db, at(2026, 10, 16), BENCH, [{ kg: 82, reps: 5 }]);
 
     expect(exercisesDone(db).map((e) => e.id)).toEqual([BENCH, PULL_UP]);
+  });
+});
+
+describe('picker helpers', () => {
+  test('recentExercises: most recent first, finished workouts only, capped', () => {
+    const db = freshDb();
+    finishedWorkout(db, 1_000_000, BENCH, [{ kg: 80, reps: 8 }]);
+    finishedWorkout(db, 2_000_000, PULL_UP, [{ reps: 10 }]);
+    finishedWorkout(db, 3_000_000, BENCH, [{ kg: 82.5, reps: 5 }]);
+    finishedWorkout(db, 4_000_000, RUN, [{ setType: 'warmup', distanceM: 1000 }]);
+    // An open workout does not count.
+    const open = startWorkout(db, {}, 5_000_000);
+    const we = addExercise(db, open.id, ASSISTED);
+    completeSet(db, we.sets[0].id, 5_000_100);
+
+    expect(recentExercises(db).map((e) => e.id)).toEqual([BENCH, PULL_UP]);
+    expect(recentExercises(db, 1).map((e) => e.id)).toEqual([BENCH]);
+    expect(recentExercises(db)[0]).toMatchObject({ name: 'Bench Press (Barbell)', muscle: 'chest' });
+  });
+
+  test('recentExercises is empty with no history', () => {
+    expect(recentExercises(freshDb())).toEqual([]);
+  });
+
+  test('lastTopSets: top set of the latest finished session, per exercise', () => {
+    const db = freshDb();
+    finishedWorkout(db, 1_000_000, BENCH, [{ kg: 100, reps: 3 }]);
+    finishedWorkout(db, 2_000_000, BENCH, [
+      { kg: 60, reps: 10, setType: 'warmup' },
+      { kg: 80, reps: 8 },
+      { kg: 85, reps: 5 },
+      { kg: 90, reps: 2, completed: false },
+    ]);
+    finishedWorkout(db, 3_000_000, PULL_UP, [{ reps: 8 }, { reps: 11 }]);
+
+    const top = lastTopSets(db);
+    expect(top.get(BENCH)).toMatchObject({ kg: 85, reps: 5 });
+    expect(top.get(PULL_UP)).toMatchObject({ reps: 11 });
+    expect(top.has(RUN)).toBe(false);
   });
 });

@@ -41,3 +41,37 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Liftwise: project map
+
+Local-first workout logger (Expo SDK 58, Expo Router, TypeScript). Spec: `docs/superpowers/specs/2026-12-03-liftwise-design.md`. Plan: `docs/superpowers/plans/2026-12-03-liftwise-phase1.md`.
+
+**Layers (each only calls the one below):**
+- `app/`: screens. `_layout.tsx` boots: open DB, migrate, seed, restore the active workout, load fonts. `(tabs)/` holds the 4 tabs. `workout.tsx` is the live session (fullScreenModal).
+- `src/ui`, `src/components`, `src/dial`, `src/navigation`: UI building blocks. `GlassTabBar` is the custom floating tab bar. Tab screens pad their bottom with `useTabBarSpace()`.
+- `src/workout/`: zustand stores. `useWorkout` caches the active workout. Every write goes through `act(db, fn)`, which runs the repo call and then reloads from SQLite. `useRest` is the rest timer, persisted in settings.
+- `src/db/repos/`: the only place that reads or writes the DB. It uses drizzle's sync API (`.all()`/`.get()`/`.run()`, no await).
+- `src/db/`: `schema.ts` (8 tables, UUID ids, `createdAt`/`updatedAt`, soft deletes for Phase 2 sync), `client.ts`, migrations in `drizzle/`.
+- `src/domain/`: pure rules with no React and no DB (PRs, prefill, superset flow, units, dial scale). `exerciseTypes.ts` `TYPE_CONFIG` drives per-type fields, dial tabs and volume.
+- `src/backup/`: versioned JSON export/restore (validate fully before writing, one transaction) and CSV.
+
+**Design:** read `DESIGN.md` before any UI work. It defines the Titanium look, color roles, type, spacing scale, motion and haptics rules.
+
+**Rules:**
+- SQLite is the source of truth. Never keep state only in memory.
+- Colors and fonts come only from `useTheme()`. Hex values live only in `src/theme/titanium.ts` (a test enforces this). Signal red is only for the dial needle, the edited field and the REC dot.
+- Weights are stored in kg at full precision and rounded only for display.
+- Only fully supported libraries (no experimental deps). Prisma was rejected for Drizzle.
+- **Tests cover logic and data only.** Write tests for `src/domain`, `src/db` (repos, migrations), `src/backup` and the `src/workout` stores, because a bug there corrupts saved workouts. DB tests use `createTestDb()` (better-sqlite3 in memory).
+- **No screen or component tests.** Don't write render tests (RNTL) for screens or UI components, and don't add tests for UI work. Check UI by eye in the browser instead. Put any logic a screen needs in `src/domain` (or a repo) and test it there.
+
+**Web:** `metro.config.js` adds the `wasm` asset and COOP/COEP headers (SharedArrayBuffer). On web the DB lives in browser storage (OPFS) and only one tab can open it at a time. On device it is in the app sandbox (`files/SQLite/liftwise.db`).
+
+**Running:** `npx expo start --web` (browser), `npx expo run:android` (device; needs JDK 17 via `JAVA_HOME`), `npx jest`, `npx tsc --noEmit`. `npx expo lint` regenerates `eslint.config.js` when it is missing (run it again to actually lint).
+
+## Working with subagents
+
+- Do the task yourself in this session when that is as good and as efficient. Don't hand work off just because it is large.
+- Use a subagent only when it is clearly better, for example a long independent job. Then use as few as possible, usually one, never one per step.
+- Run subagents on Haiku (simple search, reading or mechanical edits) or Sonnet (implementation). Choose the cheapest model that can do the job well.
+- Give a subagent a complete written brief (spec path, files to read, rules, checks to run), because it starts without this conversation.

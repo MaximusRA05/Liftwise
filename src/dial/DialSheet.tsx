@@ -77,14 +77,14 @@ export function DialSheet({
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: color.bg, opacity: 0.6 }]}
         />
-        <Glass style={styles.panel}>
+        <Glass style={[styles.panel, { backgroundColor: color.sheet }]}>
           <View style={[styles.handle, { backgroundColor: color.glassBorder }]} />
 
           <View style={styles.tabs}>
             {tabs.map((tab) => {
               const label = fieldLabel(exerciseType, tab);
               return (
-                <Mono key={tab} testID={`sheet-tab-${tab}`} style={{ fontSize: 12, color: tab === field ? color.text : color.textDim }}>
+                <Mono key={tab} testID={`sheet-tab-${tab}`} style={{ fontSize: 11, color: color.text, opacity: tab === field ? 1 : 0.35 }}>
                   {tab === field ? `[${label}]` : label}
                 </Mono>
               );
@@ -191,9 +191,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   panel: {
-    paddingTop: 10,
+    paddingTop: 12,
     paddingHorizontal: 16,
     paddingBottom: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
   },

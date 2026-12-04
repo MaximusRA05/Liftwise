@@ -14,6 +14,9 @@ export const titanium: Theme = {
     glassBorder: 'rgba(255,255,255,0.10)',
     glassFallback: 'rgba(22,22,26,.85)',
     gridLine: 'rgba(255,255,255,0.035)',
+    rowDone: 'rgba(255,255,255,0.04)',
+    lineStrong: 'rgba(255,255,255,0.22)',
+    sheet: 'rgba(18,18,22,0.92)',
   },
   font: {
     display: 'BarlowCondensed_700Bold',

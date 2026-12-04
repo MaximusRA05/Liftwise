@@ -1,12 +1,12 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { useSvgId } from './useSvgId';
+import { Gloss } from './Gloss';
 
 export interface GlossButtonProps {
   label: string;
   onPress: () => void;
+  /** primary: silver gloss pill, at most one per screen. ghost: glass pill with a mono label. */
   variant?: 'primary' | 'ghost';
   disabled?: boolean;
   testID?: string;
@@ -14,7 +14,6 @@ export interface GlossButtonProps {
 
 export function GlossButton({ label, onPress, variant = 'primary', disabled = false, testID }: GlossButtonProps) {
   const { color, font, radius } = useTheme();
-  const gradientId = useSvgId('gloss');
   const primary = variant === 'primary';
 
   return (
@@ -29,33 +28,21 @@ export function GlossButton({ label, onPress, variant = 'primary', disabled = fa
         styles.base,
         {
           borderRadius: radius.pill,
-          backgroundColor: primary ? color.accent : 'transparent',
+          backgroundColor: primary ? color.accent : color.glassFill,
           borderWidth: primary ? 0 : 1,
           borderColor: color.glassBorder,
-          opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
+          opacity: disabled ? 0.35 : 1,
+          transform: [{ scale: pressed && !disabled ? 0.96 : 1 }],
         },
       ]}
     >
-      {primary ? (
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Svg width="100%" height="100%">
-            <Defs>
-              <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset={0} stopColor={color.text} stopOpacity={0.5} />
-                <Stop offset={0.5} stopColor={color.text} stopOpacity={0} />
-              </LinearGradient>
-            </Defs>
-            <Rect x={0} y={0} width="100%" height="100%" fill={`url(#${gradientId})`} />
-          </Svg>
-        </View>
-      ) : null}
+      {primary ? <Gloss /> : null}
       <Text
-        style={{
-          fontFamily: font.uiBold,
-          fontSize: 12,
-          letterSpacing: 0.8,
-          color: primary ? color.accentInk : color.text,
-        }}
+        style={
+          primary
+            ? { fontFamily: font.uiBold, fontSize: 12, letterSpacing: 0.8, color: color.accentInk }
+            : { fontFamily: font.mono, fontSize: 11, letterSpacing: 0.5, color: color.text }
+        }
       >
         {label.toUpperCase()}
       </Text>
@@ -67,8 +54,9 @@ const styles = StyleSheet.create({
   base: {
     alignSelf: 'flex-start',
     overflow: 'hidden',
-    paddingVertical: 9,
-    paddingHorizontal: 18,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },

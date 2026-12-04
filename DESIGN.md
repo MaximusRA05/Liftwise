@@ -1,0 +1,132 @@
+# Liftwise design: "Titanium"
+
+The source of truth for how Liftwise looks, moves and feels. Read this before touching any screen or component.
+Exact values (hex codes, font names, radii) live in `src/theme/titanium.ts`. This file explains the rules for using them.
+Background: `docs/superpowers/specs/2026-12-03-liftwise-design.md` §5–6. Reference mockup: `.superpowers/brainstorm/1561-1796294660/content/titanium-dial.html`.
+
+## 1. The feeling
+
+An adult, precise instrument: a camera viewfinder or a machined titanium tool, not a candy-colored fitness app.
+Dark, quiet, almost colorless, with three loud things: big chrome numbers, the red needle, and the glow.
+
+Three sources, fused:
+- **Bold Sport:** huge condensed uppercase headlines, high contrast.
+- **Glassmorphism:** frosted panels over a single soft, cool glow. Never several colored blobs.
+- **Y2K chrome:** a metallic gradient on hero text and numbers, gloss on primary buttons and checks, a faint grid fading down from the top.
+
+**Test for any new UI:** does it look like it belongs on the dial screen? If it would fit in a generic Material or iOS template app, it isn't finished.
+
+## 2. Color
+
+| Role | Token | Use |
+|---|---|---|
+| Canvas | `color.bg` | Every screen and scene background. Never pure black or white. |
+| Primary text | `color.text` | Content and values. |
+| Secondary text | `color.textDim` | Labels, metadata, inactive icons. |
+| Accent (silver) | `color.accent` + `color.accentInk` | Primary buttons, completed-set checks, the active tab pill. Text or icons on the accent use `accentInk`. |
+| Glow | `color.glow` at `glowOpacity` | One blurred glow, top-right, drawn by `Backdrop`. |
+| Signal red | `color.signal` | **Only** the dial needle, the field being edited, and the REC dot. Nothing else, including errors and delete buttons. |
+| Glass | `glassFill` / `glassBorder` / `glassFallback` | Panels. Use the `Glass` component, never hand-rolled. |
+
+- There are no other hues: no green "success" and no blue links. State is shown with silver against dim, with weight, and with motion.
+- Destructive actions use plain text plus a confirm step, not red.
+- Never write a hex or `rgba()` outside `titanium.ts` (a test enforces this).
+
+## 3. Type
+
+| Role | Token | Style |
+|---|---|---|
+| Screen titles, hero numbers | `font.display` / `font.displayHeavy` | Barlow Condensed, UPPERCASE, tight. Hero numbers use `ChromeText`. |
+| Body and UI | `font.ui` / `font.uiBold` | Inter. Sentence case. |
+| HUD and technical labels | `font.mono` (`Mono`) | JetBrains Mono, UPPERCASE, letter-spaced, bracket style: `[KG]`, `PREV:[80 × 8]`, `REC 42:17`. |
+
+- Chrome is for the one or two most important numbers or words on a screen. On everything, it stops meaning anything.
+- Mono is for data and labels the instrument "prints". Sentences and buttons people read stay in Inter.
+
+## 4. Surfaces and layout
+
+- **Layering, from back to front:** `bg` → `Backdrop` (glow and grid) → `Glass` panels → content → the floating `GlassTabBar`.
+- **Spacing scale (4pt):** 4 · 8 · 12 · 16 · 24 · 32 · 48. Screen side padding 16; gap between panels 12; padding inside panels 12 (as in the mockup). New code uses only these values. Old off-scale values (6, 10, 14) move to the scale as each screen is polished.
+- **Radii:** `sm` for chips and small cells, `md` for inputs and rows, `lg` for panels and sheets, `pill` for buttons, tabs and toggles.
+- **Viewfinder motif:** thin corner brackets frame the hero element, such as the dial or a key stat. Use at most one framed element per screen.
+- **Phone-sized on web:** content and floating chrome have a capped width (the tab bar caps at 440). Never stretch rows across a desktop window.
+- Tab screens pad their bottom with `useTabBarSpace()`.
+
+## 5. Motion
+
+Motion should feel **mechanical and damped**, like a well-built dial: quick, with weight, no wobble or bounce.
+
+| Kind | Spec | Example |
+|---|---|---|
+| Moving indicator | `withSpring`, damping ≈ 18, stiffness ≈ 220, mass 0.8 | Tab pill |
+| Snap to a value | `withTiming` ~150–200 ms, `Easing.out` | Dial snap on release |
+| Appear | `FadeIn` 150–200 ms | Tab label, list rows |
+| Press | scale to ~0.92–0.96, immediate | Tabs, buttons |
+| Screen change | `'shift'` between tabs; `fullScreenModal` for the live workout | |
+
+- Animate on the UI thread (reanimated shared values), never with `setState` per frame.
+- Nothing loops or pulses, except the REC dot while a workout is live.
+- Keep animations at 300 ms or less. Nothing should make the lifter wait between sets.
+- **Haptics follow the user's setting** (`getSettings(db).haptics`): a selection tick for each dial step, and a light impact for commits such as logging a set or a finished rest. Haptic calls end with `.catch(() => undefined)` because web has no haptics.
+
+## 6. Components (use these before building new ones)
+
+`Glass`, `Gloss` (the shared gloss layer), `RecChip`, `Backdrop`, `ChromeText`, `Mono`, `GlossButton`, `CheckBox`, `FilterChip`, `StatTile`, `ActionMenu` (`src/ui`) · `GlassTabBar`, `TabIcon` (`src/navigation`) · `Dial`, `DialSheet`, `RestDial` (`src/dial`) · `SetRow`, `ExerciseBlock`, `LineChart`, `BarChart` (`src/components`).
+
+- Uppercase display text uses the `textTransform: 'uppercase'` style, not `.toUpperCase()`. The stored text and screen readers keep normal case, and tests find names as written.
+- Icons are hand-drawn SVG line icons on a 24px grid, stroke 1.8, round caps, no fill (see `TabIcon`). No icon fonts or emoji.
+- Use one primary `GlossButton` per screen at most. Other actions are glass or text buttons.
+
+## 6a. Exact details from the mockup
+
+`titanium-dial.html` only shows the live workout and the rest timer. Everything else in this file (tab bar, History, Progress, Settings) extends that style. If the two disagree, the mockup wins.
+
+- **Glass:** besides fill, border and blur, every panel has a 1px inner top highlight (white at about 8%).
+- **Grid:** 24px cells, fading to nothing by about 60% of the screen height.
+- **Type sizes:**
+  - Screen title: Barlow 800, 44px, line-height 0.86, chrome.
+  - Section or exercise name: Barlow 700, 20px, uppercase, no chrome.
+  - Hero readouts: 54px (dial), 80px (rest timer), chrome, with a smaller unit (`KG`) beside them.
+  - Body and rows: Inter 12.5px.
+  - Mono labels: 9–11px, letter-spacing 0.5, at 40–55% opacity.
+- **Numbers** always use tabular (fixed-width) figures so they don't jiggle while changing.
+- **Gloss** (buttons, checks): a white 50% → 0% gradient over the top half of the silver accent, plus a 1px inner top highlight.
+- **Set rows:**
+  - Done rows get a faint 4% white background and a silver gloss check.
+  - The active row gets a 25% white outline.
+  - The field being edited gets a 1px signal-red border.
+  - Empty values show as a dim `—`.
+  - The checkbox is a 22px square with 7px corners.
+- **Dial:**
+  - Ticks are drawn in three strengths: major ~95%, mid ~60%, minor ~30% opacity.
+  - Number labels are mono, 9px, at 50%.
+  - The arc fades out toward both edges.
+  - The needle is a red triangle plus a thin red line.
+  - Corner brackets: 18px, 1.5px stroke, 35% white, rounded outer corner.
+- **Rest dial:** ticks for time that has passed drop to about 12% opacity.
+- **Sheet:**
+  - Bottom sheet with 28px top corners, a darker glass fill and a 36×4 grab handle.
+  - Field tabs in mono (`[KG] REPS RPE`): active at full strength, inactive at 35%.
+  - Actions: a glass "ghost" pill (`REPS →`) beside a gloss primary (`LOG SET`).
+- **REC dot:** 6px red dot with a soft red glow. This is the one allowed glow besides the background glow.
+
+## 7. Copy
+
+- Short and declarative. Labels are nouns (`HISTORY`, `REST`); buttons are verbs (`LOG SET`, `FINISH`).
+- No exclamation marks, emoji or "Great job!" cheerleading. The instrument reports, the lifter judges.
+- Empty states say what to do next in one line.
+
+## 8. Don'ts
+
+- Default platform chrome: white headers, stock tab bars, system blue.
+- Extra colors, gradients on backgrounds, or more than one glow.
+- Chrome or gloss on everything.
+- Red for anything except needle, edited field and REC.
+- Shadows used for depth (the REC dot's glow is the only exception). Depth comes from glass, borders and the glow.
+- Bouncy or overshooting springs, spinners where a skeleton or instant render would do.
+
+## 9. Open questions (owner to decide)
+
+- Light theme: never, or a later "Titanium Light"?
+- A splash or launch animation (for example, the dial ticks sweeping in)?
+- Should the list-row stagger or press feedback be stronger or calmer than above?

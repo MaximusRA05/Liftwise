@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, gte, isNotNull, lt, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import { e1rm, pace, setVolumeKg } from '../../domain/metrics';
+import { topSet } from '../../domain/setDisplay';
 import type { ExerciseType, SetValues, Unit } from '../../domain/types';
 import { distanceFromM, formatDuration, fromKg } from '../../domain/units';
 import type { Db } from '../client';
 import { exercises, workoutExercises, workoutSets, workouts } from '../schema';
-import { getExercise } from './exercises';
+import { getExercise, type Exercise } from './exercises';
 
 export type Metric = 'best' | 'e1rm' | 'volume' | 'reps' | 'duration' | 'distance' | 'pace';
 
@@ -223,6 +224,80 @@ export function exercisesDone(db: Db): DoneExercise[] {
     if (!found) byId.set(r.id, { id: r.id, name: r.name, type: r.type, lastStartedAt: r.startedAt });
   }
   return [...byId.values()];
+}
+
+/**
+ * Up to `limit` exercises from finished workouts (completed working sets only), most recently
+ * done first. Deleted exercises are left out, since they can no longer be picked.
+ */
+export function recentExercises(db: Db, limit = 5): Exercise[] {
+  const last = sql<number>`max(${workouts.startedAt})`;
+  return db
+    .select({
+      id: exercises.id,
+      name: exercises.name,
+      type: exercises.type,
+      equipment: exercises.equipment,
+      muscle: exercises.muscle,
+      isCustom: exercises.isCustom,
+      restSec: exercises.restSec,
+    })
+    .from(workoutSets)
+    .innerJoin(workoutExercises, eq(workoutSets.workoutExerciseId, workoutExercises.id))
+    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
+    .innerJoin(exercises, eq(workoutExercises.exerciseId, exercises.id))
+    .where(
+      and(
+        isNotNull(workouts.finishedAt),
+        eq(workoutSets.completed, true),
+        ne(workoutSets.setType, 'warmup'),
+        isNull(exercises.deletedAt),
+      ),
+    )
+    .groupBy(exercises.id)
+    .orderBy(desc(last), asc(exercises.name))
+    .limit(limit)
+    .all();
+}
+
+/**
+ * For every exercise done in a finished workout, the top completed working set (see `topSet`) of
+ * its most recent session. One query for the whole library, so a list never queries per row.
+ */
+export function lastTopSets(db: Db): Map<string, SetValues> {
+  const rows = db
+    .select({
+      exerciseId: workoutExercises.exerciseId,
+      weId: workoutExercises.id,
+      type: exercises.type,
+      kg: workoutSets.kg,
+      reps: workoutSets.reps,
+      rpe: workoutSets.rpe,
+      durationSec: workoutSets.durationSec,
+      distanceM: workoutSets.distanceM,
+    })
+    .from(workoutSets)
+    .innerJoin(workoutExercises, eq(workoutSets.workoutExerciseId, workoutExercises.id))
+    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
+    .innerJoin(exercises, eq(workoutExercises.exerciseId, exercises.id))
+    .where(and(isNotNull(workouts.finishedAt), eq(workoutSets.completed, true), ne(workoutSets.setType, 'warmup')))
+    .orderBy(desc(workouts.finishedAt), asc(workoutExercises.position), asc(workoutSets.position))
+    .all();
+
+  // The first workout-exercise seen for an exercise is its latest session; collect only its sets.
+  const latest = new Map<string, { weId: string; type: ExerciseType; sets: SetValues[] }>();
+  for (const r of rows) {
+    const found = latest.get(r.exerciseId);
+    const values = { kg: r.kg, reps: r.reps, rpe: r.rpe, durationSec: r.durationSec, distanceM: r.distanceM };
+    if (!found) latest.set(r.exerciseId, { weId: r.weId, type: r.type, sets: [values] });
+    else if (found.weId === r.weId) found.sets.push(values);
+  }
+  const out = new Map<string, SetValues>();
+  for (const [id, { type, sets }] of latest) {
+    const top = topSet(type, sets);
+    if (top) out.set(id, top);
+  }
+  return out;
 }
 
 export function hasFinishedWorkouts(db: Db): boolean {

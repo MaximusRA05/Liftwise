@@ -11,6 +11,7 @@ import { restoreBackup } from '../../src/backup/restore';
 import { dialScale } from '../../src/domain/dialScale';
 import { formatDuration } from '../../src/domain/units';
 import { Dial } from '../../src/dial/Dial';
+import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { ActionMenu } from '../../src/ui/ActionMenu';
 import { Backdrop } from '../../src/ui/Backdrop';
@@ -38,6 +39,7 @@ async function pickBackup(): Promise<BackupV1 | null> {
 export default function SettingsScreen() {
   const db = useDb();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
   const { color, font } = useTheme();
   const [s, setS] = useState<Settings>(() => getSettings(db));
   const [restOpen, setRestOpen] = useState(false);
@@ -74,7 +76,7 @@ export default function SettingsScreen() {
   return (
     <Backdrop>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: tabSpace }]}
       >
         <ChromeText size={44}>SETTINGS</ChromeText>
 
@@ -93,7 +95,7 @@ export default function SettingsScreen() {
             onPress={() => setRestOpen((open) => !open)}
             style={styles.rowBetween}
           >
-            <Text style={{ fontFamily: font.display, fontSize: 24, color: color.text }}>
+            <Text style={{ fontFamily: font.display, fontSize: 24, color: color.text, fontVariant: ['tabular-nums'] }}>
               {formatDuration(s.defaultRestSec)}
             </Text>
             <Mono style={{ fontSize: 12, color: color.textDim }}>{restOpen ? 'DONE' : 'ADJUST'}</Mono>
@@ -170,15 +172,15 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
-    gap: 16,
+    gap: 12,
   },
   card: {
-    padding: 16,
-    gap: 10,
+    padding: 12,
+    gap: 8,
   },
   sectionLabel: {
     fontSize: 11,
-    marginTop: 6,
+    marginTop: 8,
   },
   row: {
     flexDirection: 'row',

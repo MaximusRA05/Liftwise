@@ -14,6 +14,7 @@ import {
 } from '../../src/db/repos/progress';
 import { fromKg } from '../../src/domain/units';
 import type { Unit } from '../../src/domain/types';
+import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
@@ -21,8 +22,8 @@ import { Glass } from '../../src/ui/Glass';
 import { Mono } from '../../src/ui/Mono';
 
 const WEEKS = 12;
-/** Page padding (16 each side) and card padding (14 each side). */
-const CHART_INSET = 60;
+/** Page padding (16 each side) and card padding (12 each side). */
+const CHART_INSET = 56;
 const CHART_HEIGHT = 130;
 
 const weekLabel = (ms: number) => {
@@ -44,6 +45,7 @@ export default function ProgressScreen() {
   const db = useDb();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
   const { color, font } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
   const [unit, setUnit] = useState<Unit>('kg');
@@ -73,7 +75,7 @@ export default function ProgressScreen() {
       <FlatList
         data={hasWorkouts ? exercises : []}
         keyExtractor={(e) => e.id}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: tabSpace }]}
         ListHeaderComponent={
           <View>
             <ChromeText size={44}>PROGRESS</ChromeText>
@@ -124,30 +126,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   card: {
-    padding: 14,
+    padding: 12,
     marginBottom: 12,
   },
   caption: {
     fontSize: 11,
-    marginBottom: 10,
+    marginBottom: 8,
     opacity: 0.6,
   },
   sectionCaption: {
     marginTop: 4,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   empty: {
     marginTop: 24,
     fontSize: 14,
   },
   rowWrap: {
-    marginBottom: 10,
+    marginBottom: 8,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
   },
 });

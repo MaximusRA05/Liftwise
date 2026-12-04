@@ -20,6 +20,7 @@ import { ChromeText } from '../../src/ui/ChromeText';
 import { Glass } from '../../src/ui/Glass';
 import { GlossButton } from '../../src/ui/GlossButton';
 import { Mono } from '../../src/ui/Mono';
+import { goBack } from '../../src/navigation/goBack';
 
 const PICK_TARGET = 'routine-editor';
 
@@ -84,7 +85,7 @@ export default function RoutineEditorScreen() {
       <Backdrop>
         <View style={[styles.empty, { paddingTop: insets.top + 24 }]}>
           <Text style={{ fontFamily: font.ui, color: color.textDim, marginBottom: 16 }}>Routine not found.</Text>
-          <GlossButton label="Back" variant="ghost" onPress={() => router.back()} testID="routine-back" />
+          <GlossButton label="Back" variant="ghost" onPress={() => goBack()} testID="routine-back" />
         </View>
       </Backdrop>
     );
@@ -136,7 +137,7 @@ export default function RoutineEditorScreen() {
       savingRef.current = false;
       throw e;
     }
-    router.back();
+    goBack();
   };
 
   const confirmDelete = () => {
@@ -149,7 +150,7 @@ export default function RoutineEditorScreen() {
         style: 'destructive',
         onPress: () => {
           deleteRoutine(db, routineId);
-          router.back();
+          goBack();
         },
       },
     ]);
@@ -162,7 +163,7 @@ export default function RoutineEditorScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}
       >
         <View style={styles.header}>
-          <GlossButton label="Back" variant="ghost" onPress={() => router.back()} testID="routine-back" />
+          <GlossButton label="Back" variant="ghost" onPress={() => goBack()} testID="routine-back" />
           <GlossButton label="Save" onPress={save} disabled={!canSave} testID="routine-save" />
         </View>
 

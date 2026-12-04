@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineChart } from '../../src/components/LineChart';
 import { useDb } from '../../src/db/DbProvider';
@@ -26,6 +26,7 @@ import { FilterChip } from '../../src/ui/FilterChip';
 import { GlossButton } from '../../src/ui/GlossButton';
 import { Glass } from '../../src/ui/Glass';
 import { Mono } from '../../src/ui/Mono';
+import { goBack } from '../../src/navigation/goBack';
 
 const CHART_HEIGHT = 220;
 /** Page padding (16 each side) and card padding (14 each side). */
@@ -44,7 +45,6 @@ interface Loaded {
 export default function ExerciseProgressScreen() {
   const { exerciseId } = useLocalSearchParams<{ exerciseId: string }>();
   const db = useDb();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { color, font } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
@@ -74,7 +74,7 @@ export default function ExerciseProgressScreen() {
       <Backdrop>
         <View style={[styles.center, { paddingTop: insets.top + 24 }]}>
           <Text style={{ fontFamily: font.ui, color: color.textDim, marginBottom: 16 }}>Exercise not found.</Text>
-          <GlossButton label="Back" variant="ghost" onPress={() => router.back()} testID="progress-back" />
+          <GlossButton label="Back" variant="ghost" onPress={() => goBack()} testID="progress-back" />
         </View>
       </Backdrop>
     );
@@ -89,7 +89,7 @@ export default function ExerciseProgressScreen() {
   return (
     <Backdrop>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
-        <GlossButton label="Back" variant="ghost" onPress={() => router.back()} testID="progress-back" />
+        <GlossButton label="Back" variant="ghost" onPress={() => goBack()} testID="progress-back" />
         <Text
           testID="progress-title"
           style={{ fontFamily: font.display, fontSize: 32, color: color.text, marginTop: 12 }}
