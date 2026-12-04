@@ -2,21 +2,23 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
-import { Gloss } from './Gloss';
+import { Metal } from './Metal';
 import { useSquash } from './liquid';
 import { Sheen } from './Sheen';
+
+const BUTTON_HEIGHT = 36;
 
 export interface GlossButtonProps {
   label: string;
   onPress: () => void;
-  /** primary: silver gloss pill, at most one per screen. ghost: glass pill with a mono label. */
+  /** primary: brushed chrome pill, at most one per screen. ghost: glass pill with a mono label. */
   variant?: 'primary' | 'ghost';
   disabled?: boolean;
   testID?: string;
 }
 
 export function GlossButton({ label, onPress, variant = 'primary', disabled = false, testID }: GlossButtonProps) {
-  const { color, font, radius } = useTheme();
+  const { color, font, radius, metal } = useTheme();
   const primary = variant === 'primary';
   // Primary buttons squash and catch the light (DESIGN.md §5); ghost buttons keep the plain press.
   const liquid = primary && !disabled;
@@ -41,7 +43,7 @@ export function GlossButton({ label, onPress, variant = 'primary', disabled = fa
           styles.base,
           {
             borderRadius: radius.pill,
-            backgroundColor: primary ? color.accent : color.glassFill,
+            backgroundColor: primary ? metal.body[2] : color.glassFill,
             borderWidth: primary ? 0 : 1,
             borderColor: color.glassBorder,
             opacity: disabled ? 0.35 : 1,
@@ -49,12 +51,12 @@ export function GlossButton({ label, onPress, variant = 'primary', disabled = fa
           },
         ]}
       >
-        {primary ? <Gloss /> : null}
+        {primary ? <Metal height={BUTTON_HEIGHT} /> : null}
         {liquid ? <Sheen trigger={presses} strength={0.7} /> : null}
         <Text
           style={
             primary
-              ? { fontFamily: font.uiBold, fontSize: 12, letterSpacing: 0.8, color: color.accentInk }
+              ? { fontFamily: font.uiBold, fontSize: 12, letterSpacing: 0.8, color: metal.ink, textShadowColor: metal.inkShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 }
               : { fontFamily: font.mono, fontSize: 11, letterSpacing: 0.5, color: color.text }
           }
         >

@@ -3,12 +3,11 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Tabs } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { useDb } from '../db/DbProvider';
 import { getSettings } from '../db/repos/settings';
 import { useTheme } from '../theme/ThemeProvider';
 import { Glass } from '../ui/Glass';
-import { Gloss } from '../ui/Gloss';
+import { Metal } from '../ui/Metal';
 import { LIQUID_EASE, LIQUID_MS } from '../ui/liquid';
 import { Sheen } from '../ui/Sheen';
 import { stretchFrame } from '../domain/liquid';
@@ -61,7 +60,8 @@ function tabHaptic(alreadyFocused: boolean, enabled: boolean): void {
 export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
   const db = useDb();
   const insets = useSafeAreaInsets();
-  const { color, font, radius } = useTheme();
+  const { color, font, radius, metal } = useTheme();
+  const [pillHeight, setPillHeight] = useState(0);
   const [barWidth, setBarWidth] = useState(0);
   const slot = barWidth / state.routes.length; // the measured row is already inside the bar's padding
   const showLabel = slot >= 84; // narrow phones: icon only, so labels never truncate
@@ -92,9 +92,10 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: TabB
           {slot > 0 ? (
             <Animated.View
               pointerEvents="none"
-              style={[styles.pill, { borderRadius: radius.pill, backgroundColor: color.accent }, pillStyle]}
+              style={[styles.pill, { borderRadius: radius.pill, backgroundColor: metal.body[2] }, pillStyle]}
+            onLayout={(e: LayoutChangeEvent) => setPillHeight(e.nativeEvent.layout.height)}
             >
-              <Gloss />
+              <Metal height={pillHeight} />
               <Sheen trigger={state.index} />
             </Animated.View>
           ) : null}
@@ -103,7 +104,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: TabB
             const focused = index === state.index;
             const { options } = descriptors[route.key];
             const label = options.title ?? route.name;
-            const ink = focused ? color.accentInk : color.textDim;
+            const ink = focused ? metal.ink : color.textDim;
 
             const onPress = () => {
               tabHaptic(focused, getSettings(db).haptics);

@@ -4,7 +4,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { popIn } from './motion';
 import { useTheme } from '../theme/ThemeProvider';
 import { Glass } from '../ui/Glass';
-import { Gloss } from '../ui/Gloss';
+import { Metal } from '../ui/Metal';
 import { Mono } from '../ui/Mono';
 
 const STAGGER_MS = 25;
@@ -21,7 +21,7 @@ export interface MuscleTileProps {
 
 /** One glass tile on the picker's top level: muscle name, exercise count, and an arrow or pick badge. */
 export function MuscleTile({ muscle, count, picks, index, onPress }: MuscleTileProps) {
-  const { color, font, radius } = useTheme();
+  const { color, font, radius, metal } = useTheme();
   const countLabel = `${count} ${count === 1 ? 'exercise' : 'exercises'}`;
   return (
     <Animated.View style={styles.cell} entering={FadeIn.duration(180).delay(index * STAGGER_MS)}>
@@ -42,10 +42,10 @@ export function MuscleTile({ muscle, count, picks, index, onPress }: MuscleTileP
               <Animated.View
                 testID={`muscle-picks-${muscle}`}
                 entering={popIn}
-                style={[styles.badge, { backgroundColor: color.accent, borderRadius: radius.pill }]}
+                style={[styles.badge, { backgroundColor: metal.body[2], borderRadius: radius.pill }]}
               >
-                <Gloss />
-                <Text style={[styles.badgeText, { fontFamily: font.mono, color: color.accentInk }]}>{picks}</Text>
+                <Metal height={16} />
+                <Text style={[styles.badgeText, { fontFamily: font.mono, color: metal.ink }]}>{picks}</Text>
               </Animated.View>
             ) : (
               <Mono style={[styles.arrow, { color: color.textDim }]}>→</Mono>

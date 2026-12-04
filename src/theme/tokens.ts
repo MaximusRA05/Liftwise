@@ -23,6 +23,21 @@ export interface Theme {
   radius: { sm: number; md: number; lg: number; pill: number };
   chrome: string[];
   chromeStops: number[];
+  /** Light brushed chrome for primary surfaces (DESIGN.md §6a). */
+  metal: {
+    body: string[];
+    bodyStops: number[];
+    highlight: string;
+    highlightOpacity: number;
+    reflection: string;
+    reflectionOpacity: number;
+    rimDark: string;
+    rimLight: string;
+    grainLight: string;
+    grainDark: string;
+    ink: string;
+    inkShadow: string;
+  };
   glowOpacity: number;
   blurIntensity: number;
 }

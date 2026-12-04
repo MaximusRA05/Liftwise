@@ -12,7 +12,7 @@ Dark, quiet, almost colorless, with three loud things: big chrome numbers, the r
 Three sources, fused:
 - **Bold Sport:** huge condensed uppercase headlines, high contrast.
 - **Glassmorphism:** frosted panels over a single soft, cool glow. Never several colored blobs.
-- **Y2K chrome:** a metallic gradient on hero text and numbers, gloss on primary buttons and checks, a faint grid fading down from the top.
+- **Y2K chrome:** a metallic gradient on hero text and numbers, brushed chrome on primary buttons, checks and the active tab pill, a faint grid fading down from the top.
 
 **Test for any new UI:** does it look like it belongs on the dial screen? If it would fit in a generic Material or iOS template app, it isn't finished.
 
@@ -78,7 +78,7 @@ Shared values live in `src/ui/liquid.ts`: `LIQUID_EASE` = `Easing.bezier(0.3, 0.
 
 ## 6. Components (use these before building new ones)
 
-`Glass`, `Gloss` (the shared gloss layer), `Sheen` (the moving light band), `LaunchSkeleton`, `RecChip`, `Backdrop`, `ChromeText`, `Mono`, `GlossButton`, `CheckBox`, `FilterChip`, `StatTile`, `ActionMenu` (`src/ui`) · `GlassTabBar`, `TabIcon` (`src/navigation`) · `Dial`, `DialSheet`, `RestDial` (`src/dial`) · `SetRow`, `ExerciseBlock`, `LineChart`, `BarChart` (`src/components`).
+`Glass`, `Metal` (the shared brushed-chrome layer), `Sheen` (the moving light band), `LaunchSkeleton`, `RecChip`, `Backdrop`, `ChromeText`, `Mono`, `GlossButton`, `CheckBox`, `FilterChip`, `StatTile`, `ActionMenu` (`src/ui`) · `GlassTabBar`, `TabIcon` (`src/navigation`) · `Dial`, `DialSheet`, `RestDial` (`src/dial`) · `SetRow`, `ExerciseBlock`, `LineChart`, `BarChart` (`src/components`).
 
 - Uppercase display text uses the `textTransform: 'uppercase'` style, not `.toUpperCase()`. The stored text and screen readers keep normal case, and tests find names as written.
 - Icons are hand-drawn SVG line icons on a 24px grid, stroke 1.8, round caps, no fill (see `TabIcon`). No icon fonts or emoji.
@@ -97,9 +97,9 @@ Shared values live in `src/ui/liquid.ts`: `LIQUID_EASE` = `Easing.bezier(0.3, 0.
   - Body and rows: Inter 12.5px.
   - Mono labels: 9–11px, letter-spacing 0.5, at 40–55% opacity.
 - **Numbers** always use tabular (fixed-width) figures so they don't jiggle while changing.
-- **Gloss** (buttons, checks): a white 50% → 0% gradient over the top half of the silver accent, plus a 1px inner top highlight.
+- **Brushed chrome** (`Metal`: primary buttons, checks, active tab pill, badges): a light metal body gradient (`theme.metal.body`), a white top highlight and bottom reflection, seeded horizontal grain, and a rim (1px inset dark stroke, 1px top light line, soft bottom shade). Ink on it is `metal.ink` with a 0/1 `inkShadow`. Grain is drawn only on surfaces at least 32px tall; smaller ones (checks, badges) get the gradients and rim only. The parent supplies `overflow: 'hidden'` and the radius.
 - **Set rows:**
-  - Done rows get a faint 4% white background and a silver gloss check.
+  - Done rows get a faint 4% white background and a brushed chrome check.
   - The active row gets a 25% white outline.
   - The field being edited gets a 1px signal-red border.
   - Empty values show as a dim `—`.
@@ -114,7 +114,7 @@ Shared values live in `src/ui/liquid.ts`: `LIQUID_EASE` = `Easing.bezier(0.3, 0.
 - **Sheet:**
   - Bottom sheet with 28px top corners, a darker glass fill and a 36×4 grab handle.
   - Field tabs in mono (`[KG] REPS RPE`): active at full strength, inactive at 35%.
-  - Actions: a glass "ghost" pill (`REPS →`) beside a gloss primary (`LOG SET`).
+  - Actions: a glass "ghost" pill (`REPS →`) beside a chrome primary (`LOG SET`).
 - **REC dot:** 6px red dot with a soft red glow. This is the one allowed glow besides the background glow.
 
 ## 7. Copy
@@ -127,7 +127,7 @@ Shared values live in `src/ui/liquid.ts`: `LIQUID_EASE` = `Easing.bezier(0.3, 0.
 
 - Default platform chrome: white headers, stock tab bars, system blue.
 - Extra colors, gradients on backgrounds, or more than one glow.
-- Chrome or gloss on everything.
+- Chrome on everything.
 - Red for anything except needle, edited field and REC.
 - Shadows used for depth (the REC dot's glow is the only exception). Depth comes from glass, borders and the glow.
 - Bouncy or overshooting springs, spinners where a skeleton or instant render would do.

@@ -18,7 +18,7 @@ import * as Haptics from 'expo-haptics';
 import { move, rowWidth, shortName, slotLefts, targetIndex } from '../domain/pickOrder';
 import { useTheme } from '../theme/ThemeProvider';
 import { Glass } from '../ui/Glass';
-import { Gloss } from '../ui/Gloss';
+import { Metal } from '../ui/Metal';
 import { GlossButton } from '../ui/GlossButton';
 import { Mono } from '../ui/Mono';
 import { chipIn } from './motion';
@@ -303,7 +303,7 @@ function makeChipGesture(id: string, tray: TrayState, m: ChipMotion, callbacks: 
 }
 
 function TrayChip({ item, index, count, initialLeft, tray, callbacks, onLayoutWidth, onRemove, onMove }: TrayChipProps) {
-  const { color, font, radius } = useTheme();
+  const { color, font, radius, metal } = useTheme();
   const { id } = item;
   const { order, startOrder, widths, lefts, dragId } = tray;
 
@@ -380,9 +380,9 @@ function TrayChip({ item, index, count, initialLeft, tray, callbacks, onLayoutWi
               chipStyle,
             ]}
           >
-            <View style={[styles.badge, { backgroundColor: color.accent }]}>
-              <Gloss />
-              <Text style={[styles.badgeText, { fontFamily: font.mono, color: color.accentInk }]}>{index + 1}</Text>
+            <View style={[styles.badge, { backgroundColor: metal.body[2] }]}>
+              <Metal height={16} />
+              <Text style={[styles.badgeText, { fontFamily: font.mono, color: metal.ink }]}>{index + 1}</Text>
             </View>
             <Text style={[styles.chipName, { fontFamily: font.ui, color: color.text }]} numberOfLines={1}>
               {shortName(item.name)}
