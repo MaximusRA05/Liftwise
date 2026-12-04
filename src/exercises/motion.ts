@@ -42,3 +42,15 @@ export function chipIn(): LayoutAnimation {
     },
   };
 }
+
+/** Set row removal: the height collapses (and the row fades) before unmount, 300 ms. */
+export function rowOut(values: { currentHeight: number }): LayoutAnimation {
+  'worklet';
+  return {
+    initialValues: { height: values.currentHeight, opacity: 1 },
+    animations: {
+      height: withTiming(0, { duration: LIQUID_MS, easing: LIQUID_EASE }),
+      opacity: withTiming(0, { duration: LIQUID_MS, easing: LIQUID_EASE }),
+    },
+  };
+}

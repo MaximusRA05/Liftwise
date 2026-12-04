@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useDb } from "../db/DbProvider";
 import { previousSessionSets, type WExercise, type WSet } from "../db/repos/workouts";
@@ -32,6 +32,8 @@ export interface ExerciseBlockProps {
    onLongPressName?(): void;
    /** Omit to hide the add-set button. */
    onAddSet?(): void;
+   /** PR-moment token per set id; a changed value above 0 plays the moment on that row. */
+   prMoments?: Record<string, number>;
 }
 
 /** One exercise: name, column headers, set rows and, when editable, the toggle and add-set. */
@@ -47,6 +49,7 @@ export function ExerciseBlock({
    onLongPressSet,
    onLongPressName,
    onAddSet,
+   prMoments,
 }: ExerciseBlockProps) {
    const db = useDb();
    const { color, font } = useTheme();
@@ -57,6 +60,13 @@ export function ExerciseBlock({
       () => previousSessionSets(db, wex.exercise.id, workoutId),
       [db, wex.exercise.id, workoutId],
    );
+
+   // Rows already on screen at first render don't rise in; later ones do.
+   const [listReady, setListReady] = useState(false);
+   useEffect(() => {
+      const t = setTimeout(() => setListReady(true), 0);
+      return () => clearTimeout(t);
+   }, []);
 
    return (
       <View style={styles.wrap}>
@@ -91,6 +101,8 @@ export function ExerciseBlock({
             {wex.sets.map((set, i) => (
                <SetRow
                   key={set.id}
+                  animateEntry={listReady}
+                  prMoment={prMoments?.[set.id]}
                   set={set}
                   exerciseType={type}
                   unit={unit}

@@ -1,11 +1,17 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import type { WSet } from "../db/repos/workouts";
 import { TYPE_CONFIG } from "../domain/exerciseTypes";
 import { fieldLabel, formatFieldValue, formatPrev } from "../domain/setDisplay";
 import type { ExerciseType, SetField, SetValues, Unit } from "../domain/types";
 import { useTheme } from "../theme/ThemeProvider";
+import { chipIn, rowOut } from "../exercises/motion";
 import { CheckBox } from "../ui/CheckBox";
+import { LIQUID_EASE, LIQUID_MS } from "../ui/liquid";
+import { Sheen } from "../ui/Sheen";
+
+const DONE_FADE_MS = 200;
 
 export interface SetRowProps {
    set: WSet;
@@ -18,6 +24,10 @@ export interface SetRowProps {
    onPressField?(field: SetField): void;
    onToggle?(): void;
    onLongPress?(): void;
+   /** A token: each change to a value above 0 plays the PR moment once on this row. */
+   prMoment?: number;
+   /** False on the first render of the list, so rows already on screen don't rise in. */
+   animateEntry?: boolean;
 }
 
 const SET_TYPE_LETTER = { warmup: "W", drop: "D", failure: "F" } as const;
@@ -32,14 +42,30 @@ export function SetRow({
    onPressField,
    onToggle,
    onLongPress,
+   prMoment = 0,
+   animateEntry = true,
 }: SetRowProps) {
    const { color, font, radius } = useTheme();
    const fields = TYPE_CONFIG[exerciseType].fields;
    const numberLabel = set.setType === "normal" ? String(set.position + 1) : SET_TYPE_LETTER[set.setType];
    const active = editingField !== null;
+   const doneOpacity = useSharedValue(set.completed ? 1 : 0);
+   useEffect(() => {
+      doneOpacity.value = withTiming(set.completed ? 1 : 0, { duration: DONE_FADE_MS, easing: LIQUID_EASE });
+   }, [set.completed, doneOpacity]);
+   const doneStyle = useAnimatedStyle(() => ({ opacity: doneOpacity.value }));
    const body = { fontFamily: font.ui, fontSize: 13, fontVariant: ["tabular-nums" as const] };
 
    return (
+      <Animated.View
+         entering={animateEntry ? chipIn : undefined}
+         exiting={rowOut}
+         style={[styles.wrap, { borderRadius: radius.md }]}
+      >
+         <Animated.View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { backgroundColor: color.rowDone }, doneStyle]}
+         />
       <Pressable
          testID={`set-row-${set.id}`}
          onLongPress={onLongPress}
@@ -47,7 +73,6 @@ export function SetRow({
          style={[
             styles.row,
             {
-               backgroundColor: set.completed ? color.rowDone : "transparent",
                borderWidth: 1,
                borderColor: active ? color.lineStrong : "transparent",
             },
@@ -89,30 +114,41 @@ export function SetRow({
             );
          })}
          <View style={styles.check}>
-            {set.prs.length > 0 ? <PrBadge /> : null}
+            {set.prs.length > 0 ? <PrBadge moment={prMoment} /> : null}
             {onToggle ? <CheckBox checked={set.completed} onPress={onToggle} testID={`set-toggle-${set.id}`} /> : null}
          </View>
       </Pressable>
+         <Sheen trigger={prMoment} />
+      </Animated.View>
    );
 }
 
-function PrBadge() {
+/** With a moment, the badge rises in with the liquid appear, then a smaller sheen passes at 60% of it. */
+function PrBadge({ moment }: { moment: number }) {
    const { color, font, radius } = useTheme();
+   const playing = moment > 0;
    return (
-      <View style={[styles.pr, { borderColor: color.accent, borderRadius: radius.sm }]}>
+      <Animated.View
+         entering={playing ? chipIn : undefined}
+         style={[styles.pr, { borderColor: color.accent, borderRadius: radius.sm }]}
+      >
          <Text style={{ fontFamily: font.mono, fontSize: 9, color: color.accent }}>PR</Text>
-      </View>
+         {playing ? <Sheen trigger={moment} playOnMount delay={LIQUID_MS * 0.6} strength={0.7} /> : null}
+      </Animated.View>
    );
 }
 
 const styles = StyleSheet.create({
+   wrap: {
+      marginHorizontal: -4,
+      overflow: "hidden",
+   },
    row: {
       flexDirection: "row",
       alignItems: "center",
       minHeight: 40,
       paddingVertical: 4,
       paddingHorizontal: 4,
-      marginHorizontal: -4,
       borderRadius: 10,
    },
    num: {
@@ -137,6 +173,7 @@ const styles = StyleSheet.create({
       gap: 8,
    },
    pr: {
+      overflow: "hidden",
       borderWidth: 1,
       paddingHorizontal: 4,
       paddingVertical: 1,

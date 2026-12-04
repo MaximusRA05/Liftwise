@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseBlock } from '../src/components/ExerciseBlock';
 import { useDb } from '../src/db/DbProvider';
@@ -24,6 +25,7 @@ import {
   type Workout,
 } from '../src/db/repos/workouts';
 import { routineFromWorkout } from '../src/db/repos/routines';
+import { isPrMoment } from '../src/domain/prMoment';
 import { previousFor } from '../src/domain/prefill';
 import { DialSheet, nextDialTab } from '../src/dial/DialSheet';
 import { nextFocus, shouldStartRest, type Focus, type FlowExercise } from '../src/domain/supersetFlow';
@@ -76,6 +78,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const [dialOpen, setDialOpen] = useState(false);
   const [dialPrev, setDialPrev] = useState<SetValues | null>(null);
   const [menu, setMenu] = useState<{ title: string; actions: MenuAction[] } | null>(null);
+  // Per-set PR-moment token. Only ever grows, so a row keeps its value when another set earns the next moment.
+  const [prMoments, setPrMoments] = useState<Record<string, number>>({});
   const [restBarHeight, setRestBarHeight] = useState(0);
   // Set when a workout is finished and still has logged sets: the summary offers to save it as a routine.
   const [summary, setSummary] = useState<{ workoutId: string; name: string } | null>(null);
@@ -198,7 +202,13 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const completeSetFlow = (owner: WExercise, setId: string) => {
     const flow = flowOf(workout);
     const justCompleted: Focus = { exerciseId: owner.id, setId };
+    const before = findSet(workout, setId)?.set ?? null;
     act(db, (d) => completeSet(d, setId, Date.now()));
+    const after = findSet(useWorkout.getState().workout ?? workout, setId)?.set ?? null;
+    if (isPrMoment(before, after)) {
+      setPrMoments((m) => ({ ...m, [setId]: (m[setId] ?? 0) + 1 }));
+      if (settings.haptics) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
+    }
     const next = nextFocus(flow, justCompleted);
     setFocus(next);
     const startRest = shouldStartRest(flow, justCompleted);
@@ -363,6 +373,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
             editing={dialOpen ? editing : null}
             onPressField={pressField}
             onToggle={toggleSet}
+            prMoments={prMoments}
             onLongPressSet={openSetMenu}
             onLongPressName={() => openExerciseMenu(wex, i)}
             onAddSet={() => act(db, (d) => addSet(d, wex.id))}
