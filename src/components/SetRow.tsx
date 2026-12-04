@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import type { WSet } from "../db/repos/workouts";
@@ -6,6 +6,7 @@ import { TYPE_CONFIG } from "../domain/exerciseTypes";
 import { fieldLabel, formatFieldValue, formatPrev } from "../domain/setDisplay";
 import type { ExerciseType, SetField, SetValues, Unit } from "../domain/types";
 import { useTheme } from "../theme/ThemeProvider";
+import { shouldPlayMoment } from "../domain/prMoment";
 import { chipIn, rowOut } from "../exercises/motion";
 import { CheckBox } from "../ui/CheckBox";
 import { LIQUID_EASE, LIQUID_MS } from "../ui/liquid";
@@ -54,6 +55,12 @@ export function SetRow({
       doneOpacity.value = withTiming(set.completed ? 1 : 0, { duration: DONE_FADE_MS, easing: LIQUID_EASE });
    }, [set.completed, doneOpacity]);
    const doneStyle = useAnimatedStyle(() => ({ opacity: doneOpacity.value }));
+   // The last token this row has seen. A badge that remounts later with an old token shows statically.
+   const [seenMoment, setSeenMoment] = useState(prMoment);
+   useEffect(() => {
+      const t = setTimeout(() => setSeenMoment(prMoment), 0);
+      return () => clearTimeout(t);
+   }, [prMoment]);
    const body = { fontFamily: font.ui, fontSize: 13, fontVariant: ["tabular-nums" as const] };
 
    return (
@@ -114,7 +121,7 @@ export function SetRow({
             );
          })}
          <View style={styles.check}>
-            {set.prs.length > 0 ? <PrBadge moment={prMoment} /> : null}
+            {set.prs.length > 0 ? <PrBadge moment={prMoment} seen={seenMoment} /> : null}
             {onToggle ? <CheckBox checked={set.completed} onPress={onToggle} testID={`set-toggle-${set.id}`} /> : null}
          </View>
       </Pressable>
@@ -124,9 +131,10 @@ export function SetRow({
 }
 
 /** With a moment, the badge rises in with the liquid appear, then a smaller sheen passes at 60% of it. */
-function PrBadge({ moment }: { moment: number }) {
+function PrBadge({ moment, seen }: { moment: number; seen: number }) {
    const { color, font, radius } = useTheme();
-   const playing = moment > 0;
+   // Latched at mount so the badge sheen isn't cut off when the row marks the token seen.
+   const [playing] = useState(() => shouldPlayMoment(moment, seen));
    return (
       <Animated.View
          entering={playing ? chipIn : undefined}

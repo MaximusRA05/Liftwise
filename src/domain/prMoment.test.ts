@@ -1,4 +1,4 @@
-import { isPrMoment } from './prMoment';
+import { isPrMoment, shouldPlayMoment } from './prMoment';
 import type { PrKind } from './types';
 const s = (completed: boolean, prs: PrKind[] = []) => ({ completed, prs });
 
@@ -18,4 +18,11 @@ test('unticking is not', () => {
 test('missing snapshots are not', () => {
   expect(isPrMoment(null, s(true, ['heaviest']))).toBe(false);
   expect(isPrMoment(s(false), null)).toBe(false);
+});
+
+test('only a token newer than the seen one plays', () => {
+  expect(shouldPlayMoment(1, 0)).toBe(true);
+  expect(shouldPlayMoment(1, 1)).toBe(false);
+  expect(shouldPlayMoment(0, 0)).toBe(false);
+  expect(shouldPlayMoment(2, 1)).toBe(true);
 });
