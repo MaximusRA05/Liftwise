@@ -26,6 +26,7 @@ import { FilterChip } from '../../src/ui/FilterChip';
 import { GlossButton } from '../../src/ui/GlossButton';
 import { Glass } from '../../src/ui/Glass';
 import { Mono } from '../../src/ui/Mono';
+import { useChartPlay } from '../../src/ui/useChartPlay';
 import { goBack } from '../../src/navigation/goBack';
 
 const CHART_HEIGHT = 220;
@@ -48,6 +49,7 @@ export default function ExerciseProgressScreen() {
   const insets = useSafeAreaInsets();
   const { color, font } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
+  const playKey = useChartPlay();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [chosen, setChosen] = useState<Metric | null>(null);
@@ -122,6 +124,7 @@ export default function ExerciseProgressScreen() {
                 unitLabel={metricUnitLabel(active, unit)}
                 width={chartWidth}
                 height={CHART_HEIGHT}
+                playKey={playKey}
                 formatValue={(v) => formatDisplay(active, v)}
               />
             </View>

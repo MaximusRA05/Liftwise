@@ -20,6 +20,7 @@ import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
 import { Glass } from '../../src/ui/Glass';
 import { Mono } from '../../src/ui/Mono';
+import { useChartPlay } from '../../src/ui/useChartPlay';
 
 const WEEKS = 12;
 /** Page padding (16 each side) and card padding (12 each side). */
@@ -48,6 +49,7 @@ export default function ProgressScreen() {
   const tabSpace = useTabBarSpace();
   const { color, font } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
+  const playKey = useChartPlay();
   const [unit, setUnit] = useState<Unit>('kg');
   const [weeks, setWeeks] = useState<WeekSummary[]>([]);
   const [exercises, setExercises] = useState<DoneExercise[]>([]);
@@ -83,11 +85,11 @@ export default function ProgressScreen() {
               <>
                 <Glass style={styles.card}>
                   <Mono style={styles.caption}>WORKOUTS · LAST {WEEKS} WEEKS</Mono>
-                  <BarChart bars={countBars} width={chartWidth} height={CHART_HEIGHT} />
+                  <BarChart bars={countBars} width={chartWidth} height={CHART_HEIGHT} playKey={playKey} />
                 </Glass>
                 <Glass style={styles.card}>
                   <Mono style={styles.caption}>{`VOLUME · ${volumeUnit} · LAST ${WEEKS} WEEKS`}</Mono>
-                  <BarChart bars={volumeBars} width={chartWidth} height={CHART_HEIGHT} />
+                  <BarChart bars={volumeBars} width={chartWidth} height={CHART_HEIGHT} playKey={playKey} />
                 </Glass>
                 <Mono style={[styles.caption, styles.sectionCaption]}>EXERCISES</Mono>
               </>

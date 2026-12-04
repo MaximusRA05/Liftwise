@@ -1,4 +1,4 @@
-import { layoutLine, linePath, yDomain } from './lineChartLayout';
+import { layoutLine, linePath, polylineLength, yDomain } from './lineChartLayout';
 
 const PAD = { left: 40, right: 10, top: 10, bottom: 20 };
 
@@ -80,5 +80,17 @@ describe('linePath', () => {
 
   test('is empty for no points', () => {
     expect(linePath([])).toBe('');
+  });
+});
+
+describe('polylineLength', () => {
+  test('none or one point is 0', () => {
+    expect(polylineLength([])).toBe(0);
+    expect(polylineLength([{ x: 0, y: 0 }])).toBe(0);
+  });
+
+  test('sums segment lengths', () => {
+    expect(polylineLength([{ x: 0, y: 0 }, { x: 3, y: 4 }])).toBe(5);
+    expect(polylineLength([{ x: 0, y: 0 }, { x: 3, y: 4 }, { x: 3, y: 10 }])).toBe(11);
   });
 });

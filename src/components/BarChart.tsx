@@ -1,6 +1,22 @@
 import React from 'react';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
+import Animated, { useAnimatedProps } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
+import { useEntrance } from '../ui/useChartPlay';
+
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
+
+/** One bar that grows from the baseline, staggered by index. */
+function Bar({ x, baseline, h, w, index, playKey, fill }: {
+  x: number; baseline: number; h: number; w: number; index: number; playKey?: number; fill: string;
+}) {
+  const p = useEntrance(playKey, index * 25);
+  const animatedProps = useAnimatedProps(() => ({
+    y: baseline - h * p.value,
+    height: h * p.value,
+  }));
+  return <AnimatedRect x={x} width={w} rx={2} fill={fill} animatedProps={animatedProps} />;
+}
 
 export interface BarDatum {
   label: string;
@@ -16,7 +32,7 @@ const LABEL_EVERY = 3;
  * Accent bars scaled to the largest value. Zero values draw as nothing, and the baseline is always
  * shown. Labels use the mono face.
  */
-export function BarChart({ bars, width, height = 140 }: { bars: BarDatum[]; width: number; height?: number }) {
+export function BarChart({ bars, width, height = 140, playKey }: { bars: BarDatum[]; width: number; height?: number; playKey?: number }) {
   const { color, font } = useTheme();
   const innerH = Math.max(0, height - LABEL_AREA);
   const baseline = innerH;
@@ -33,7 +49,7 @@ export function BarChart({ bars, width, height = 140 }: { bars: BarDatum[]; widt
         const showLabel = i % LABEL_EVERY === 0 || i === bars.length - 1;
         return (
           <React.Fragment key={`${i}-${b.label}`}>
-            {h > 0 ? <Rect x={x} y={baseline - h} width={barW} height={h} rx={2} fill={color.accent} /> : null}
+            {h > 0 ? <Bar x={x} baseline={baseline} h={h} w={barW} index={i} playKey={playKey} fill={color.accent} /> : null}
             {showLabel ? (
               <SvgText
                 x={i * slot + slot / 2}

@@ -78,3 +78,12 @@ export function layoutLine(data: ChartDatum[], width: number, height: number, pa
 export function linePath(points: { x: number; y: number }[]): string {
    return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
 }
+
+/** Total length of the polyline through the points. 0 for none or one point. */
+export function polylineLength(points: { x: number; y: number }[]): number {
+   let total = 0;
+   for (let i = 1; i < points.length; i++) {
+      total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+   }
+   return total;
+}
