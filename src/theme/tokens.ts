@@ -23,7 +23,7 @@ export interface Theme {
   radius: { sm: number; md: number; lg: number; pill: number };
   chrome: string[];
   chromeStops: number[];
-  /** Light brushed chrome for primary surfaces (DESIGN.md §6a). */
+  /** Light brushed chrome for primary surfaces (DESIGN.md section 6a). */
   metal: {
     body: string[];
     bodyStops: number[];

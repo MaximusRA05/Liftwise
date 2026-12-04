@@ -66,15 +66,29 @@ Shared values live in `src/ui/liquid.ts`: `LIQUID_EASE` = `Easing.bezier(0.3, 0.
 | Sheen | One diagonal light band sweeps across, `SHEEN_MS`, once per move or press. Primary chrome only | Tab pill, primary button |
 | Appear (liquid) | Rise 26 px squashed 1.5 × 0.5, through 0.94 × 1.08, to rest, `LIQUID_MS` | Pick tray chips |
 | Appear | `FadeIn` 150–200 ms | Tab label, list rows, app after launch |
+| Row done | The set row's done tint cross-fades, 200 ms `LIQUID_EASE`, on tick and untick | Set row |
+| Set appear | Liquid appear (`chipIn`) when a set is added | Set row |
+| Set collapse | Height and opacity go to 0, `LIQUID_MS` (`rowOut`), then unmount | Deleted set |
+| PR moment | Only for a live completion (not a remount or an unticked set): the PR badge rises in with the liquid appear and a smaller sheen passes at 60% of it, plus a sheen over the row. No red. Heavy haptic | Set row PR badge |
+| Rest appear | The bar rises 40 px squashed 1.06 × 0.6, through 0.98 × 1.04, to rest, `LIQUID_MS` (`barIn`) | Rest bar |
+| Rest sink | Acknowledge, skip, or a tick starting the next rest: the bar stretches, then drops 110 px while fading, `LIQUID_MS` (`barOut`). A new rest sinks the old bar as the new one rises | Rest bar |
+| Rest expand | Bar height follows its content between collapsed, expanded and GO, `LIQUID_MS`, with a brief thin to `scaleY` 0.94 | Rest bar |
+| Needle glide | The needle moves one second at a time, linear to match the clock. A +/-15 s adjust snaps, 180 ms `Easing.out` | Rest dial |
+| GO pour | When rest ends, chrome pours up from the bottom of the bar (height 0 to full, `LIQUID_MS`) with a squash and one sheen, then a static GO waits for a tap. Heavy haptic. Skipped if the end was missed in the background | Rest bar |
+| Chart grow and draw | Bars grow from the baseline, `LIQUID_MS`, 25 ms stagger per bar. Line draws over 300 ms after 120 ms, dots fade in (120 ms) as the line reaches them, the latest point and glow scale 0 to 1 at 400 ms. Plays on first open and on tab focus, not on Back from a pushed screen | Progress charts |
+| List stagger | On the first History focus of an app session, the first 8 cards rise 14 px while fading in, `LIQUID_MS`, 30 ms stagger. Later renders and cards past 8 appear plainly | History |
+| Chip slide | One chrome pill slides behind the selected chip with the stretch (`stretchFrame`), `LIQUID_MS`. A new tap mid-move retargets from the pill's current shape | Settings chips |
+| Dial expand | Height animates between 0 and the content's height, `LIQUID_MS`, with a fade. Content stays mounted after the first open | Default rest dial |
 | Snap to a value | `withTiming` ~150–200 ms, `Easing.out` | Dial snap on release |
 | Launch | `LaunchSkeleton`: Train screen bones with a looping sheen (1100 ms, 80 ms stagger) while the DB and fonts load | App start |
 | Screen change | `'shift'` between tabs; `fullScreenModal` for the live workout | |
 
+- **Named exceptions.** GO is a static state that waits for acknowledgement, not an animation that loops. Staggers may total about 500 ms while each item moves for 300 ms or less.
 - Animate on the UI thread (reanimated shared values), never with `setState` per frame.
 - Nothing loops or pulses, except the REC dot while a workout is live and the launch-skeleton sheen.
 - Keep animations at 300 ms or less (the sheen is decoration over a shape that has already settled). Nothing should make the lifter wait between sets.
 - **Motion always plays.** The app ignores the OS reduce-motion setting (`ReducedMotionConfig` `ReduceMotion.Never` in `app/_layout.tsx`); the owner decided motion is part of the product.
-- **Haptics follow the user's setting** (`getSettings(db).haptics`): a selection tick for each dial step, and a light impact for commits such as logging a set or a finished rest. Haptic calls end with `.catch(() => undefined)` because web has no haptics.
+- **Haptics follow the user's setting** (`getSettings(db).haptics`): a selection tick for each dial step, a light impact for commits such as logging a set, and a heavy impact that marks a PR and the end of rest. Haptic calls end with `.catch(() => undefined)` because web has no haptics.
 
 ## 6. Components (use these before building new ones)
 
