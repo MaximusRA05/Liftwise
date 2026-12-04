@@ -81,6 +81,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   // Per-set PR-moment token. Only ever grows, so a row keeps its value when another set earns the next moment.
   const [prMoments, setPrMoments] = useState<Record<string, number>>({});
   const [restBarHeight, setRestBarHeight] = useState(0);
+  // Bumped when a set starts a rest, so the new rest gets its own bar (the old one sinks as the new one rises).
+  const [restKey, setRestKey] = useState(0);
   // Set when a workout is finished and still has logged sets: the summary offers to save it as a routine.
   const [summary, setSummary] = useState<{ workoutId: string; name: string } | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -215,6 +217,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     const startRest = shouldStartRest(flow, justCompleted);
     if (startRest) {
       if (restDone) useRest.getState().acknowledge(db);
+      setRestKey((k) => k + 1);
       const nextTarget = next ? findSet(workout, next.setId) : null;
       const nextLabel = nextTarget ? setLabel(nextTarget.owner.exercise.name, nextTarget.set, unit) : null;
       useRest.getState().start(db, restSecFor(owner, settings.defaultRestSec), Date.now(), nextLabel);
@@ -395,6 +398,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
 
       {restEndsAt !== null ? (
         <RestBar
+          key={restKey}
           remainingSec={restRemaining(restEndsAt, now)}
           totalSec={restTotal}
           endsAt={restEndsAt}
