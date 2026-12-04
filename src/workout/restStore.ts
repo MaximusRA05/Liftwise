@@ -59,7 +59,10 @@ export const useRest = create<RestState>()((set, get) => {
     hydrate: (db, now, workoutActive) => {
       const row = getActiveRest(db);
       if (!row || !keepRestOnHydrate(row.endsAt, now, workoutActive)) {
-        if (row) setActiveRest(db, null, now);
+        if (row) {
+          if (row.notificationId) void cancelRestDone(row.notificationId);
+          setActiveRest(db, null, now);
+        }
         set({ ...EMPTY });
         return;
       }

@@ -215,8 +215,9 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     const next = nextFocus(flow, justCompleted);
     setFocus(next);
     const startRest = shouldStartRest(flow, justCompleted);
+    // Any tick dismisses a done rest (GO). A new rest, if any, replaces it below.
+    if (restDone) useRest.getState().acknowledge(db);
     if (startRest) {
-      if (restDone) useRest.getState().acknowledge(db);
       setRestKey((k) => k + 1);
       const nextTarget = next ? findSet(workout, next.setId) : null;
       const nextLabel = nextTarget ? setLabel(nextTarget.owner.exercise.name, nextTarget.set, unit) : null;

@@ -369,7 +369,7 @@ export function RestBar(props: RestBarProps) {
                     <Text style={{ fontFamily: font.displayHeavy, fontSize: 30, lineHeight: 32, color: metal.ink }}>GO</Text>
                     {props.next ? (
                       <Mono style={{ fontSize: 10, color: metal.ink, marginTop: 3 }}>
-                        {`SET ${props.next.ordinal}/${props.next.total} · ${props.next.title.toUpperCase()}`}
+                        {`SET ${props.next.ordinal}/${props.next.total} Â· ${props.next.title.toUpperCase()}`}
                       </Mono>
                     ) : null}
                   </Animated.View>
