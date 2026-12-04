@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDocumentAsync } from 'expo-document-picker';
@@ -16,10 +17,11 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { ActionMenu } from '../../src/ui/ActionMenu';
 import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
-import { FilterChip } from '../../src/ui/FilterChip';
+import { ChipGroup } from '../../src/ui/ChipGroup';
 import { Glass } from '../../src/ui/Glass';
 import { GlossButton } from '../../src/ui/GlossButton';
 import { Mono } from '../../src/ui/Mono';
+import { LIQUID_EASE, LIQUID_MS } from '../../src/ui/liquid';
 import { useWorkout } from '../../src/workout/store';
 
 const PLATE_STEPS = [0.5, 1, 1.25, 2.5];
@@ -34,6 +36,28 @@ async function pickBackup(): Promise<BackupV1 | null> {
   const parsed = parseBackup(text);
   if (!parsed.ok) throw new Error(parsed.error);
   return parsed.data;
+}
+
+/**
+ * Animates its height between 0 and its content's height (LIQUID_MS), clipping the content. The
+ * content mounts on first open and then stays mounted, so closing never unmounts it abruptly.
+ */
+function Expand({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const [contentH, setContentH] = useState(0);
+  const [everOpen, setEverOpen] = useState(open);
+  const h = useSharedValue(0);
+  if (open && !everOpen) setEverOpen(true);
+  useEffect(() => {
+    h.value = withTiming(open ? contentH : 0, { duration: LIQUID_MS, easing: LIQUID_EASE });
+  }, [open, contentH, h]);
+  const style = useAnimatedStyle(() => ({ height: h.value, opacity: contentH > 0 ? h.value / contentH : 0 }));
+  return (
+    <Animated.View style={[styles.expand, style]} pointerEvents={open ? 'auto' : 'none'}>
+      <View style={styles.expandInner} onLayout={(e) => setContentH(e.nativeEvent.layout.height)}>
+        {everOpen ? children : null}
+      </View>
+    </Animated.View>
+  );
 }
 
 export default function SettingsScreen() {
@@ -82,10 +106,15 @@ export default function SettingsScreen() {
 
         <Glass style={styles.card}>
           {section('UNITS')}
-          <View style={styles.row}>
-            <FilterChip testID="unit-kg" label="KG" selected={s.unit === 'kg'} onPress={() => save({ unit: 'kg' })} />
-            <FilterChip testID="unit-lb" label="LB" selected={s.unit === 'lb'} onPress={() => save({ unit: 'lb' })} />
-          </View>
+          <ChipGroup
+            testIDPrefix="unit"
+            options={[
+              { value: 'kg', label: 'KG' },
+              { value: 'lb', label: 'LB' },
+            ]}
+            value={s.unit}
+            onChange={(unit) => save({ unit })}
+          />
 
           {section('DEFAULT REST')}
           <Pressable
@@ -100,7 +129,7 @@ export default function SettingsScreen() {
             </Text>
             <Mono style={{ fontSize: 12, color: color.textDim }}>{restOpen ? 'DONE' : 'ADJUST'}</Mono>
           </Pressable>
-          {restOpen ? (
+          <Expand open={restOpen}>
             <Dial
               testID="rest-dial"
               value={s.defaultRestSec}
@@ -109,26 +138,26 @@ export default function SettingsScreen() {
               format={formatDuration}
               onChange={(v) => save({ defaultRestSec: Math.max(MIN_REST_SEC, Math.round(v)) })}
             />
-          ) : null}
+          </Expand>
 
           {section('PLATE STEP')}
-          <View style={styles.row}>
-            {PLATE_STEPS.map((step) => (
-              <FilterChip
-                key={step}
-                testID={`plate-${step}`}
-                label={`${step} KG`}
-                selected={s.plateStepKg === step}
-                onPress={() => save({ plateStepKg: step })}
-              />
-            ))}
-          </View>
+          <ChipGroup
+            testIDPrefix="plate"
+            options={PLATE_STEPS.map((step) => ({ value: step, label: `${step} KG` }))}
+            value={s.plateStepKg}
+            onChange={(step) => save({ plateStepKg: step })}
+          />
 
           {section('HAPTICS')}
-          <View style={styles.row}>
-            <FilterChip testID="haptics-on" label="ON" selected={s.haptics} onPress={() => save({ haptics: true })} />
-            <FilterChip testID="haptics-off" label="OFF" selected={!s.haptics} onPress={() => save({ haptics: false })} />
-          </View>
+          <ChipGroup
+            testIDPrefix="haptics"
+            options={[
+              { value: 'on', label: 'ON' },
+              { value: 'off', label: 'OFF' },
+            ]}
+            value={s.haptics ? 'on' : 'off'}
+            onChange={(v) => save({ haptics: v === 'on' })}
+          />
         </Glass>
 
         <Glass style={styles.card}>
@@ -191,6 +220,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 4,
+  },
+  expand: {
+    overflow: 'hidden',
+  },
+  expandInner: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
   },
   hint: {
     fontSize: 13,
