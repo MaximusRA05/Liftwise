@@ -53,7 +53,7 @@ function buildPan(s: Slide, ev: SlideEvents) {
       if (s.done.value) return;
       if (isSlideComplete(s.x.value, s.max.value)) {
         s.done.value = true;
-        s.x.value = s.max.value;
+        s.x.value = withTiming(s.max.value, { duration: LIQUID_MS, easing: LIQUID_EASE });
         scheduleOnRN(ev.onSucceed);
         s.pour.value = withTiming(1, { duration: LIQUID_MS, easing: LIQUID_EASE }, (ok) => {
           if (ok) scheduleOnRN(ev.onPoured);
@@ -78,7 +78,8 @@ function claim(s: Slide): boolean {
 
 /**
  * Header slide-to-finish (DESIGN.md motion table). Drag the chrome knob right: below 90% of its
- * travel it springs back, at 90% chrome pours across the track and onComplete runs once.
+ * travel it springs back. Chrome trails the knob; at 90% it flows to the end of the track and
+ * onComplete runs once.
  */
 export function SlideToFinish({
   unlogged,
@@ -142,11 +143,13 @@ export function SlideToFinish({
   const labelStyle = useAnimatedStyle(() => ({
     opacity: pour.value > 0 ? 1 : max.value > 0 ? Math.max(0, 1 - (x.value / max.value) * 1.2) : 1,
   }));
+  // Chrome trails the knob while dragging (fading in over the first 12 px so it doesn't ring the
+  // knob at rest), then flows to the end of the track as the pour runs.
   const fillStyle = useAnimatedStyle(() => {
-    const from = x.value + KNOB + INSET;
+    const trail = Math.min(trackW.value, x.value + KNOB + INSET * 2);
     return {
-      opacity: pour.value > 0 ? 1 : 0,
-      width: from + (trackW.value - from) * pour.value,
+      opacity: pour.value > 0 ? 1 : Math.min(1, x.value / 12),
+      width: trail + (trackW.value - trail) * pour.value,
     };
   });
 
