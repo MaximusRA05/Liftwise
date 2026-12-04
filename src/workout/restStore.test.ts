@@ -79,6 +79,13 @@ describe('rest store', () => {
     expect(getActiveRest(db)).toBeNull();
   });
 
+  test('hydrate without a workout cancels the scheduled notification', () => {
+    const db = createTestDb();
+    setActiveRest(db, { ...doneRow, notificationId: 'notif-9' }, 0);
+    useRest.getState().hydrate(db, 5_000, false);
+    expect(cancelScheduledNotificationAsync).toHaveBeenCalledWith('notif-9');
+  });
+
   test('acknowledge clears state and row', () => {
     const db = createTestDb();
     useRest.getState().start(db, 60, 0);
