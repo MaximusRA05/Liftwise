@@ -183,8 +183,6 @@ test('missing snapshots are not', () => {
 });
 ```
 
-(Replace `'weight'` with a real `PrKind` value from `src/domain/records.ts`.)
-
 - [ ] **Step 2: Run** `npx jest src/domain/prMoment.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run.** Expected: PASS.
