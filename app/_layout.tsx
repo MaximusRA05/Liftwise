@@ -5,6 +5,7 @@ import { openDatabaseAsync } from 'expo-sqlite';
 import { useFonts } from 'expo-font';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { FadeIn, ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
 import {
   BarlowCondensed_700Bold,
   BarlowCondensed_800ExtraBold,
@@ -13,6 +14,7 @@ import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 import { titanium } from '../src/theme/titanium';
+import { LaunchSkeleton } from '../src/ui/LaunchSkeleton';
 import { openDb, type Db } from '../src/db/client';
 import { DbProvider } from '../src/db/DbProvider';
 import { seedExercises } from '../src/db/seed';
@@ -56,7 +58,7 @@ function SeedOnce({ db, children }: { db: Db; children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-// Runs migrations against the opened database. Renders nothing until they succeed,
+// Runs migrations against the opened database. Shows the launch skeleton until they succeed,
 // so no screen ever reads an unmigrated schema.
 function MigratedApp({ db }: { db: Db }) {
   const migration = useMigrations(db, migrations);
@@ -68,15 +70,17 @@ function MigratedApp({ db }: { db: Db }) {
       </ThemeProvider>
     );
   }
-  if (!migration.success) return null;
+  if (!migration.success) return <LaunchSkeleton />;
 
   return (
     <SeedOnce db={db}>
       <DbProvider db={db}>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal' }} />
-        </Stack>
+        <Animated.View entering={FadeIn.duration(200)} style={{ flex: 1 }}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal' }} />
+          </Stack>
+        </Animated.View>
       </DbProvider>
     </SeedOnce>
   );
@@ -115,7 +119,16 @@ export default function RootLayout() {
     if (error) console.warn('Font load failed; using system fonts', error);
   }, [error]);
 
-  if (!opened) return null;
+  // Until the DB (web) and fonts are ready, show the launch skeleton instead of a blank screen.
+  // Motion is part of the product (DESIGN.md §5): play it even when the OS asks for reduced motion.
+  const skeleton = (
+    <ThemeProvider theme={titanium}>
+      <ReducedMotionConfig mode={ReduceMotion.Never} />
+      <LaunchSkeleton />
+    </ThemeProvider>
+  );
+
+  if (!opened) return skeleton;
   if ('error' in opened) {
     return (
       <ThemeProvider theme={titanium}>
@@ -125,10 +138,11 @@ export default function RootLayout() {
   }
 
   // Continue on font error so the app never hangs; the theme falls back to system fonts.
-  if (!loaded && !error) return null;
+  if (!loaded && !error) return skeleton;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <ReducedMotionConfig mode={ReduceMotion.Never} />
       <ThemeProvider theme={titanium}>
         <MigratedApp db={opened.db} />
       </ThemeProvider>

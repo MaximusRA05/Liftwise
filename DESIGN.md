@@ -54,24 +54,31 @@ Three sources, fused:
 
 ## 5. Motion
 
-Motion should feel **mechanical and damped**, like a well-built dial: quick, with weight, no wobble or bounce.
+Motion is **liquid but heavy, like molten titanium**: shapes stretch and thin while they move, then pull back together. Quick, with weight. Nothing bounces, wobbles or overshoots its resting shape.
+
+Shared values live in `src/ui/liquid.ts`: `LIQUID_EASE` = `Easing.bezier(0.3, 0.7, 0.2, 1)`, `LIQUID_MS` = 300, `SHEEN_MS` = 420.
 
 | Kind | Spec | Example |
 |---|---|---|
-| Moving indicator | `withSpring`, damping ≈ 18, stiffness ≈ 220, mass 0.8 | Tab pill |
+| Moving indicator | Stretch: the edge facing the target arrives by 45% of the move, the other edge follows from 30%, the shape thins to `scaleY` 0.78 mid-move. `stretchFrame` (`src/domain/liquid.ts`), `LIQUID_MS`, `LIQUID_EASE` | Tab pill |
+| Press (chrome) | Squash `useSquash`: 1.05 × 0.86 → 0.98 × 1.03 → rest, `LIQUID_MS` | Primary `GlossButton`, `CheckBox` |
+| Press (glass) | Scale to ~0.92–0.96, immediate | Ghost buttons, tabs |
+| Sheen | One diagonal light band sweeps across, `SHEEN_MS`, once per move or press. Primary chrome only | Tab pill, primary button |
+| Appear (liquid) | Rise 26 px squashed 1.5 × 0.5, through 0.94 × 1.08, to rest, `LIQUID_MS` | Pick tray chips |
+| Appear | `FadeIn` 150–200 ms | Tab label, list rows, app after launch |
 | Snap to a value | `withTiming` ~150–200 ms, `Easing.out` | Dial snap on release |
-| Appear | `FadeIn` 150–200 ms | Tab label, list rows |
-| Press | scale to ~0.92–0.96, immediate | Tabs, buttons |
+| Launch | `LaunchSkeleton`: Train screen bones with a looping sheen (1100 ms, 80 ms stagger) while the DB and fonts load | App start |
 | Screen change | `'shift'` between tabs; `fullScreenModal` for the live workout | |
 
 - Animate on the UI thread (reanimated shared values), never with `setState` per frame.
-- Nothing loops or pulses, except the REC dot while a workout is live.
-- Keep animations at 300 ms or less. Nothing should make the lifter wait between sets.
+- Nothing loops or pulses, except the REC dot while a workout is live and the launch-skeleton sheen.
+- Keep animations at 300 ms or less (the sheen is decoration over a shape that has already settled). Nothing should make the lifter wait between sets.
+- **Motion always plays.** The app ignores the OS reduce-motion setting (`ReducedMotionConfig` `ReduceMotion.Never` in `app/_layout.tsx`); the owner decided motion is part of the product.
 - **Haptics follow the user's setting** (`getSettings(db).haptics`): a selection tick for each dial step, and a light impact for commits such as logging a set or a finished rest. Haptic calls end with `.catch(() => undefined)` because web has no haptics.
 
 ## 6. Components (use these before building new ones)
 
-`Glass`, `Gloss` (the shared gloss layer), `RecChip`, `Backdrop`, `ChromeText`, `Mono`, `GlossButton`, `CheckBox`, `FilterChip`, `StatTile`, `ActionMenu` (`src/ui`) · `GlassTabBar`, `TabIcon` (`src/navigation`) · `Dial`, `DialSheet`, `RestDial` (`src/dial`) · `SetRow`, `ExerciseBlock`, `LineChart`, `BarChart` (`src/components`).
+`Glass`, `Gloss` (the shared gloss layer), `Sheen` (the moving light band), `LaunchSkeleton`, `RecChip`, `Backdrop`, `ChromeText`, `Mono`, `GlossButton`, `CheckBox`, `FilterChip`, `StatTile`, `ActionMenu` (`src/ui`) · `GlassTabBar`, `TabIcon` (`src/navigation`) · `Dial`, `DialSheet`, `RestDial` (`src/dial`) · `SetRow`, `ExerciseBlock`, `LineChart`, `BarChart` (`src/components`).
 
 - Uppercase display text uses the `textTransform: 'uppercase'` style, not `.toUpperCase()`. The stored text and screen readers keep normal case, and tests find names as written.
 - Icons are hand-drawn SVG line icons on a 24px grid, stroke 1.8, round caps, no fill (see `TabIcon`). No icon fonts or emoji.
@@ -128,5 +135,4 @@ Motion should feel **mechanical and damped**, like a well-built dial: quick, wit
 ## 9. Open questions (owner to decide)
 
 - Light theme: never, or a later "Titanium Light"?
-- A splash or launch animation (for example, the dial ticks sweeping in)?
 - Should the list-row stagger or press feedback be stronger or calmer than above?

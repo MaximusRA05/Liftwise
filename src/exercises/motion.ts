@@ -1,6 +1,7 @@
-import { Easing, withTiming, type LayoutAnimation } from 'react-native-reanimated';
+import { Easing, withSequence, withTiming, type LayoutAnimation } from 'react-native-reanimated';
+import { LIQUID_EASE, LIQUID_MS } from '../ui/liquid';
 
-// Picker entry animations (spec motion table, DESIGN.md §5): quick, damped, no overshoot.
+// Picker entry animations (DESIGN.md §5): quick and heavy, no overshoot.
 
 const OUT = Easing.out(Easing.cubic);
 
@@ -25,17 +26,19 @@ export function viewIn(): LayoutAnimation {
   };
 }
 
-/** Tray chip: rises 8 px and grows from 0.9 while fading in, 220 ms. */
+/**
+ * Tray chip (liquid, DESIGN.md §5): rises 26 px squashed flat (1.5 × 0.5), passes a slight
+ * counter-stretch (0.94 × 1.08, 2 px high) and settles, 300 ms. No overshoot past rest size.
+ */
 export function chipIn(): LayoutAnimation {
   'worklet';
+  const step = (v: number, share: number) => withTiming(v, { duration: LIQUID_MS * share, easing: LIQUID_EASE });
+  const through = (mid: number, end: number) => withSequence(step(mid, 0.55), step(end, 0.45));
   return {
-    initialValues: { opacity: 0, transform: [{ translateY: 8 }, { scale: 0.9 }] },
+    initialValues: { opacity: 0.4, transform: [{ translateY: 26 }, { scaleX: 1.5 }, { scaleY: 0.5 }] },
     animations: {
-      opacity: withTiming(1, { duration: 220, easing: OUT }),
-      transform: [
-        { translateY: withTiming(0, { duration: 220, easing: OUT }) },
-        { scale: withTiming(1, { duration: 220, easing: OUT }) },
-      ],
+      opacity: withTiming(1, { duration: LIQUID_MS * 0.55, easing: LIQUID_EASE }),
+      transform: [{ translateY: through(-2, 0) }, { scaleX: through(0.94, 1) }, { scaleY: through(1.08, 1) }],
     },
   };
 }

@@ -1,11 +1,14 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { Gloss } from './Gloss';
+import { useSquash } from './liquid';
 
 /**
  * 22px square, 7px corners. Checked: silver with gloss and a dark tick (DESIGN.md §6a).
  * `label`, when given, replaces the tick while checked (the picker shows a pick's position number).
+ * Squashes on press (DESIGN.md §5).
  */
 export function CheckBox({
   checked,
@@ -19,33 +22,38 @@ export function CheckBox({
   label?: string;
 }) {
   const { color, font } = useTheme();
+  const squash = useSquash(true);
   return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      onPress={onPress}
-      hitSlop={8}
-      style={({ pressed }) => [
-        styles.box,
-        {
-          borderWidth: checked ? 0 : 1,
-          borderColor: color.lineStrong,
-          backgroundColor: checked ? color.accent : 'transparent',
-          transform: [{ scale: pressed ? 0.92 : 1 }],
-        },
-      ]}
-    >
-      {checked ? <Gloss /> : null}
-      {checked ? (
-        <Text style={{ fontFamily: label ? font.mono : font.uiBold, fontSize: label ? 10.5 : 11, color: color.accentInk, fontVariant: ['tabular-nums'] }}>
-          {label ?? '✓'}
-        </Text>
-      ) : null}
-    </Pressable>
+    // The wrapper is exactly the box's size, so it sits where the box did and squashes around its centre.
+    <Animated.View style={[styles.size, squash.style]}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked }}
+        onPress={onPress}
+        onPressIn={squash.onPressIn}
+        hitSlop={8}
+        style={[
+          styles.box,
+          {
+            borderWidth: checked ? 0 : 1,
+            borderColor: color.lineStrong,
+            backgroundColor: checked ? color.accent : 'transparent',
+          },
+        ]}
+      >
+        {checked ? <Gloss /> : null}
+        {checked ? (
+          <Text style={{ fontFamily: label ? font.mono : font.uiBold, fontSize: label ? 10.5 : 11, color: color.accentInk, fontVariant: ['tabular-nums'] }}>
+            {label ?? '✓'}
+          </Text>
+        ) : null}
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  size: { width: 22, height: 22 },
   box: { width: 22, height: 22, borderRadius: 7, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Tabs } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -9,6 +9,9 @@ import { getSettings } from '../db/repos/settings';
 import { useTheme } from '../theme/ThemeProvider';
 import { Glass } from '../ui/Glass';
 import { Gloss } from '../ui/Gloss';
+import { LIQUID_EASE, LIQUID_MS } from '../ui/liquid';
+import { Sheen } from '../ui/Sheen';
+import { stretchFrame } from '../domain/liquid';
 import { TabIcon, type TabIconName } from './TabIcon';
 
 type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -24,7 +27,31 @@ export function useTabBarSpace(): number {
   return insets.bottom + BAR_GAP + TAB_BAR_HEIGHT + 16;
 }
 
-const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
+interface PillMotion {
+  from: SharedValue<number>;
+  fromWidth: SharedValue<number>;
+  to: SharedValue<number>;
+  progress: SharedValue<number>;
+}
+
+// Module-level so the React Compiler lint sees no shared-value writes inside the component.
+function movePill({ from, fromWidth, to, progress }: PillMotion, target: number, slot: number, snap: boolean): void {
+  if (snap) {
+    from.value = target;
+    fromWidth.value = slot;
+    to.value = target;
+    progress.value = 1;
+    return;
+  }
+  // Start from the pill's current (possibly stretched) shape, so a tap mid-move continues
+  // instead of jumping.
+  const now = stretchFrame(from.value, to.value, slot, progress.value, fromWidth.value);
+  from.value = now.left;
+  fromWidth.value = now.width;
+  to.value = target;
+  progress.value = 0;
+  progress.value = withTiming(1, { duration: LIQUID_MS, easing: LIQUID_EASE });
+}
 
 /** Fires the haptic for a tab press. `enabled` is the user's haptics setting. */
 function tabHaptic(alreadyFocused: boolean, enabled: boolean): void {
@@ -39,12 +66,22 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: TabB
   const slot = barWidth / state.routes.length; // the measured row is already inside the bar's padding
   const showLabel = slot >= 84; // narrow phones: icon only, so labels never truncate
 
-  // The pill's x position, sprung toward the focused slot.
-  const x = useSharedValue(0);
+  // The pill stretches toward the focused slot (stretchFrame). First layout and a resized bar
+  // snap it into place instead.
+  const from = useSharedValue(0);
+  const fromWidth = useSharedValue(0);
+  const to = useSharedValue(0);
+  const progress = useSharedValue(1);
+  const lastSlot = useRef(0);
   useEffect(() => {
-    x.value = slot === 0 ? 0 : withSpring(state.index * slot, SPRING);
-  }, [state.index, slot, x]);
-  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+    const snap = slot === 0 || slot !== lastSlot.current;
+    lastSlot.current = slot;
+    movePill({ from, fromWidth, to, progress }, state.index * slot, slot, snap);
+  }, [state.index, slot, from, fromWidth, to, progress]);
+  const pillStyle = useAnimatedStyle(() => {
+    const f = stretchFrame(from.value, to.value, slot, progress.value, fromWidth.value);
+    return { width: f.width, transform: [{ translateX: f.left }, { scaleY: f.scaleY }] };
+  });
 
   const onLayout = (e: LayoutChangeEvent) => setBarWidth(e.nativeEvent.layout.width);
 
@@ -55,9 +92,10 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: TabB
           {slot > 0 ? (
             <Animated.View
               pointerEvents="none"
-              style={[styles.pill, { width: slot, borderRadius: radius.pill, backgroundColor: color.accent }, pillStyle]}
+              style={[styles.pill, { borderRadius: radius.pill, backgroundColor: color.accent }, pillStyle]}
             >
               <Gloss />
+              <Sheen trigger={state.index} />
             </Animated.View>
           ) : null}
 
