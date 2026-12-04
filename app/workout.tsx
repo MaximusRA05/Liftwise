@@ -106,7 +106,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
 
   // Restores a rest timer that was running when the app was last closed.
   useEffect(() => {
-    useRest.getState().hydrate(db, Date.now());
+    useRest.getState().hydrate(db, Date.now(), useWorkout.getState().workout !== null);
   }, [db]);
 
   // Exercises chosen on the library screen (mode=pick) are added when this screen regains focus.
@@ -201,6 +201,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   /** Completes a set, focuses the next one and reports whether the rest timer should start. */
   const completeSetFlow = (owner: WExercise, setId: string) => {
     const flow = flowOf(workout);
+    const restDone = restEndsAt !== null && restEndsAt <= Date.now();
     const justCompleted: Focus = { exerciseId: owner.id, setId };
     const before = findSet(workout, setId)?.set ?? null;
     act(db, (d) => completeSet(d, setId, Date.now()));
@@ -213,6 +214,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     setFocus(next);
     const startRest = shouldStartRest(flow, justCompleted);
     if (startRest) {
+      if (restDone) useRest.getState().acknowledge(db);
       const nextTarget = next ? findSet(workout, next.setId) : null;
       const nextLabel = nextTarget ? setLabel(nextTarget.owner.exercise.name, nextTarget.set, unit) : null;
       useRest.getState().start(db, restSecFor(owner, settings.defaultRestSec), Date.now(), nextLabel);
@@ -402,7 +404,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
           next={nextCard}
           onAdjust={(delta) => useRest.getState().adjust(db, delta, Date.now())}
           onSkip={() => useRest.getState().skip(db)}
-          onExpire={() => useRest.getState().expire(db)}
+          onAcknowledge={() => useRest.getState().acknowledge(db)}
         />
       ) : null}
 

@@ -1,4 +1,4 @@
-import { restRemaining, adjustRest, restProgress, shouldBuzzOnExpiry } from './restTimer';
+import { restRemaining, adjustRest, restProgress, shouldBuzzOnExpiry, keepRestOnHydrate, REST_DONE_TTL_MS } from './restTimer';
 
 describe('rest timer', () => {
   test('rest +15 / -15 floor', () => {
@@ -37,4 +37,11 @@ describe('expiry haptic window', () => {
   });
   test('stays silent when resumed a minute after the end', () => expect(shouldBuzzOnExpiry(10_000, 70_000)).toBe(false));
   test('stays silent before the end', () => expect(shouldBuzzOnExpiry(10_000, 9_000)).toBe(false));
+});
+
+describe('keepRestOnHydrate', () => {
+  test('keeps a running rest', () => expect(keepRestOnHydrate(1000, 500, true)).toBe(true));
+  test('keeps a done rest at the cutoff', () => expect(keepRestOnHydrate(0, REST_DONE_TTL_MS, true)).toBe(true));
+  test('drops a done rest past the cutoff', () => expect(keepRestOnHydrate(0, REST_DONE_TTL_MS + 1, true)).toBe(false));
+  test('drops any rest without a workout', () => expect(keepRestOnHydrate(1000, 500, false)).toBe(false));
 });

@@ -29,3 +29,13 @@ export function restProgress(totalSec: number, remainingSec: number): number {
   if (totalSec <= 0) return 0;
   return Math.min(1, Math.max(0, remainingSec / totalSec));
 }
+
+/** A finished rest stays on screen as GO until acknowledged, but not forever. */
+export const REST_DONE_TTL_MS = 15 * 60_000;
+
+/** Whether a persisted rest is restored on launch: only inside an active workout, running or recently done. */
+export function keepRestOnHydrate(endsAt: number, now: number, workoutActive: boolean): boolean {
+  if (!workoutActive) return false;
+  if (endsAt > now) return true;
+  return now - endsAt <= REST_DONE_TTL_MS;
+}

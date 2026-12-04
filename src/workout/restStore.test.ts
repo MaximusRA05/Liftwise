@@ -1,6 +1,6 @@
 import { createTestDb } from '../db/testDb';
-import { getSettings } from '../db/repos/settings';
-import { restRemaining } from '../domain/restTimer';
+import { getSettings, getActiveRest, setActiveRest } from '../db/repos/settings';
+import { restRemaining, REST_DONE_TTL_MS } from '../domain/restTimer';
 import { cancelScheduledNotificationAsync, scheduleNotificationAsync } from 'expo-notifications';
 import { useRest } from './restStore';
 
@@ -48,20 +48,51 @@ describe('rest store', () => {
     useRest.getState().start(db, 120, 0);
     const endsAt = useRest.getState().endsAt;
     useRest.setState({ endsAt: null, totalSec: 0, nextLabel: null, notificationId: null });
-    useRest.getState().hydrate(db, 30_000);
+    useRest.getState().hydrate(db, 30_000, true);
     expect(useRest.getState().endsAt).toBe(endsAt);
     expect(useRest.getState().totalSec).toBe(120);
   });
 
-  test('hydrate clears a rest that expired while the app was closed', () => {
+  const doneRow = { endsAt: 10_000, totalSec: 60, nextLabel: 'Bench', notificationId: null };
+
+  test('hydrate keeps a done rest', () => {
     const db = createTestDb();
-    useRest.getState().start(db, 120, 0);
-    useRest.setState({ endsAt: null, totalSec: 0, nextLabel: null, notificationId: null });
-    useRest.getState().hydrate(db, 200_000);
+    setActiveRest(db, doneRow, 0);
+    useRest.getState().hydrate(db, 10_000 + 60_000, true);
+    expect(useRest.getState().endsAt).toBe(10_000);
+    expect(getActiveRest(db)).not.toBeNull();
+  });
+
+  test('hydrate clears a stale done rest', () => {
+    const db = createTestDb();
+    setActiveRest(db, doneRow, 0);
+    useRest.getState().hydrate(db, 10_000 + REST_DONE_TTL_MS + 1, true);
     expect(useRest.getState().endsAt).toBeNull();
-    // Cleared from the row too, so the next launch does not resurrect it.
-    useRest.getState().hydrate(db, 0);
+    expect(getActiveRest(db)).toBeNull();
+  });
+
+  test('hydrate without a workout clears a running rest', () => {
+    const db = createTestDb();
+    setActiveRest(db, doneRow, 0);
+    useRest.getState().hydrate(db, 5_000, false);
     expect(useRest.getState().endsAt).toBeNull();
+    expect(getActiveRest(db)).toBeNull();
+  });
+
+  test('acknowledge clears state and row', () => {
+    const db = createTestDb();
+    useRest.getState().start(db, 60, 0);
+    useRest.getState().acknowledge(db);
+    expect(useRest.getState().endsAt).toBeNull();
+    expect(getActiveRest(db)).toBeNull();
+  });
+
+  test('start replaces a done rest', () => {
+    const db = createTestDb();
+    setActiveRest(db, doneRow, 0);
+    useRest.getState().hydrate(db, 20_000, true);
+    useRest.getState().start(db, 90, 20_000);
+    expect(useRest.getState().endsAt).toBe(20_000 + 90_000);
   });
 
   test('getSettings ignores the activeRest row', () => {

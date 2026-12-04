@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Db } from '../db/client';
 import { getActiveRest, setActiveRest } from '../db/repos/settings';
-import { adjustRest } from '../domain/restTimer';
+import { adjustRest, keepRestOnHydrate } from '../domain/restTimer';
 import { cancelRestDone, scheduleRestDone } from './notifications';
 
 interface RestState {
@@ -13,14 +13,14 @@ interface RestState {
   nextLabel: string | null;
   /** Id of the scheduled "rest over" notification, if one was scheduled. */
   notificationId: string | null;
-  /** Loads the running rest from the settings row. A rest that already ended is cleared, not resumed. */
-  hydrate(db: Db, now: number): void;
+  /** Restores the persisted rest. A done rest is kept (as GO) for 15 min; with no active workout it is cleared. */
+  hydrate(db: Db, now: number, workoutActive: boolean): void;
   start(db: Db, sec: number, now: number, nextLabel?: string | null): void;
   /** Adds (or removes) seconds. An expired rest is adjusted from now. */
   adjust(db: Db, deltaSec: number, now: number): void;
   skip(db: Db): void;
-  /** Clears a rest that has run out. Its notification has already fired, so nothing is cancelled. */
-  expire(db: Db): void;
+  /** Dismisses a done rest. Its notification has already fired, so nothing is cancelled. */
+  acknowledge(db: Db): void;
 }
 
 const EMPTY = { endsAt: null, totalSec: 0, nextLabel: null, notificationId: null } as const;
@@ -56,9 +56,9 @@ export const useRest = create<RestState>()((set, get) => {
   return {
     ...EMPTY,
 
-    hydrate: (db, now) => {
+    hydrate: (db, now, workoutActive) => {
       const row = getActiveRest(db);
-      if (!row || row.endsAt <= now) {
+      if (!row || !keepRestOnHydrate(row.endsAt, now, workoutActive)) {
         if (row) setActiveRest(db, null, now);
         set({ ...EMPTY });
         return;
@@ -95,7 +95,7 @@ export const useRest = create<RestState>()((set, get) => {
       persist(db);
     },
 
-    expire: (db) => {
+    acknowledge: (db) => {
       set({ ...EMPTY });
       persist(db);
     },

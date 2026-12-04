@@ -193,8 +193,8 @@ export interface RestBarProps {
   next?: NextCard | null;
   onAdjust(deltaSec: number): void;
   onSkip(): void;
-  /** Called once when the rest runs out. The screen clears the rest here. */
-  onExpire(): void;
+  /** Dismisses a done rest. */
+  onAcknowledge(): void;
   /** Reports the bar's rendered height, so the list can reserve room for it. */
   onHeightChange?(height: number): void;
 }
@@ -214,10 +214,9 @@ export function RestBar(props: RestBarProps) {
 
   useEffect(() => {
     if (!done) return;
-    const { haptics, onExpire, endsAt, now } = latest.current;
+    const { haptics, endsAt, now } = latest.current;
     // A late observation means the app was backgrounded. The notification was the alert then.
     if (haptics && shouldBuzzOnExpiry(endsAt, now)) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
-    onExpire();
   }, [done]);
 
   return (
