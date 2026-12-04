@@ -75,3 +75,8 @@ Local-first workout logger (Expo SDK 58, Expo Router, TypeScript). Spec: `docs/s
 - Use a subagent only when it is clearly better, for example a long independent job. Then use as few as possible, usually one, never one per step.
 - Run subagents on Haiku (simple search, reading or mechanical edits) or Sonnet (implementation). Choose the cheapest model that can do the job well.
 - Give a subagent a complete written brief (spec path, files to read, rules, checks to run), because it starts without this conversation.
+
+## Git
+
+- When work on a branch is finished and the checks pass, merge it into `main` and push `main` to origin. Don't offer a pull request or a keep-the-branch option. Then delete the merged branch with `git branch -d`.
+- Never force-push.
