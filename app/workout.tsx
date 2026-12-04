@@ -35,6 +35,7 @@ import type { SetField, SetType, SetValues, Unit } from '../src/domain/types';
 import { usePickStore } from '../src/exercises/pickStore';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { ActionMenu, type MenuAction } from '../src/ui/ActionMenu';
+import { SlideToFinish } from '../src/ui/SlideToFinish';
 import { Backdrop } from '../src/ui/Backdrop';
 import { ChromeText } from '../src/ui/ChromeText';
 import { StatTile } from '../src/ui/StatTile';
@@ -56,7 +57,7 @@ export interface WorkoutScreenProps {
   onSetCompleted?(next: Focus | null, startRest: boolean): void;
 }
 
-/** The live gym screen: header with elapsed time and FINISH, stat tiles, then one block per exercise. */
+/** The live gym screen: header with elapsed time and the slide-to-finish pill, stat tiles, then one block per exercise. */
 export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenProps = {}) {
   const db = useDb();
   const router = useRouter();
@@ -305,21 +306,6 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     setSummaryOpen(true);
   };
 
-  // Unlogged sets are dropped on finish, so ask first when there are any.
-  const finish = () => {
-    const unlogged = workout.exercises.reduce((n, wex) => n + wex.sets.filter((set) => !set.completed).length, 0);
-    if (unlogged === 0) {
-      doFinish();
-      return;
-    }
-    setMenu({
-      title: 'FINISH WORKOUT?',
-      message: `${unlogged} ${unlogged === 1 ? 'set' : 'sets'} not logged will be dropped.`,
-      cancelLabel: 'Keep logging',
-      actions: [{ label: 'Finish', destructive: true, onPress: doFinish }],
-    });
-  };
-
   const discard = () => {
     setMenu({
       title: 'DISCARD WORKOUT?',
@@ -342,6 +328,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   };
 
   const elapsedSec = Math.max(0, (now - workout.startedAt) / 1000);
+  // Unlogged sets are dropped on finish; the slider's label says how many, in place of a confirm.
+  const unlogged = workout.exercises.reduce((n, wex) => n + wex.sets.filter((set) => !set.completed).length, 0);
 
   const focused = focus ? findSet(workout, focus.setId) : null;
   const nextCard: NextCard | null = focused
@@ -362,7 +350,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
       >
         <View style={styles.header}>
           <RecChip testID="workout-elapsed" label={`REC ${formatDuration(elapsedSec)}`} />
-          <GlossButton label="Finish" onPress={finish} testID="workout-finish" />
+          <SlideToFinish unlogged={unlogged} haptics={settings.haptics} onComplete={doFinish} testID="workout-finish" />
         </View>
 
         <ChromeText size={44}>{workout.name}</ChromeText>
