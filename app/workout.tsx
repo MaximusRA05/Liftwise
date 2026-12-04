@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -77,7 +77,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   // The target stays set after the sheet closes, so the sheet still has its data while it slides out.
   const [dialOpen, setDialOpen] = useState(false);
   const [dialPrev, setDialPrev] = useState<SetValues | null>(null);
-  const [menu, setMenu] = useState<{ title: string; actions: MenuAction[] } | null>(null);
+  const [menu, setMenu] = useState<{ title: string; actions: MenuAction[]; message?: string; cancelLabel?: string } | null>(null);
   // Per-set PR-moment token. Only ever grows, so a row keeps its value when another set earns the next moment.
   const [prMoments, setPrMoments] = useState<Record<string, number>>({});
   const [restBarHeight, setRestBarHeight] = useState(0);
@@ -266,14 +266,12 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const leaveSuperset = (wex: WExercise) => act(db, (d) => setSuperset(d, [wex.id], null));
 
   const confirmRemoveExercise = (wex: WExercise) => {
-    Alert.alert(
-      'Remove exercise?',
-      `${wex.exercise.name} and its logged sets will be removed from this workout.`,
-      [
-        { text: 'Keep', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: () => act(db, (d) => removeExercise(d, wex.id)) },
-      ],
-    );
+    setMenu({
+      title: 'REMOVE EXERCISE?',
+      message: `${wex.exercise.name} and its logged sets will be removed from this workout.`,
+      cancelLabel: 'Keep',
+      actions: [{ label: 'Remove', destructive: true, onPress: () => act(db, (d) => removeExercise(d, wex.id)) }],
+    });
   };
 
   const openExerciseMenu = (wex: WExercise, index: number) => {
@@ -314,27 +312,33 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
       doFinish();
       return;
     }
-    Alert.alert('Finish workout?', `${unlogged} ${unlogged === 1 ? 'set' : 'sets'} not logged will be dropped`, [
-      { text: 'Keep logging', style: 'cancel' },
-      { text: 'Finish', style: 'destructive', onPress: doFinish },
-    ]);
+    setMenu({
+      title: 'FINISH WORKOUT?',
+      message: `${unlogged} ${unlogged === 1 ? 'set' : 'sets'} not logged will be dropped.`,
+      cancelLabel: 'Keep logging',
+      actions: [{ label: 'Finish', destructive: true, onPress: doFinish }],
+    });
   };
 
   const discard = () => {
-    Alert.alert('Discard workout?', 'This deletes the workout and every set logged in it. It cannot be undone.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Discard',
-        style: 'destructive',
-        onPress: () => {
-          const id = workout.id;
-          act(db, (d) => discardWorkout(d, id));
-          useRest.getState().skip(db);
-          setFocus(null);
-          goBack();
+    setMenu({
+      title: 'DISCARD WORKOUT?',
+      message: 'This deletes the workout and every set logged in it. It cannot be undone.',
+      cancelLabel: 'Keep',
+      actions: [
+        {
+          label: 'Discard',
+          destructive: true,
+          onPress: () => {
+            const id = workout.id;
+            act(db, (d) => discardWorkout(d, id));
+            useRest.getState().skip(db);
+            setFocus(null);
+            goBack();
+          },
         },
-      },
-    ]);
+      ],
+    });
   };
 
   const elapsedSec = Math.max(0, (now - workout.startedAt) / 1000);
@@ -417,6 +421,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
         visible={menu !== null}
         title={menu?.title ?? ''}
         actions={menu?.actions ?? []}
+        message={menu?.message}
+        cancelLabel={menu?.cancelLabel}
         onClose={() => setMenu(null)}
         testID="workout-menu"
       />

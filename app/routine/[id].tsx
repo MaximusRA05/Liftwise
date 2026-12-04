@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { randomUUID } from 'expo-crypto';
@@ -14,6 +14,7 @@ import { distanceFromM, distanceToM, fromKg, toKg } from '../../src/domain/units
 import type { SetType, Unit } from '../../src/domain/types';
 import { usePickStore } from '../../src/exercises/pickStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
+import { ActionMenu } from '../../src/ui/ActionMenu';
 import { Backdrop } from '../../src/ui/Backdrop';
 import { CheckBox } from '../../src/ui/CheckBox';
 import { ChromeText } from '../../src/ui/ChromeText';
@@ -66,6 +67,7 @@ export default function RoutineEditorScreen() {
   const [selected, setSelected] = useState<string[]>([]);
   // Set while a save runs, so a double tap saves once.
   const savingRef = useRef(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   // Exercises chosen in the picker are appended when this screen regains focus.
   useFocusEffect(
@@ -141,19 +143,7 @@ export default function RoutineEditorScreen() {
   };
 
   const confirmDelete = () => {
-    if (!routine) return;
-    const routineId = routine.id;
-    Alert.alert('Delete routine?', 'The routine is removed from Train. Workouts started from it keep their sets.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          deleteRoutine(db, routineId);
-          goBack();
-        },
-      },
-    ]);
+    if (routine) setConfirmingDelete(true);
   };
 
   return (
@@ -218,6 +208,26 @@ export default function RoutineEditorScreen() {
           </View>
         ) : null}
       </ScrollView>
+
+      <ActionMenu
+        visible={confirmingDelete}
+        title="DELETE ROUTINE?"
+        message="The routine is removed from Train. Workouts started from it keep their sets."
+        cancelLabel="Keep"
+        onClose={() => setConfirmingDelete(false)}
+        testID="routine-delete-confirm"
+        actions={[
+          {
+            label: 'Delete',
+            destructive: true,
+            onPress: () => {
+              if (!routine) return;
+              deleteRoutine(db, routine.id);
+              goBack();
+            },
+          },
+        ]}
+      />
     </Backdrop>
   );
 }
