@@ -1,4 +1,4 @@
-import { Easing, withSequence, withTiming, type LayoutAnimation } from 'react-native-reanimated';
+import { Easing, withDelay, withSequence, withTiming, type LayoutAnimation } from 'react-native-reanimated';
 import { LIQUID_EASE, LIQUID_MS } from '../ui/liquid';
 
 // Picker entry animations (DESIGN.md §5): quick and heavy, no overshoot.
@@ -52,5 +52,17 @@ export function rowOut(values: { currentHeight: number }): LayoutAnimation {
       height: withTiming(0, { duration: LIQUID_MS, easing: LIQUID_EASE }),
       opacity: withTiming(0, { duration: LIQUID_MS, easing: LIQUID_EASE }),
     },
+  };
+}
+
+/** History card entrance: rises 14 px while fading in, 300 ms liquid ease, staggered by the caller. */
+export function cardIn(index: number) {
+  return () => {
+    'worklet';
+    const timing = (v: number) => withDelay(index * 30, withTiming(v, { duration: LIQUID_MS, easing: LIQUID_EASE }));
+    return {
+      initialValues: { opacity: 0, transform: [{ translateY: 14 }] },
+      animations: { opacity: timing(1), transform: [{ translateY: timing(0) }] },
+    } satisfies LayoutAnimation;
   };
 }
