@@ -84,6 +84,8 @@ so two phones can't interleave revs.
 - `id` is at most 64 characters, and a request carries at most 500 entries.
 - `userId` always comes from the session, never from the body.
 
+A deleted parent removes its children on every phone, even children edited later elsewhere (delete wins).
+
 **Synced tables:**
 - `exercises`
 - `routines`

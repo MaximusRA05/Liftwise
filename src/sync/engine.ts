@@ -79,72 +79,123 @@ export function collectChanges(db: Db, pushedAt: number): { rows: SyncRow[]; del
   return { rows, deletes };
 }
 
+const existsIn = (tx: Db, tbl: IdTable, id: string) => {
+  const t = ID_TABLES[tbl];
+  return tx.select({ id: t.id }).from(t).where(eq(t.id, id)).get() !== undefined;
+};
+
 const tombKey = (tbl: string, id: string) => `${tbl}\u0000${id}`;
 
 export interface ApplyResult {
-  /** Rows left out because a parent is missing locally. They may be valid if the parent arrives in a later page. */
+  /** Rows still waiting for a parent. They are kept in settings (`syncOrphans`) and retried on every apply. */
   orphans: SyncRow[];
+  /** Rows or deletes that failed (for example a constraint violation) and were left out. */
+  skipped: number;
+}
+
+export const SYNC_ORPHANS_KEY = 'syncOrphans';
+
+function loadOrphans(db: Db): SyncRow[] {
+  const row = db.select().from(settings).where(eq(settings.key, SYNC_ORPHANS_KEY)).get();
+  if (!row) return [];
+  try {
+    const v = JSON.parse(row.value);
+    return Array.isArray(v) ? (v as SyncRow[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveOrphans(db: Db, orphans: SyncRow[]): void {
+  if (orphans.length === 0) {
+    db.delete(settings).where(eq(settings.key, SYNC_ORPHANS_KEY)).run();
+    return;
+  }
+  const value = JSON.stringify(orphans);
+  const now = Date.now();
+  db.insert(settings)
+    .values({ key: SYNC_ORPHANS_KEY, value, updatedAt: now })
+    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: now } })
+    .run();
 }
 
 /** Applies a server response in one transaction. See the design doc: last write wins, parents first. */
 export function applyRemote(db: Db, res: Pick<SyncResponse, 'rows' | 'deletes'>): ApplyResult {
   const orphans: SyncRow[] = [];
+  let skipped = 0;
   db.transaction((tx) => {
+    // Earlier orphans are retried first. One is dropped when its tombstone arrives or a newer version of it arrives.
+    const deleted = new Set(res.deletes.map((d) => tombKey(d.tbl, d.id)));
+    const merged = new Map<string, SyncRow>();
+    for (const o of [...loadOrphans(tx), ...res.rows]) {
+      const k = tombKey(o.tbl, o.id);
+      if (deleted.has(k)) continue;
+      const cur = merged.get(k);
+      if (!cur || o.updatedAt >= cur.updatedAt) merged.set(k, o);
+    }
+    const incoming = [...merged.values()];
     const tombs = new Map<string, number>();
     for (const t of tx.select().from(syncTombstones).all()) tombs.set(tombKey(t.tbl, t.id), t.deletedAt);
 
-    const exists = (tbl: IdTable, id: string) => {
-      const t = ID_TABLES[tbl];
-      return tx.select({ id: t.id }).from(t).where(eq(t.id, id)).get() !== undefined;
+    const applyRow = (sp: typeof tx, tbl: SyncTable, row: SyncRow) => {
+      const tomb = tombs.get(tombKey(tbl, row.id));
+      if (tomb !== undefined && tomb > row.updatedAt) return;
+
+      if (tbl === 'settings') {
+        if (!isSyncSettingKey(row.id) || typeof row.data.value !== 'string') return;
+        const local = sp.select().from(settings).where(eq(settings.key, row.id)).get();
+        if (local && local.updatedAt > row.updatedAt) return;
+        const value = row.data.value;
+        sp.insert(settings)
+          .values({ key: row.id, value, updatedAt: row.updatedAt })
+          .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: row.updatedAt } })
+          .run();
+        return;
+      }
+
+      const table = ID_TABLES[tbl];
+      const local = sp.select({ updatedAt: table.updatedAt }).from(table).where(eq(table.id, row.id)).get();
+      if (local && local.updatedAt > row.updatedAt) return;
+
+      const data: Record<string, unknown> = { ...row.data, id: row.id, updatedAt: row.updatedAt };
+      let orphan = false;
+      for (const [col, parent, nullable] of PARENTS[tbl] ?? []) {
+        const ref = data[col];
+        if (ref === null || ref === undefined) {
+          if (!nullable) orphan = true;
+        } else if (!existsIn(sp, parent, String(ref))) {
+          // A nullable link (workout -> routine) is dropped instead: the workout itself must not be lost.
+          if (nullable) data[col] = null;
+          else orphan = true;
+        }
+      }
+      if (orphan) {
+        orphans.push(row);
+        return;
+      }
+      const { id: _id, ...rest } = data;
+      // Not "insert or replace": replacing a parent would cascade-delete its children.
+      sp.insert(table)
+        .values(data as never)
+        .onConflictDoUpdate({ target: table.id, set: rest as never })
+        .run();
     };
 
     for (const tbl of SYNC_TABLES) {
-      for (const row of res.rows) {
+      for (const row of incoming) {
         if (row.tbl !== tbl) continue;
-        const tomb = tombs.get(tombKey(tbl, row.id));
-        if (tomb !== undefined && tomb > row.updatedAt) continue;
-
-        if (tbl === 'settings') {
-          if (!isSyncSettingKey(row.id) || typeof row.data.value !== 'string') continue;
-          const local = tx.select().from(settings).where(eq(settings.key, row.id)).get();
-          if (local && local.updatedAt > row.updatedAt) continue;
-          const value = row.data.value;
-          tx.insert(settings)
-            .values({ key: row.id, value, updatedAt: row.updatedAt })
-            .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: row.updatedAt } })
-            .run();
-          continue;
+        // Each row has its own savepoint, so one bad row cannot abort the page.
+        const mark = orphans.length;
+        try {
+          tx.transaction((sp) => applyRow(sp, tbl, row));
+        } catch {
+          orphans.length = mark;
+          skipped++;
         }
-
-        const table = ID_TABLES[tbl];
-        const local = tx.select({ updatedAt: table.updatedAt }).from(table).where(eq(table.id, row.id)).get();
-        if (local && local.updatedAt > row.updatedAt) continue;
-
-        const data: Record<string, unknown> = { ...row.data, id: row.id, updatedAt: row.updatedAt };
-        let orphan = false;
-        for (const [col, parent, nullable] of PARENTS[tbl] ?? []) {
-          const ref = data[col];
-          if (ref === null || ref === undefined) {
-            if (!nullable) orphan = true;
-          } else if (!exists(parent, String(ref))) {
-            // A nullable link (workout -> routine) is dropped instead: the workout itself must not be lost.
-            if (nullable) data[col] = null;
-            else orphan = true;
-          }
-        }
-        if (orphan) {
-          orphans.push(row);
-          continue;
-        }
-        const { id: _id, ...rest } = data;
-        // Not "insert or replace": replacing a parent would cascade-delete its children.
-        tx.insert(table)
-          .values(data as never)
-          .onConflictDoUpdate({ target: table.id, set: rest as never })
-          .run();
       }
     }
 
+    // Delete wins: a deleted parent removes its children on every phone, even children edited later elsewhere.
     // Deleting rows here fires the delete triggers. Those tombstones describe the server's decision,
     // not a local one, so they are removed again below and never pushed back.
     const before = new Set(tombs.keys());
@@ -152,17 +203,20 @@ export function applyRemote(db: Db, res: Pick<SyncResponse, 'rows' | 'deletes'>)
       for (const del of res.deletes) {
         if (del.tbl !== tbl) continue;
         try {
-          if (tbl === 'settings') {
-            if (!isSyncSettingKey(del.id)) continue;
-            const local = tx.select().from(settings).where(eq(settings.key, del.id)).get();
-            if (local && local.updatedAt <= del.deletedAt) tx.delete(settings).where(eq(settings.key, del.id)).run();
-            continue;
-          }
-          const table = ID_TABLES[tbl];
-          const local = tx.select({ updatedAt: table.updatedAt }).from(table).where(eq(table.id, del.id)).get();
-          if (local && local.updatedAt <= del.deletedAt) tx.delete(table).where(eq(table.id, del.id)).run();
+          tx.transaction((sp) => {
+            if (tbl === 'settings') {
+              if (!isSyncSettingKey(del.id)) return;
+              const local = sp.select().from(settings).where(eq(settings.key, del.id)).get();
+              if (local && local.updatedAt <= del.deletedAt) sp.delete(settings).where(eq(settings.key, del.id)).run();
+              return;
+            }
+            const table = ID_TABLES[tbl];
+            const local = sp.select({ updatedAt: table.updatedAt }).from(table).where(eq(table.id, del.id)).get();
+            if (local && local.updatedAt <= del.deletedAt) sp.delete(table).where(eq(table.id, del.id)).run();
+          });
         } catch {
-          // A foreign key still points at this row (for example a newer local child). Keep the row.
+          // A foreign key still points at this row, or the delete failed. Keep the row.
+          skipped++;
         }
       }
     }
@@ -171,21 +225,23 @@ export function applyRemote(db: Db, res: Pick<SyncResponse, 'rows' | 'deletes'>)
         tx.delete(syncTombstones).where(and(eq(syncTombstones.tbl, t.tbl), eq(syncTombstones.id, t.id))).run();
       }
     }
+    saveOrphans(tx, orphans);
   });
-  return { orphans };
+  return { orphans, skipped };
 }
 
 export type SyncTransport = (req: SyncRequest) => Promise<SyncResponse>;
 
 /** One full sync: push local changes in batches, apply every response, then save the state. Throws on transport errors. */
-export async function runSync(db: Db, transport: SyncTransport, now: () => number = Date.now): Promise<void> {
+export async function runSync(db: Db, transport: SyncTransport, now: () => number = Date.now): Promise<{ skipped: number }> {
   const state = getSyncState(db);
+  const userId = state.userId;
   const startedAt = now();
   const { rows, deletes } = collectChanges(db, state.pushedAt);
   let since = state.since;
   let ri = 0;
   let di = 0;
-  let pending: SyncRow[] = [];
+  let skipped = 0;
 
   for (;;) {
     const batchRows = rows.slice(ri, ri + MAX_PUSH);
@@ -194,12 +250,14 @@ export async function runSync(db: Db, transport: SyncTransport, now: () => numbe
     di += batchDeletes.length;
 
     const res = await transport({ since, rows: batchRows, deletes: batchDeletes });
-    // Rows whose parent had not arrived yet get another chance once later pages bring it.
-    const result = applyRemote(db, { rows: [...pending, ...res.rows], deletes: res.deletes });
-    pending = result.orphans;
+    // Orphans (parent not here yet) are kept in settings and retried by every applyRemote.
+    skipped += applyRemote(db, { rows: res.rows, deletes: res.deletes }).skipped;
     since = res.rev;
 
     if (ri >= rows.length && di >= deletes.length && !res.more) break;
   }
-  saveSyncState(db, { ...getSyncState(db), since, pushedAt: startedAt });
+  // The account may have changed while the requests were in flight: then this progress belongs to the old user.
+  const current = getSyncState(db);
+  if (current.userId === userId) saveSyncState(db, { ...current, since, pushedAt: startedAt });
+  return { skipped };
 }

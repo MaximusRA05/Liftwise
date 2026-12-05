@@ -41,7 +41,10 @@ describe('backup format', () => {
     if (!parsed.ok) return;
     restoreBackup(target, parsed.data);
 
-    expect(plain({ ...buildBackup(target, 5000) })).toEqual(plain(backup));
+    // A restore stamps every row with updatedAt = now so it wins on the next sync; compare without it.
+    const noStamp = (d: BackupV1) =>
+      JSON.parse(JSON.stringify(d), (k, v) => (k === 'updatedAt' ? undefined : v));
+    expect(noStamp(buildBackup(target, 5000))).toEqual(noStamp(backup));
     expect(getSettings(target).unit).toBe('lb');
     expect(getSettings(target).haptics).toBe(false);
   });

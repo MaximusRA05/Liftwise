@@ -23,8 +23,8 @@ export function seedExercises(db: Db): void {
   const missing = SEED.filter((e) => !existing.has(e.id));
   if (missing.length === 0) return;
 
-  const now = Date.now();
-  const rows = missing.map((e) => ({ ...e, isCustom: false, restSec: null, createdAt: now, updatedAt: now }));
+  // Stamped 0 so a new phone's seed never beats a real edit and is never pushed (collectChanges asks for >= 1).
+  const rows = missing.map((e) => ({ ...e, isCustom: false, restSec: null, createdAt: 0, updatedAt: 0 }));
   db.transaction((tx) => {
     for (let i = 0; i < rows.length; i += CHUNK) {
       tx.insert(exercises).values(rows.slice(i, i + CHUNK)).onConflictDoNothing().run();

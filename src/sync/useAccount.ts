@@ -30,6 +30,14 @@ export const useAccount = create<AccountState>()((set, get) => {
   const signedOut = (lastError: string | null = null) =>
     set({ status: 'signedOut', user: null, syncing: false, lastError, lastSyncAt: null });
 
+  // The sync in flight, and whether another was asked for meanwhile.
+  let inFlight: Promise<void> | null = null;
+  let again = false;
+  // Account changes wait for a running sync (ignoring its errors) so it cannot write state for the wrong user.
+  const settle = async () => {
+    if (inFlight) await inFlight.catch(() => {});
+  };
+
   const enter = async (
     db: Db,
     run: () => Promise<{ token: string; user: api.ApiUser }>,
@@ -37,6 +45,7 @@ export const useAccount = create<AccountState>()((set, get) => {
     set({ busy: true, lastError: null });
     try {
       const { token, user } = await run();
+      await settle();
       await saveToken(token);
       adoptUser(db, user.id);
       set({ status: 'signedIn', user: { id: user.id, email: user.email }, busy: false });
@@ -80,8 +89,13 @@ export const useAccount = create<AccountState>()((set, get) => {
     signUp: (db, email, password) => enter(db, () => api.signUp(email.trim(), password)),
 
     signOut: async () => {
+      await settle();
       const token = await loadToken().catch(() => null);
-      if (token) await api.signOut(token);
+      try {
+        if (token) await api.signOut(token);
+      } catch {
+        // Offline: still sign out on this phone.
+      }
       await clearToken().catch(() => {});
       signedOut();
     },
@@ -91,6 +105,7 @@ export const useAccount = create<AccountState>()((set, get) => {
       try {
         const token = await loadToken();
         if (!token) return signedOut();
+        await settle();
         await api.deleteAccount(token);
         await clearToken();
         // The cloud copy is gone, so the next account must receive everything from this phone.
@@ -103,32 +118,54 @@ export const useAccount = create<AccountState>()((set, get) => {
     },
 
     syncNow: async (db) => {
-      const { status, syncing } = get();
-      if (status !== 'signedIn' || syncing) return;
+      if (get().status !== 'signedIn') return;
+      if (inFlight) {
+        again = true;
+        return inFlight;
+      }
       // The live workout store is the only in-memory copy; a pull must not change data under it.
       if (useWorkout.getState().workout !== null) return;
-      set({ syncing: true });
+      const run = (async () => {
+        do {
+          again = false;
+          await syncOnce(db);
+        } while (again && get().status === 'signedIn');
+      })();
+      inFlight = run;
       try {
-        const token = await loadToken();
-        if (!token) return signedOut();
-        let user = get().user;
-        if (!user || !user.id) {
-          const me = await api.getMe(token);
-          user = { id: me.id, email: me.email };
-          adoptUser(db, me.id);
-          set({ user });
-        }
-        await runSync(db, (req) => api.postSync(token, req));
-        // Pulled rows may have changed what the history screens show; the active-workout store is untouched.
-        set({ syncing: false, lastSyncAt: Date.now(), lastError: null });
-      } catch (e) {
-        if (e instanceof api.ApiError && e.status === 401) {
-          await clearToken().catch(() => {});
-          signedOut('Session expired. Sign in again.');
-        } else {
-          set({ syncing: false, lastError: message(e) });
-        }
+        await run;
+      } finally {
+        inFlight = null;
       }
     },
   };
+
+  async function syncOnce(db: Db): Promise<void> {
+    set({ syncing: true });
+    try {
+      const token = await loadToken();
+      if (!token) return signedOut();
+      let user = get().user;
+      if (!user || !user.id) {
+        const me = await api.getMe(token);
+        user = { id: me.id, email: me.email };
+        adoptUser(db, me.id);
+        set({ user });
+      }
+      const { skipped } = await runSync(db, (req) => api.postSync(token, req));
+      // Pulled rows may have changed what the history screens show; the active-workout store is untouched.
+      set({
+        syncing: false,
+        lastSyncAt: Date.now(),
+        lastError: skipped > 0 ? `${skipped} ${skipped === 1 ? 'item' : 'items'} couldn't sync` : null,
+      });
+    } catch (e) {
+      if (e instanceof api.ApiError && e.status === 401) {
+        await clearToken().catch(() => {});
+        signedOut('Session expired. Sign in again.');
+      } else {
+        set({ syncing: false, lastError: message(e) });
+      }
+    }
+  }
 });

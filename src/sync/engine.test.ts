@@ -18,6 +18,8 @@ import { FakeServer } from './fakeServer';
 import { MAX_PUSH, type SyncRow } from './protocol';
 import { getSyncState, saveSyncState } from './state';
 import { eq } from 'drizzle-orm';
+import { buildBackup } from '../backup/format';
+import { restoreBackup } from '../backup/restore';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
 
@@ -281,11 +283,97 @@ describe('runSync', () => {
   });
 
   test('a restore resets pushedAt but keeps since and userId', () => {
-    const { restoreBackup } = require('../backup/restore');
-    const { buildBackup } = require('../backup/format');
     const db = createTestDb();
     saveSyncState(db, { userId: 'u', since: 9, pushedAt: 500 });
     restoreBackup(db, buildBackup(db, 1));
     expect(getSyncState(db)).toEqual({ userId: 'u', since: 9, pushedAt: 0 });
   });
 });
+
+describe('review fixes', () => {
+  test('a restore wins over server tombstones and reaches another phone', async () => {
+    const server = new FakeServer();
+    const a = createTestDb();
+    const b = createTestDb();
+    seedExercises(a);
+    seedExercises(b);
+    const { w } = loggedWorkout(a);
+    await runSync(a, server.handle);
+    const backup = buildBackup(a, Date.now());
+    db_deleteWorkout(a, w.id);
+    await runSync(a, server.handle);
+    restoreBackup(a, backup);
+    await runSync(a, server.handle);
+    expect(a.select().from(workouts).where(eq(workouts.id, w.id)).get()).toBeDefined();
+    await runSync(b, server.handle);
+    expect(b.select().from(workouts).where(eq(workouts.id, w.id)).get()).toBeDefined();
+    expect(b.select().from(workoutSets).all()).toHaveLength(2);
+  });
+
+  test('an orphan is kept until its parent arrives in a later sync', async () => {
+    const db = createTestDb();
+    const pages = [
+      { rev: 1, more: false, rows: [reRow('re1', 'r1', 'e1', 5), exRow('e1', 5)], deletes: [] },
+      { rev: 2, more: false, rows: [routineRow('r1', 5)], deletes: [] },
+    ];
+    await runSync(db, async () => pages.shift()!);
+    expect(db.select().from(routineExercises).all()).toHaveLength(0);
+    await runSync(db, async () => pages.shift()!);
+    expect(db.select().from(routineExercises).all()).toHaveLength(1);
+  });
+
+  test('an orphan is dropped when its tombstone arrives', () => {
+    const db = createTestDb();
+    applyRemote(db, { rows: [reRow('re1', 'r1', 'e1', 5)], deletes: [] });
+    applyRemote(db, { rows: [], deletes: [{ tbl: 'routineExercises', id: 're1', deletedAt: 9 }] });
+    applyRemote(db, { rows: [routineRow('r1', 5), exRow('e1', 5)], deletes: [] });
+    expect(db.select().from(routineExercises).all()).toHaveLength(0);
+  });
+
+  test('changing the user mid-sync keeps the new user state', async () => {
+    const db = createTestDb();
+    saveSyncState(db, { userId: 'old', since: 5, pushedAt: 5 });
+    await runSync(db, async (req) => {
+      saveSyncState(db, { userId: 'new', since: 0, pushedAt: 0 });
+      return { rev: 99, more: false, rows: [], deletes: [] };
+    });
+    expect(getSyncState(db)).toEqual({ userId: 'new', since: 0, pushedAt: 0 });
+  });
+
+  test('a row that violates a column constraint is skipped and sync advances', async () => {
+    const db = createTestDb();
+    const bad = exRow('bad', 5);
+    (bad.data as Record<string, unknown>).name = null;
+    const res = applyRemote(db, { rows: [exRow('g1', 5), bad, exRow('g2', 5)], deletes: [] });
+    expect(res.skipped).toBe(1);
+    expect(db.select().from(exercises).all().map((e) => e.id).sort()).toEqual(['g1', 'g2']);
+    const db2 = createTestDb();
+    await runSync(db2, async () => ({ rev: 7, more: false, rows: [exRow('g1', 5), bad], deletes: [] }));
+    expect(getSyncState(db2).since).toBe(7);
+  });
+
+  test('a tombstone is never older than the row it deletes', () => {
+    const db = createTestDb();
+    const future = Date.now() + 10_000_000;
+    db.insert(routines).values({ id: 'r1', name: 'R', position: 0, createdAt: 1, updatedAt: future }).run();
+    db.delete(routines).where(eq(routines.id, 'r1')).run();
+    expect(tombs(db)[0].deletedAt).toBeGreaterThanOrEqual(future);
+    saveSyncState(db, { userId: 'u', since: 0, pushedAt: 0 });
+    db.insert(settings).values({ key: 'unit', value: '"lb"', updatedAt: future }).run();
+    db.delete(settings).where(eq(settings.key, 'unit')).run();
+    expect(tombs(db).find((t) => t.tbl === 'settings')!.deletedAt).toBeGreaterThanOrEqual(future);
+  });
+
+  test('seeded exercises are stamped 0 and never pushed', () => {
+    const db = createTestDb();
+    seedExercises(db);
+    const all = db.select().from(exercises).all();
+    expect(all.length).toBeGreaterThan(10);
+    expect(all.every((e) => e.updatedAt === 0 && e.createdAt === 0)).toBe(true);
+    expect(collectChanges(db, 1).rows.filter((r) => r.tbl === 'exercises')).toHaveLength(0);
+  });
+});
+
+function db_deleteWorkout(db: Db, id: string) {
+  db.delete(workouts).where(eq(workouts.id, id)).run();
+}
