@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import type { Auth } from './auth';
 import type { AppDb } from './db/client';
 import { user } from './db/schema';
+import { handoffTarget } from './handoff';
 import { BadRequest, parseSyncRequest, runSync } from './sync/sync';
 
 type Env = { Variables: { userId: string } };
@@ -24,6 +25,16 @@ export function createApp({ db, auth, trustedOrigins }: { db: AppDb; auth: Auth;
   app.get('/', (c) => c.json({ ok: true, service: 'liftwise-server' }));
 
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+
+  app.get('/mobile-auth', async (c) => {
+    const target = handoffTarget(c.req.query('target') ?? null, trustedOrigins);
+    if (!target) return c.json({ error: 'untrusted target' }, 400);
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    const u = new URL(target);
+    if (session) u.searchParams.set('token', session.session.token);
+    else u.searchParams.set('error', '1');
+    return c.redirect(u.toString(), 302);
+  });
 
   app.use('/api/v1/*', async (c, next) => {
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
