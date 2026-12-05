@@ -1,0 +1,17 @@
+def cxxBase = System.getenv("LW_CXX_STAGING")
+if (cxxBase) {
+  allprojects { proj ->
+    ["com.android.library", "com.android.application"].each { pluginId ->
+      proj.plugins.withId(pluginId) {
+        proj.extensions.getByName("androidComponents").finalizeDsl { ext ->
+          if (ext.externalNativeBuild.cmake.path != null || proj.path == ":app") {
+            def hash = Integer.toUnsignedString(proj.path.hashCode(), 36)
+            ext.externalNativeBuild.cmake.buildStagingDirectory = new File(cxxBase, hash)
+            // CMake hashes object names whose full path would pass this length.
+            ext.defaultConfig.externalNativeBuild.cmake.arguments("-DCMAKE_OBJECT_PATH_MAX=240")
+          }
+        }
+      }
+    }
+  }
+}

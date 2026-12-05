@@ -67,6 +67,8 @@ Local-first workout logger (Expo SDK 58, Expo Router, TypeScript). Spec: `docs/s
 
 **Web:** `metro.config.js` adds the `wasm` asset and COOP/COEP headers (SharedArrayBuffer). On web the DB lives in browser storage (OPFS) and only one tab can open it at a time. On device it is in the app sandbox (`files/SQLite/liftwise.db`).
 
+**Android build on Windows:** `npx expo run:android` fails on the 260-char path limit (C++ object paths). Build with the init script instead, from `android/` in Git Bash: `JAVA_HOME="$LOCALAPPDATA/Android/jdk-17" LW_CXX_STAGING="C:/projects/Liftwise/.c" ./gradlew.bat app:installDebug -x lint -x test -PreactNativeArchitectures=arm64-v8a --init-script ../scripts/short-cxx.gradle`, then `npx expo start --dev-client`. First run `npx expo prebuild --platform android` if `android/` is missing. Run `./gradlew.bat --stop` afterwards to free RAM.
+
 **Running:** `npx expo start --web` (browser), `npx expo run:android` (device; needs JDK 17 via `JAVA_HOME`), `npx jest`, `npx tsc --noEmit`. `npx expo lint` regenerates `eslint.config.js` when it is missing (run it again to actually lint).
 
 ## Working with subagents

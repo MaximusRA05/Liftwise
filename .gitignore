@@ -45,3 +45,6 @@ yarn-error.*
 
 # Git Bash crash dumps
 *.stackdump
+
+# short C++ build staging (Windows 260-char path limit)
+/.c/
