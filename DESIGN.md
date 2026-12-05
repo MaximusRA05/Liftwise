@@ -151,3 +151,7 @@ Shared values live in `src/ui/liquid.ts`: `LIQUID_EASE` = `Easing.bezier(0.3, 0.
 
 - Light theme: never, or a later "Titanium Light"?
 - Should the list-row stagger or press feedback be stronger or calmer than above?
+
+## 10. Sign-in screen
+
+`app/sign-in.tsx`, a modal. A centred chrome `LIFTWISE` wordmark with a mono dim subtitle. At the bottom: a chrome `Metal` pill "Continue with Google" (Google's four-colour G on a dark disc, colours from `brand.google` in the theme), an `OR` divider, glass email and password fields, the email button, then a dim link line ("New here? Create account" · "Not now"). Errors are dim text, never red. Shown once on first launch, and from the Settings "Sign in to back up" row.

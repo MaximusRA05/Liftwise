@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Platform, Text, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { openDatabaseAsync } from 'expo-sqlite';
 import { useFonts } from 'expo-font';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
@@ -20,13 +20,23 @@ import { DbProvider } from '../src/db/DbProvider';
 import { seedExercises } from '../src/db/seed';
 import { useWorkout } from '../src/workout/store';
 import { useAccount } from '../src/sync/useAccount';
+import { shouldOfferSignIn } from '../src/sync/signInFlow';
+import { getSignInOffered, setSignInOffered } from '../src/sync/state';
 import migrations from '../drizzle/migrations';
 
 // Signs the account back in at launch, then syncs at launch and whenever the app returns to the foreground.
 function SyncTriggers({ db }: { db: Db }) {
   useEffect(() => {
     const { restore, syncNow } = useAccount.getState();
-    void restore(db).then(() => syncNow(db));
+    void restore(db).then(() => {
+      // Offer sign-in once per device. The flag is set when shown, so killing the app on it never nags.
+      const { status } = useAccount.getState();
+      if (useWorkout.getState().workout === null && shouldOfferSignIn(status, getSignInOffered(db))) {
+        setSignInOffered(db);
+        router.push('/sign-in');
+      }
+      return syncNow(db);
+    });
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void useAccount.getState().syncNow(db);
     });
@@ -94,6 +104,8 @@ function MigratedApp({ db }: { db: Db }) {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal' }} />
+            <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="auth-callback" />
           </Stack>
         </Animated.View>
       </DbProvider>
