@@ -57,7 +57,7 @@ async function call(path: string, init: { method?: string; token?: string; body?
   return res;
 }
 
-async function authenticate(path: string, body: Record<string, string>): Promise<{ token: string; user: ApiUser }> {
+async function authenticate(path: string, body: Record<string, unknown>): Promise<{ token: string; user: ApiUser }> {
   const res = await call(path, { method: 'POST', body });
   const token = res.headers.get('set-auth-token');
   if (!token) throw new ApiError('The server did not return a session.', res.status);
@@ -70,6 +70,29 @@ export const signUp = (email: string, password: string) =>
 
 export const signIn = (email: string, password: string) =>
   authenticate('/api/auth/sign-in/email', { email, password });
+
+export const signInWithGoogleIdToken = (idToken: string) =>
+  authenticate('/api/auth/sign-in/social', { provider: 'google', idToken: { token: idToken } });
+
+/** The Google consent URL for the browser flow. The server ends on /mobile-auth, which redirects to `target`. */
+export async function googleAuthUrl(target: string): Promise<string> {
+  const res = await call('/api/auth/sign-in/social', {
+    method: 'POST',
+    body: {
+      provider: 'google',
+      callbackURL: `/mobile-auth?target=${encodeURIComponent(target)}`,
+      disableRedirect: true,
+    },
+  });
+  const json = (await res.json()) as { url?: string };
+  if (!json.url) throw new ApiError('Google sign-in is not available.', 404);
+  return json.url;
+}
+
+/** Wraps a token we already hold (from the browser hand-off) with its user. */
+export async function userForToken(token: string): Promise<{ token: string; user: ApiUser }> {
+  return { token, user: await getMe(token) };
+}
 
 export async function getMe(token: string): Promise<ApiUser> {
   return (await (await call('/api/v1/me', { token })).json()) as ApiUser;

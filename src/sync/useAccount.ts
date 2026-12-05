@@ -1,8 +1,13 @@
+import { Platform } from 'react-native';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { create } from 'zustand';
 import type { Db } from '../db/client';
 import { useWorkout } from '../workout/store';
 import * as api from './api';
 import { runSync } from './engine';
+import { getGoogleIdToken } from './google';
+import { googleOutcome, parseAuthCallback, type GoogleOutcome } from './signInFlow';
 import { adoptUser } from './state';
 import { clearToken, loadToken, saveToken } from './token';
 
@@ -19,11 +24,15 @@ interface AccountState {
   restore(db: Db): Promise<void>;
   signIn(db: Db, email: string, password: string): Promise<void>;
   signUp(db: Db, email: string, password: string): Promise<void>;
+  signInWithGoogle(db: Db): Promise<void>;
+  /** Web: finish the browser flow from the URL the server redirected to. */
+  completeGoogleCallback(db: Db, url: string): Promise<void>;
   signOut(): Promise<void>;
   deleteAccount(db: Db): Promise<void>;
   syncNow(db: Db): Promise<void>;
 }
 
+const NOT_SET_UP = "Google sign-in isn't set up yet.";
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 export const useAccount = create<AccountState>()((set, get) => {
@@ -54,6 +63,13 @@ export const useAccount = create<AccountState>()((set, get) => {
       set({ busy: false, lastError: message(e) });
     }
   };
+
+  const reportOutcome = (o: GoogleOutcome) => {
+    if (o === 'cancelled' || o === 'signedIn') return;
+    set({ busy: false, lastError: o === 'notConfigured' ? NOT_SET_UP : o.error });
+  };
+
+  const enterWithToken = (db: Db, token: string) => enter(db, () => api.userForToken(token));
 
   return {
     status: 'loading',
@@ -87,6 +103,48 @@ export const useAccount = create<AccountState>()((set, get) => {
 
     signIn: (db, email, password) => enter(db, () => api.signIn(email.trim(), password)),
     signUp: (db, email, password) => enter(db, () => api.signUp(email.trim(), password)),
+
+    signInWithGoogle: async (db) => {
+      set({ lastError: null });
+      if (Platform.OS === 'android') {
+        const got = await getGoogleIdToken();
+        if (typeof got === 'object' && 'idToken' in got) {
+          await enter(db, () => api.signInWithGoogleIdToken(got.idToken));
+          // enter() reports server errors verbatim; a server without Google answers 400/404.
+          if (get().lastError && /provider|not found|not available/i.test(get().lastError ?? '')) {
+            set({ lastError: NOT_SET_UP });
+          }
+        } else reportOutcome(got);
+        return;
+      }
+      set({ busy: true });
+      try {
+        const returnUrl = Linking.createURL('auth-callback');
+        const url = await api.googleAuthUrl(returnUrl);
+        if (Platform.OS === 'web') {
+          // The page navigates away; /auth-callback finishes the sign-in on return.
+          window.location.assign(url);
+          return;
+        }
+        const res = await WebBrowser.openAuthSessionAsync(url, returnUrl);
+        set({ busy: false });
+        if (res.type !== 'success') return reportOutcome(googleOutcome(res.type));
+        await get().completeGoogleCallback(db, res.url);
+      } catch (e) {
+        if (e instanceof api.ApiError && (e.status === 404 || e.status === 400)) {
+          set({ busy: false, lastError: NOT_SET_UP });
+        } else set({ busy: false, lastError: message(e) });
+      }
+    },
+
+    completeGoogleCallback: async (db, url) => {
+      const parsed = parseAuthCallback(url);
+      if ('error' in parsed) {
+        set({ lastError: "Couldn't finish Google sign-in." });
+        return;
+      }
+      await enterWithToken(db, parsed.token);
+    },
 
     signOut: async () => {
       await settle();
