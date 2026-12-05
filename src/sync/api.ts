@@ -7,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     /** HTTP status, or 0 when the server could not be reached. */
     public status: number,
+    /** The better-auth error code, when the server sent one. */
+    public code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -46,13 +48,15 @@ async function call(path: string, init: { method?: string; token?: string; body?
   }
   if (!res.ok) {
     let message = `Request failed (${res.status}).`;
+    let code: string | undefined;
     try {
-      const body = (await res.json()) as { message?: string; error?: string };
+      const body = (await res.json()) as { message?: string; error?: string; code?: string };
       message = body.message ?? body.error ?? message;
+      code = body.code;
     } catch {
       // keep the generic message
     }
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, code);
   }
   return res;
 }
@@ -74,19 +78,9 @@ export const signIn = (email: string, password: string) =>
 export const signInWithGoogleIdToken = (idToken: string) =>
   authenticate('/api/auth/sign-in/social', { provider: 'google', idToken: { token: idToken } });
 
-/** The Google consent URL for the browser flow. The server ends on /mobile-auth, which redirects to `target`. */
-export async function googleAuthUrl(target: string): Promise<string> {
-  const res = await call('/api/auth/sign-in/social', {
-    method: 'POST',
-    body: {
-      provider: 'google',
-      callbackURL: `/mobile-auth?target=${encodeURIComponent(target)}`,
-      disableRedirect: true,
-    },
-  });
-  const json = (await res.json()) as { url?: string };
-  if (!json.url) throw new ApiError('Google sign-in is not available.', 404);
-  return json.url;
+/** The server page that starts the browser flow (it sets the state cookie in the browser itself). */
+export function googleStartUrl(target: string, nonce: string): string {
+  return `${apiBaseUrl()}/mobile-auth/start?target=${encodeURIComponent(target)}&n=${encodeURIComponent(nonce)}`;
 }
 
 /** Wraps a token we already hold (from the browser hand-off) with its user. */

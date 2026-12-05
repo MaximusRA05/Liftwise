@@ -243,8 +243,13 @@ export default function SettingsScreen() {
                 style={styles.rowBetween}
               >
                 <Text style={{ fontFamily: font.uiBold, fontSize: 15, color: color.text }}>Sign in to back up</Text>
-                <Mono style={{ fontSize: 14, color: color.textDim }}>{'›'}</Mono>
+                <Mono style={{ fontSize: 14, color: color.textDim }}>{'â€º'}</Mono>
               </Pressable>
+              {account.lastError ? (
+                <Text testID="account-error" style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
+                  {account.lastError}
+                </Text>
+              ) : null}
             </>
           )}
         </Glass>

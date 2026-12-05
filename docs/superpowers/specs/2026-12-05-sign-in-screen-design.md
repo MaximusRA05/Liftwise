@@ -52,9 +52,9 @@ design). Option B was picked from the mockup (`.superpowers/brainstorm/13056-179
 
 ## User steps (once)
 
-In the existing Bitewise Google Cloud project, create:
-- a Web OAuth client, with redirect URI `https://liftwise-neon.vercel.app/api/auth/callback/google`
-  plus `http://localhost:3000/...` for dev;
+Create a NEW Google Cloud project named "Liftwise" (do not reuse the Bitewise project), with its own OAuth consent screen named Liftwise. In it, create:
+- a Web OAuth client, with redirect URIs `https://liftwise-neon.vercel.app/api/auth/callback/google`
+  and `http://localhost:3000/api/auth/callback/google`;
 - an Android OAuth client for package `site.liftwise.app` with the build's SHA-1.
 
 Then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on Vercel and in `server/.env`, and set
@@ -63,3 +63,17 @@ Then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on Vercel and in `server/
 ## Left to the builder
 
 The exact spacing, the keyboard handling on the email form, and the button press states (per DESIGN.md).
+
+## Browser flow (revised after review)
+
+The app never fetches `sign-in/social` for the browser flow, because better-auth's state cookie
+would land in the app's cookie jar instead of the browser that finishes OAuth.
+
+1. The app makes a random nonce `n` (sessionStorage on web, memory on native) and opens
+   `GET /mobile-auth/start?target=<enc>&n=<n>` in the browser.
+2. The server checks `target` and `n`, starts OAuth itself (forwarding the state cookie), sets a
+   10-minute httpOnly `lw_handoff=<n>` cookie and redirects to Google.
+3. `GET /mobile-auth` needs the `lw_handoff` cookie (else 400), clears it, and redirects to
+   `target?token=...&n=<n>` (or `?error=...&n=<n>`), expiring the browser's session cookies.
+4. The app only accepts a callback whose `n` equals its pending nonce, and never switches accounts
+   while signed in.

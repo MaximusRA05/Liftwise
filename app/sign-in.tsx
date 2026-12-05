@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useDb } from '../src/db/DbProvider';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { useAccount } from '../src/sync/useAccount';
@@ -22,14 +22,26 @@ export default function SignInScreen() {
   const status = useAccount((s) => s.status);
   const busy = useAccount((s) => s.busy);
   const lastError = useAccount((s) => s.lastError);
+  const { fromCallback } = useLocalSearchParams<{ fromCallback?: string }>();
   const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
-  // A stale error from an earlier attempt should not greet the user.
+  // A stale error from an earlier attempt should not greet the user, but one from the Google callback should.
   useEffect(() => {
-    useAccount.setState({ lastError: null });
+    if (!fromCallback) useAccount.setState({ lastError: null });
+  }, [fromCallback]);
+
+  // Web: leaving for Google and coming back (or a bfcache restore) must not leave the buttons stuck busy.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    useAccount.setState({ busy: false });
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) useAccount.setState({ busy: false });
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
   }, []);
 
   useEffect(() => {
