@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Platform, Text, View } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { DarkTheme, router, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import { openDatabaseAsync } from 'expo-sqlite';
 import { useFonts } from 'expo-font';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
@@ -82,6 +82,13 @@ function SeedOnce({ db, children }: { db: Db; children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// Dark navigation theme: no light navigator container can show behind a screen change.
+function NavTheme({ children }: { children: React.ReactNode }) {
+  const { color } = useTheme();
+  const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: color.bg, card: color.bg } };
+  return <NavThemeProvider value={theme}>{children}</NavThemeProvider>;
+}
+
 // Runs migrations against the opened database. Shows the launch skeleton until they succeed,
 // so no screen ever reads an unmigrated schema.
 function MigratedApp({ db }: { db: Db }) {
@@ -101,12 +108,14 @@ function MigratedApp({ db }: { db: Db }) {
       <DbProvider db={db}>
         <SyncTriggers db={db} />
         <Animated.View entering={FadeIn.duration(200)} style={{ flex: 1 }}>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal' }} />
-            <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="auth-callback" />
-          </Stack>
+          <NavTheme>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal' }} />
+              <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="auth-callback" />
+            </Stack>
+          </NavTheme>
         </Animated.View>
       </DbProvider>
     </SeedOnce>

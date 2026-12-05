@@ -16,7 +16,6 @@ import { fromKg } from '../../src/domain/units';
 import type { Unit } from '../../src/domain/types';
 import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
 import { Glass } from '../../src/ui/Glass';
 import { Mono } from '../../src/ui/Mono';
@@ -73,7 +72,7 @@ export default function ProgressScreen() {
   const volumeUnit = unit === 'lb' ? 'LB' : 'KG';
 
   return (
-    <Backdrop>
+    <View style={{ flex: 1 }}>
       <FlatList
         data={hasWorkouts ? exercises : []}
         keyExtractor={(e) => e.id}
@@ -119,7 +118,7 @@ export default function ProgressScreen() {
           </Pressable>
         )}
       />
-    </Backdrop>
+    </View>
   );
 }
 
