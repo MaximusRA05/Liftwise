@@ -7,7 +7,6 @@ import { listRoutines, reorderRoutines, type Routine } from '../../src/db/repos/
 import { formatDuration } from '../../src/domain/units';
 import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
 import { Glass } from '../../src/ui/Glass';
 import { GlossButton } from '../../src/ui/GlossButton';
@@ -45,7 +44,7 @@ export default function TrainScreen() {
   };
 
   return (
-    <Backdrop>
+    <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + 16, paddingBottom: tabSpace }]}>
         <ChromeText size={44}>TRAIN</ChromeText>
 
@@ -91,7 +90,7 @@ export default function TrainScreen() {
           />
         ))}
       </ScrollView>
-    </Backdrop>
+    </View>
   );
 }
 

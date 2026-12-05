@@ -16,7 +16,6 @@ import { Dial } from '../../src/dial/Dial';
 import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { ActionMenu } from '../../src/ui/ActionMenu';
-import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
 import { ChipGroup } from '../../src/ui/ChipGroup';
 import { Glass } from '../../src/ui/Glass';
@@ -110,7 +109,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <Backdrop>
+    <View style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: tabSpace }]}
       >
@@ -272,7 +271,7 @@ export default function SettingsScreen() {
         actions={pending ? [{ label: 'Restore', destructive: true, onPress: () => confirmRestore(pending) }] : []}
         onClose={() => setPending(null)}
       />
-    </Backdrop>
+    </View>
   );
 }
 

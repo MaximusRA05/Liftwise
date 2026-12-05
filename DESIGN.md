@@ -82,7 +82,7 @@ Shared values live in `src/ui/liquid.ts`: `LIQUID_EASE` = `Easing.bezier(0.3, 0.
 | Dial expand | Height animates between 0 and the content's height, `LIQUID_MS`, with a fade. Content stays mounted after the first open | Default rest dial |
 | Snap to a value | `withTiming` ~150–200 ms, `Easing.out` | Dial snap on release |
 | Launch | `LaunchSkeleton`: Train screen bones with a looping sheen (1100 ms, 80 ms stagger) while the DB and fonts load | App start |
-| Screen change | `'shift'` between tabs; `fullScreenModal` for the live workout | |
+| Screen change | Tabs share one still `Backdrop`; the content fades and glides 24 px, `LIQUID_MS` on the liquid curve, and the outgoing page is gone before the incoming one shows. `fullScreenModal` for the live workout | |
 
 - **Named exceptions.** GO is a static state that waits for acknowledgement, not an animation that loops. Staggers may total about 500 ms while each item moves for 300 ms or less.
 - Animate on the UI thread (reanimated shared values), never with `setState` per frame.

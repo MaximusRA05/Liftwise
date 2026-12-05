@@ -13,7 +13,6 @@ import { formatDuration, formatWeight } from '../../src/domain/units';
 import type { Unit } from '../../src/domain/types';
 import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
 import { Glass } from '../../src/ui/Glass';
 import { Mono } from '../../src/ui/Mono';
@@ -55,7 +54,7 @@ export default function HistoryScreen() {
   };
 
   return (
-    <Backdrop>
+    <View style={{ flex: 1 }}>
       <FlatList
         data={workouts}
         extraData={unit}
@@ -78,7 +77,7 @@ export default function HistoryScreen() {
           />
         )}
       />
-    </Backdrop>
+    </View>
   );
 }
 
