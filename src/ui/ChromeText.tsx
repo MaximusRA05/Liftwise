@@ -3,7 +3,7 @@ import Svg, { Defs, LinearGradient, Stop, Text as SvgText } from 'react-native-s
 import { useTheme } from '../theme/ThemeProvider';
 import { useSvgId } from './useSvgId';
 
-export function ChromeText({ children, size = 44 }: { children: string; size?: number }) {
+export function ChromeText({ children, size = 44, align = 'left' }: { children: string; size?: number; align?: 'left' | 'center' }) {
   const { chrome, chromeStops, font } = useTheme();
   const gradientId = useSvgId('chrome');
   const useStops = chromeStops.length === chrome.length;
@@ -20,7 +20,8 @@ export function ChromeText({ children, size = 44 }: { children: string; size?: n
         </LinearGradient>
       </Defs>
       <SvgText
-        x={0}
+        x={align === 'center' ? '50%' : 0}
+        textAnchor={align === 'center' ? 'middle' : 'start'}
         y={size * 0.9}
         fill={`url(#${gradientId})`}
         fontFamily={font.displayHeavy}

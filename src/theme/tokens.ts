@@ -38,6 +38,8 @@ export interface Theme {
     ink: string;
     inkShadow: string;
   };
+  /** Third-party brand colours. Google's "G" must keep its four colours (their branding rules). */
+  brand: { google: { blue: string; red: string; yellow: string; green: string } };
   glowOpacity: number;
   blurIntensity: number;
 }

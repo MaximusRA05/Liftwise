@@ -7,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     /** HTTP status, or 0 when the server could not be reached. */
     public status: number,
+    /** The better-auth error code, when the server sent one. */
+    public code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -46,18 +48,20 @@ async function call(path: string, init: { method?: string; token?: string; body?
   }
   if (!res.ok) {
     let message = `Request failed (${res.status}).`;
+    let code: string | undefined;
     try {
-      const body = (await res.json()) as { message?: string; error?: string };
+      const body = (await res.json()) as { message?: string; error?: string; code?: string };
       message = body.message ?? body.error ?? message;
+      code = body.code;
     } catch {
       // keep the generic message
     }
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, code);
   }
   return res;
 }
 
-async function authenticate(path: string, body: Record<string, string>): Promise<{ token: string; user: ApiUser }> {
+async function authenticate(path: string, body: Record<string, unknown>): Promise<{ token: string; user: ApiUser }> {
   const res = await call(path, { method: 'POST', body });
   const token = res.headers.get('set-auth-token');
   if (!token) throw new ApiError('The server did not return a session.', res.status);
@@ -70,6 +74,19 @@ export const signUp = (email: string, password: string) =>
 
 export const signIn = (email: string, password: string) =>
   authenticate('/api/auth/sign-in/email', { email, password });
+
+export const signInWithGoogleIdToken = (idToken: string) =>
+  authenticate('/api/auth/sign-in/social', { provider: 'google', idToken: { token: idToken } });
+
+/** The server page that starts the browser flow (it sets the state cookie in the browser itself). */
+export function googleStartUrl(target: string, nonce: string): string {
+  return `${apiBaseUrl()}/mobile-auth/start?target=${encodeURIComponent(target)}&n=${encodeURIComponent(nonce)}`;
+}
+
+/** Wraps a token we already hold (from the browser hand-off) with its user. */
+export async function userForToken(token: string): Promise<{ token: string; user: ApiUser }> {
+  return { token, user: await getMe(token) };
+}
 
 export async function getMe(token: string): Promise<ApiUser> {
   return (await (await call('/api/v1/me', { token })).json()) as ApiUser;

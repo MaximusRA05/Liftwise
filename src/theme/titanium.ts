@@ -42,6 +42,7 @@ export const titanium: Theme = {
     ink: '#0c0c0e',
     inkShadow: 'rgba(255,255,255,0.55)',
   },
+  brand: { google: { blue: '#4285f4', red: '#ea4335', yellow: '#fbbc05', green: '#34a853' } },
   glowOpacity: 0.25,
   blurIntensity: 16,
 };

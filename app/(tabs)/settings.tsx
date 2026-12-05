@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { getDocumentAsync } from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useDb } from '../../src/db/DbProvider';
@@ -80,17 +81,7 @@ export default function SettingsScreen() {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  const submit = (mode: 'signIn' | 'signUp') => {
-    if (!email.includes('@')) return setFormError('Enter a valid email.');
-    if (password.length < 8) return setFormError('The password needs at least 8 characters.');
-    setFormError(null);
-    void useAccount.getState()[mode](db, email, password).then(() => setPassword(''));
-  };
 
   const save = (patch: Partial<Settings>) => setS(updateSettings(db, patch));
 
@@ -243,41 +234,22 @@ export default function SettingsScreen() {
               <Text style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
                 An account keeps a cloud copy of your workouts and restores them on a new phone.
               </Text>
-              {([email, password] as const).map((field) => (
-                <Glass key={field} style={styles.field}>
-                  <TextInput
-                    testID={`account-${field}`}
-                    value={field === 'email' ? email : password}
-                    onChangeText={field === 'email' ? setEmail : setPassword}
-                    placeholder={field === 'email' ? 'Email' : 'Password (8+ characters)'}
-                    placeholderTextColor={color.textDim}
-                    secureTextEntry={field === 'password'}
-                    keyboardType={field === 'email' ? 'email-address' : 'default'}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[styles.input, { fontFamily: font.ui, color: color.text }]}
-                  />
-                </Glass>
-              ))}
-              {formError || account.lastError ? (
+              <Pressable
+                testID="open-sign-in"
+                accessibilityRole="button"
+                accessibilityLabel="Sign in to back up"
+                disabled={account.status === 'loading'}
+                onPress={() => router.push('/sign-in')}
+                style={styles.rowBetween}
+              >
+                <Text style={{ fontFamily: font.uiBold, fontSize: 15, color: color.text }}>Sign in to back up</Text>
+                <Mono style={{ fontSize: 14, color: color.textDim }}>{'›'}</Mono>
+              </Pressable>
+              {account.lastError ? (
                 <Text testID="account-error" style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
-                  {formError ?? account.lastError}
+                  {account.lastError}
                 </Text>
               ) : null}
-              <GlossButton
-                testID="sign-in"
-                label="SIGN IN"
-                disabled={account.busy || account.status === 'loading'}
-                onPress={() => submit('signIn')}
-              />
-              <View style={styles.gap} />
-              <GlossButton
-                testID="sign-up"
-                label="CREATE ACCOUNT"
-                variant="ghost"
-                disabled={account.busy || account.status === 'loading'}
-                onPress={() => submit('signUp')}
-              />
             </>
           )}
         </Glass>
@@ -335,13 +307,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0,
-  },
-  field: {
-    paddingHorizontal: 12,
-  },
-  input: {
-    fontSize: 15,
-    paddingVertical: 10,
   },
   hint: {
     fontSize: 13,

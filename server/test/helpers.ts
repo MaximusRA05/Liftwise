@@ -6,7 +6,7 @@ import { createAuth } from '../src/auth';
 import type { AppDb } from '../src/db/client';
 import * as schema from '../src/db/schema';
 
-export async function setup() {
+export async function setup(opts: { google?: { clientId: string; clientSecret: string } } = {}) {
   const db = drizzle(new PGlite(), { schema });
   await migrate(db, { migrationsFolder: './drizzle' });
   const appDb = db as unknown as AppDb;
@@ -14,6 +14,7 @@ export async function setup() {
     secret: 'test-secret-test-secret-test-secret-123',
     baseURL: 'http://localhost:3000',
     trustedOrigins: [],
+    google: opts.google,
   });
   const app = createApp({ db: appDb, auth, trustedOrigins: [] });
   let n = 0;

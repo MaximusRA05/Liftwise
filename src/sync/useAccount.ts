@@ -1,8 +1,23 @@
+import { Platform } from 'react-native';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { create } from 'zustand';
 import type { Db } from '../db/client';
 import { useWorkout } from '../workout/store';
 import * as api from './api';
 import { runSync } from './engine';
+import { getGoogleIdToken } from './google';
+import { clearPendingNonce, newPendingNonce, pendingNonce } from './nonce';
+import {
+  callbackOutcome,
+  GENERIC_ERROR,
+  googleOutcome,
+  nonceMatches,
+  NOT_SET_UP_ERROR,
+  parseAuthCallback,
+  serverErrorMessage,
+  type GoogleOutcome,
+} from './signInFlow';
 import { adoptUser } from './state';
 import { clearToken, loadToken, saveToken } from './token';
 
@@ -19,11 +34,15 @@ interface AccountState {
   restore(db: Db): Promise<void>;
   signIn(db: Db, email: string, password: string): Promise<void>;
   signUp(db: Db, email: string, password: string): Promise<void>;
+  signInWithGoogle(db: Db): Promise<void>;
+  /** Web: finish the browser flow from the URL the server redirected to. */
+  completeGoogleCallback(db: Db, url: string): Promise<void>;
   signOut(): Promise<void>;
   deleteAccount(db: Db): Promise<void>;
   syncNow(db: Db): Promise<void>;
 }
 
+const NOT_SET_UP = NOT_SET_UP_ERROR;
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 export const useAccount = create<AccountState>()((set, get) => {
@@ -54,6 +73,13 @@ export const useAccount = create<AccountState>()((set, get) => {
       set({ busy: false, lastError: message(e) });
     }
   };
+
+  const reportOutcome = (o: GoogleOutcome) => {
+    if (o === 'cancelled' || o === 'signedIn') return;
+    set({ busy: false, lastError: o === 'notConfigured' ? NOT_SET_UP : o.error });
+  };
+
+  const enterWithToken = (db: Db, token: string) => enter(db, () => api.userForToken(token));
 
   return {
     status: 'loading',
@@ -87,6 +113,64 @@ export const useAccount = create<AccountState>()((set, get) => {
 
     signIn: (db, email, password) => enter(db, () => api.signIn(email.trim(), password)),
     signUp: (db, email, password) => enter(db, () => api.signUp(email.trim(), password)),
+
+    signInWithGoogle: async (db) => {
+      set({ lastError: null, busy: true });
+      if (Platform.OS === 'android') {
+        const got = await getGoogleIdToken();
+        if (typeof got === 'object' && 'idToken' in got) {
+          set({ busy: false });
+          await enter(db, async () => {
+            try {
+              return await api.signInWithGoogleIdToken(got.idToken);
+            } catch (e) {
+              if (e instanceof api.ApiError) {
+                if (e.status === 404 || e.code === 'PROVIDER_NOT_FOUND') throw new Error(NOT_SET_UP);
+                throw new Error(serverErrorMessage(e.message, e.code));
+              }
+              throw e;
+            }
+          });
+        } else {
+          set({ busy: false });
+          reportOutcome(got);
+        }
+        return;
+      }
+      try {
+        const returnUrl = Linking.createURL('auth-callback');
+        const startUrl = api.googleStartUrl(returnUrl, newPendingNonce());
+        if (Platform.OS === 'web') {
+          // The page navigates away; /auth-callback finishes the sign-in on return.
+          window.location.assign(startUrl);
+          return;
+        }
+        const res = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl, { preferEphemeralSession: true });
+        set({ busy: false });
+        if (res.type !== 'success') {
+          clearPendingNonce();
+          return reportOutcome(googleOutcome(res.type));
+        }
+        await get().completeGoogleCallback(db, res.url);
+      } catch (e) {
+        clearPendingNonce();
+        set({ busy: false, lastError: message(e) });
+      }
+    },
+
+    completeGoogleCallback: async (db, url) => {
+      // Already signed in: never switch accounts from a callback URL.
+      if (get().status === 'signedIn') return;
+      const parsed = parseAuthCallback(url);
+      const pending = pendingNonce();
+      clearPendingNonce();
+      if (!nonceMatches(pending, parsed.n)) {
+        reportOutcome({ error: GENERIC_ERROR });
+        return;
+      }
+      if ('error' in parsed) return reportOutcome(callbackOutcome(parsed.error));
+      await enterWithToken(db, parsed.token);
+    },
 
     signOut: async () => {
       await settle();

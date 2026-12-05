@@ -49,3 +49,17 @@ export function resetPushed(db: Db): void {
   const s = getSyncState(db);
   saveSyncState(db, { ...s, pushedAt: 0 });
 }
+
+/** Device-only flag (never synced): the first-launch sign-in screen has been shown. */
+export const SIGN_IN_OFFERED_KEY = 'signInOffered';
+
+export function getSignInOffered(db: Db): boolean {
+  return db.select().from(settings).where(eq(settings.key, SIGN_IN_OFFERED_KEY)).get()?.value === 'true';
+}
+
+export function setSignInOffered(db: Db, now = Date.now()): void {
+  db.insert(settings)
+    .values({ key: SIGN_IN_OFFERED_KEY, value: 'true', updatedAt: now })
+    .onConflictDoUpdate({ target: settings.key, set: { value: 'true', updatedAt: now } })
+    .run();
+}
