@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -54,7 +55,9 @@ function movePill({ from, fromWidth, to, progress }: PillMotion, target: number,
 
 /** Fires the haptic for a tab press. `enabled` is the user's haptics setting. */
 function tabHaptic(alreadyFocused: boolean, enabled: boolean): void {
-  // TODO(human): decide which haptic (if any) a tab press gets.
+  // A selection tick on a real tab change; the focused tab stays silent.
+  if (alreadyFocused || !enabled) return;
+  Haptics.selectionAsync().catch(() => undefined);
 }
 
 export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: TabBarProps) {
@@ -82,6 +85,12 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: TabB
     const f = stretchFrame(from.value, to.value, slot, progress.value, fromWidth.value);
     return { width: f.width, transform: [{ translateX: f.left }, { scaleY: f.scaleY }] };
   });
+  // The chrome is drawn once at the resting slot size and scaled to the pill's live width,
+  // so the stretch never shows an undrawn strip (an SVG does not redraw per frame).
+  const chromeStyle = useAnimatedStyle(() => {
+    const f = stretchFrame(from.value, to.value, slot, progress.value, fromWidth.value);
+    return { transform: [{ translateX: (f.width - slot) / 2 }, { scaleX: f.width / slot }] };
+  });
 
   const onLayout = (e: LayoutChangeEvent) => setBarWidth(e.nativeEvent.layout.width);
 
@@ -93,9 +102,11 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: TabB
             <Animated.View
               pointerEvents="none"
               style={[styles.pill, { borderRadius: radius.pill, backgroundColor: metal.body[2] }, pillStyle]}
-            onLayout={(e: LayoutChangeEvent) => setPillHeight(e.nativeEvent.layout.height)}
+              onLayout={(e: LayoutChangeEvent) => setPillHeight(e.nativeEvent.layout.height)}
             >
-              <Metal height={pillHeight} />
+              <Animated.View style={[styles.chrome, { width: slot }, chromeStyle]}>
+                <Metal height={pillHeight} />
+              </Animated.View>
               <Sheen trigger={state.index} />
             </Animated.View>
           ) : null}
@@ -150,6 +161,7 @@ const styles = StyleSheet.create({
   bar: { width: '100%', maxWidth: MAX_WIDTH, height: TAB_BAR_HEIGHT, padding: BAR_PAD },
   row: { flex: 1, flexDirection: 'row' },
   pill: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
+  chrome: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   item: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   label: { fontSize: 10.5, letterSpacing: 0.8 },
 });
