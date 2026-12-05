@@ -11,6 +11,7 @@ import {
   workoutSets,
   workouts,
 } from '../db/schema';
+import { resetPushed } from '../sync/state';
 import { USER_SETTING_KEYS, type BackupV1, type Row } from './format';
 
 export const ACTIVE_WORKOUT_RESTORE_MESSAGE =
@@ -51,5 +52,7 @@ export function restoreBackup(db: Db, data: BackupV1): void {
     insertAll(tx, workouts, data.workouts);
     insertAll(tx, workoutExercises, data.workoutExercises);
     insertAll(tx, workoutSets, data.workoutSets);
+    // Restored rows keep their old updatedAt, so push everything again.
+    resetPushed(tx);
   });
 }

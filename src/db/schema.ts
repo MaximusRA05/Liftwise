@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, index } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, index, primaryKey } from 'drizzle-orm/sqlite-core';
 import type { ExerciseType, PrKind, SetType } from '../domain/types';
 
 // Conventions: every id is a text UUID, every time is integer epoch ms.
@@ -135,3 +135,14 @@ export const settings = sqliteTable('settings', {
   value: text('value').notNull(), // JSON-encoded
   updatedAt: integer('updatedAt').notNull(),
 });
+
+/** Deletes waiting to sync. Filled by triggers on every synced table (see the sync_tombstones migration). */
+export const syncTombstones = sqliteTable(
+  'syncTombstones',
+  {
+    tbl: text('tbl').notNull(),
+    id: text('id').notNull(),
+    deletedAt: integer('deletedAt').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tbl, t.id] })],
+);

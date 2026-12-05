@@ -46,6 +46,7 @@ import { useRest } from '../src/workout/restStore';
 import { RestBar, type NextCard } from '../src/dial/RestDial';
 import { restRemaining } from '../src/domain/restTimer';
 import { goBack } from '../src/navigation/goBack';
+import { useAccount } from '../src/sync/useAccount';
 
 export interface WorkoutScreenProps {
   /** Task 11 opens the radial dial on this field. Called after the screen records the selection. */
@@ -302,6 +303,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
       goBack();
       return;
     }
+    void useAccount.getState().syncNow(db);
     setSummary({ workoutId: id, name: finished.name });
     setSummaryOpen(true);
   };

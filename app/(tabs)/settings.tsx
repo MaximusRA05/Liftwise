@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDocumentAsync } from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -22,6 +22,8 @@ import { Glass } from '../../src/ui/Glass';
 import { GlossButton } from '../../src/ui/GlossButton';
 import { Mono } from '../../src/ui/Mono';
 import { LIQUID_EASE, LIQUID_MS } from '../../src/ui/liquid';
+import { syncStatusLine } from '../../src/sync/syncStatus';
+import { useAccount } from '../../src/sync/useAccount';
 import { useWorkout } from '../../src/workout/store';
 
 const PLATE_STEPS = [0.5, 1, 1.25, 2.5];
@@ -70,6 +72,25 @@ export default function SettingsScreen() {
   const [pending, setPending] = useState<BackupV1 | null>(null);
   const restScale = useMemo(() => dialScale('durationSec', s.unit), [s.unit]);
   const workoutInProgress = useWorkout((st) => st.workout !== null);
+
+  const account = useAccount();
+  // Wall clock for the "Synced N min ago" line; ticks so it ages while the screen stays open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const submit = (mode: 'signIn' | 'signUp') => {
+    if (!email.includes('@')) return setFormError('Enter a valid email.');
+    if (password.length < 8) return setFormError('The password needs at least 8 characters.');
+    setFormError(null);
+    void useAccount.getState()[mode](db, email, password).then(() => setPassword(''));
+  };
 
   const save = (patch: Partial<Settings>) => setS(updateSettings(db, patch));
 
@@ -185,7 +206,92 @@ export default function SettingsScreen() {
           <View style={styles.gap} />
           <GlossButton testID="restore-backup" label="RESTORE FROM BACKUP" variant="ghost" onPress={chooseBackup} />
         </Glass>
+
+        <Glass style={styles.card}>
+          {section('ACCOUNT')}
+          {account.status === 'signedIn' ? (
+            <>
+              <Text testID="account-email" style={{ fontFamily: font.uiBold, fontSize: 15, color: color.text }}>
+                {account.user?.email}
+              </Text>
+              <Text testID="account-status" style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
+                {account.syncing ? 'Syncing...' : syncStatusLine(account.lastSyncAt, now, account.lastError)}
+              </Text>
+              <GlossButton
+                testID="sync-now"
+                label="SYNC NOW"
+                disabled={account.syncing || workoutInProgress}
+                onPress={() => void account.syncNow(db)}
+              />
+              {workoutInProgress ? (
+                <Text style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
+                  Sync waits until the workout in progress is finished.
+                </Text>
+              ) : null}
+              <View style={styles.gap} />
+              <GlossButton testID="sign-out" label="SIGN OUT" variant="ghost" onPress={() => void account.signOut()} />
+              <View style={styles.gap} />
+              <GlossButton
+                testID="delete-account"
+                label="DELETE ACCOUNT"
+                variant="ghost"
+                onPress={() => setConfirmDelete(true)}
+              />
+            </>
+          ) : (
+            <>
+              <Text style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
+                An account keeps a cloud copy of your workouts and restores them on a new phone.
+              </Text>
+              {([email, password] as const).map((field) => (
+                <Glass key={field} style={styles.field}>
+                  <TextInput
+                    testID={`account-${field}`}
+                    value={field === 'email' ? email : password}
+                    onChangeText={field === 'email' ? setEmail : setPassword}
+                    placeholder={field === 'email' ? 'Email' : 'Password (8+ characters)'}
+                    placeholderTextColor={color.textDim}
+                    secureTextEntry={field === 'password'}
+                    keyboardType={field === 'email' ? 'email-address' : 'default'}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    style={[styles.input, { fontFamily: font.ui, color: color.text }]}
+                  />
+                </Glass>
+              ))}
+              {formError || account.lastError ? (
+                <Text testID="account-error" style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
+                  {formError ?? account.lastError}
+                </Text>
+              ) : null}
+              <GlossButton
+                testID="sign-in"
+                label="SIGN IN"
+                disabled={account.busy || account.status === 'loading'}
+                onPress={() => submit('signIn')}
+              />
+              <View style={styles.gap} />
+              <GlossButton
+                testID="sign-up"
+                label="CREATE ACCOUNT"
+                variant="ghost"
+                disabled={account.busy || account.status === 'loading'}
+                onPress={() => submit('signUp')}
+              />
+            </>
+          )}
+        </Glass>
       </ScrollView>
+
+      <ActionMenu
+        testID="delete-confirm"
+        visible={confirmDelete}
+        title="DELETE ACCOUNT?"
+        message="This deletes your account and the cloud copy of your workouts. The data on this phone stays."
+        cancelLabel="Keep"
+        actions={[{ label: 'Delete account', destructive: true, onPress: () => void account.deleteAccount(db) }]}
+        onClose={() => setConfirmDelete(false)}
+      />
 
       <ActionMenu
         testID="restore-confirm"
@@ -229,6 +335,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0,
+  },
+  field: {
+    paddingHorizontal: 12,
+  },
+  input: {
+    fontSize: 15,
+    paddingVertical: 10,
   },
   hint: {
     fontSize: 13,

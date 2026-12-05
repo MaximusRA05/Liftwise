@@ -8,6 +8,20 @@
       "when": 1796301111986,
       "tag": "0000_great_loners",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796468640011,
+      "tag": "0001_sync_tombstones_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796468645684,
+      "tag": "0002_sync_triggers",
+      "breakpoints": true
     }
   ]
 }

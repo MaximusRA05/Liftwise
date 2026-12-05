@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { AppState, Platform, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { openDatabaseAsync } from 'expo-sqlite';
 import { useFonts } from 'expo-font';
@@ -19,7 +19,21 @@ import { openDb, type Db } from '../src/db/client';
 import { DbProvider } from '../src/db/DbProvider';
 import { seedExercises } from '../src/db/seed';
 import { useWorkout } from '../src/workout/store';
+import { useAccount } from '../src/sync/useAccount';
 import migrations from '../drizzle/migrations';
+
+// Signs the account back in at launch, then syncs at launch and whenever the app returns to the foreground.
+function SyncTriggers({ db }: { db: Db }) {
+  useEffect(() => {
+    const { restore, syncNow } = useAccount.getState();
+    void restore(db).then(() => syncNow(db));
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void useAccount.getState().syncNow(db);
+    });
+    return () => sub.remove();
+  }, [db]);
+  return null;
+}
 
 function ErrorScreen({ title, message }: { title: string; message: string }) {
   const theme = useTheme();
@@ -75,6 +89,7 @@ function MigratedApp({ db }: { db: Db }) {
   return (
     <SeedOnce db={db}>
       <DbProvider db={db}>
+        <SyncTriggers db={db} />
         <Animated.View entering={FadeIn.duration(200)} style={{ flex: 1 }}>
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
