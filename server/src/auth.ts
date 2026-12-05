@@ -1,8 +1,8 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { bearer } from 'better-auth/plugins';
-import type { AppDb } from './db/client';
-import { account, session, user, verification } from './db/schema';
+import type { AppDb } from './db/client.js';
+import { account, session, user, verification } from './db/schema.js';
 
 const DAY = 60 * 60 * 24;
 

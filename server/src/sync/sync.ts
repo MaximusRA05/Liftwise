@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
-import type { AppDb } from '../db/client';
-import { syncRows, syncUsers } from '../db/schema';
+import type { AppDb } from '../db/client.js';
+import { syncRows, syncUsers } from '../db/schema.js';
 import {
   MAX_ID_LENGTH,
   MAX_PULL,
@@ -11,7 +11,7 @@ import {
   type SyncRow,
   type SyncTable,
   type SyncTombstone,
-} from './protocol';
+} from './protocol.js';
 
 export class BadRequest extends Error {}
 

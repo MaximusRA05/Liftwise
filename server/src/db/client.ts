@@ -1,7 +1,7 @@
 import { Pool } from '@neondatabase/serverless';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/neon-serverless';
-import * as schema from './schema';
+import * as schema from './schema.js';
 
 export type AppDb = PgDatabase<PgQueryResultHKT, typeof schema>;
 

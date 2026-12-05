@@ -1,7 +1,7 @@
-import { createApp } from './app';
-import { createAuth } from './auth';
-import { readConfig } from './config';
-import { createNeonDb } from './db/client';
+import { createApp } from './app.js';
+import { createAuth } from './auth.js';
+import { readConfig } from './config.js';
+import { createNeonDb } from './db/client.js';
 
 const config = readConfig();
 const db = createNeonDb(config.databaseUrl);

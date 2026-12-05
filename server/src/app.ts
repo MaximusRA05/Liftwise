@@ -2,11 +2,11 @@ import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { getCookie, deleteCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
-import type { Auth } from './auth';
-import type { AppDb } from './db/client';
-import { user } from './db/schema';
-import { handoffTarget } from './handoff';
-import { BadRequest, parseSyncRequest, runSync } from './sync/sync';
+import type { Auth } from './auth.js';
+import type { AppDb } from './db/client.js';
+import { user } from './db/schema.js';
+import { handoffTarget } from './handoff.js';
+import { BadRequest, parseSyncRequest, runSync } from './sync/sync.js';
 
 type Env = { Variables: { userId: string } };
 
