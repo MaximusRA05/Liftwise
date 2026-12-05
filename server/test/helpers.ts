@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
-import { createApp } from '../src/app';
+import { createApp } from '../src/routes';
 import { createAuth } from '../src/auth';
 import type { AppDb } from '../src/db/client';
 import * as schema from '../src/db/schema';
