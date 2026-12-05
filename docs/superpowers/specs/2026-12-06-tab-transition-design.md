@@ -38,7 +38,7 @@ change to feel like the rest of the app: liquid, heavy, quick. Size: a small cha
 3. **Tab change.** Custom `sceneStyleInterpolator` plus `transitionSpec` (timing, `LIQUID_MS`,
    `LIQUID_EASE`) instead of `'shift'`:
    - `translateX`: progress −1, 0, 1 → −24, 0, 24 px.
-   - `opacity`: visible only near 0 (for example −1, −0.6, 0, 0.6, 1 → 0, 0, 1, 0, 0), so the
+   - `opacity`: visible only near 0 (for example −1, −0.5, 0, 0.5, 1 → 0, 0, 1, 0, 0), so the
      outgoing page is gone before the incoming one appears and they never overlap.
 4. **Pill.** The chrome covers the whole pill at every frame of the stretch. The resting look stays
    the same, including the rim.

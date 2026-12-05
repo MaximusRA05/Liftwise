@@ -40,7 +40,7 @@
 - [ ] **Step 1: Create `src/navigation/tabTransition.ts`**
   - `tabTransitionSpec = { animation: 'timing', config: { duration: LIQUID_MS, easing: Easing.bezier(0.3, 0.7, 0.2, 1) } }`. Use `Easing` from `react-native` (the Animated API), not Reanimated's `LIQUID_EASE`.
   - `tabSceneInterpolator({ current })` returns `sceneStyle` with
-    `opacity: progress [-1, -0.6, 0, 0.6, 1] → [0, 0, 1, 0, 0]` and
+    `opacity: progress [-1, -0.5, 0, 0.5, 1] → [0, 0, 1, 0, 0]` and
     `translateX: progress [-1, 0, 1] → [-24, 0, 24]`.
 
 - [ ] **Step 2: Tabs layout.** In `app/(tabs)/_layout.tsx`, wrap `<Tabs>` in `<Backdrop>`. Replace `animation: 'shift'` with `sceneStyleInterpolator: tabSceneInterpolator, transitionSpec: tabTransitionSpec`. Set `sceneStyle: { backgroundColor: 'transparent' }`.
