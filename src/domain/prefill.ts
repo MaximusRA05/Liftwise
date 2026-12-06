@@ -1,4 +1,4 @@
-import { EMPTY_SET, type SetType, type SetValues } from './types';
+import { EMPTY_SET, type ExerciseType, type SetField, type SetType, type SetValues } from './types';
 
 /**
  * "Same set number" means the ordinal among the non-warm-up (working) sets of one exercise.
@@ -43,4 +43,37 @@ export function prefillSet(
   const routine = ordinal === null ? undefined : routineTargets[ordinal];
   const source = historyAt(ordinal, lastSession) ?? routine ?? previousInWorkout ?? EMPTY_SET;
   return { ...source, rpe: null };
+}
+
+/** Starting weight (kg) for an exercise never logged before: the empty bar, a light bell, a light stack. */
+const START_KG: Record<string, number> = { barbell: 20, dumbbell: 10, kettlebell: 12, cable: 20, machine: 20 };
+const START_REPS = 8;
+
+/**
+ * Where the dial starts for an empty field, so the lifter nudges instead of spinning up from 0.
+ * Priority: the nearest earlier set in this workout, last session at the same working ordinal, the
+ * last value used in last session at any ordinal, then a sensible start for weights and reps.
+ * Returns null when the field already has a value or there is nothing sensible to suggest. RPE never.
+ */
+export function dialStart(
+  field: SetField,
+  sets: ({ setType: SetType } & SetValues)[],
+  index: number,
+  lastSession: (SetValues | null)[],
+  exercise: { type: ExerciseType; equipment: string },
+): number | null {
+  if (field === 'rpe' || sets[index]?.[field] != null) return null;
+  for (let i = index - 1; i >= 0; i--) {
+    const v = sets[i][field];
+    if (v != null) return v;
+  }
+  const same = previousFor(sets, index, lastSession)?.[field];
+  if (same != null) return same;
+  for (let i = lastSession.length - 1; i >= 0; i--) {
+    const v = lastSession[i]?.[field];
+    if (v != null) return v;
+  }
+  if (field === 'reps') return START_REPS;
+  if (field === 'kg' && exercise.type === 'weight_reps') return START_KG[exercise.equipment] ?? null;
+  return null;
 }

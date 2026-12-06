@@ -1,5 +1,5 @@
 import { EMPTY_SET, type SetType } from './types';
-import { prefillSet, previousFor, workingOrdinal } from './prefill';
+import { dialStart, prefillSet, previousFor, workingOrdinal } from './prefill';
 
 const v = (kg: number, reps: number) => ({ ...EMPTY_SET, kg, reps });
 const sets = (...types: SetType[]) => types.map((setType) => ({ setType }));
@@ -52,4 +52,32 @@ describe('prefillSet', () => {
     expect(prefillSet(workingOrdinal(current, 0), [v(80, 8)], [v(70, 8)], null)).toEqual({ ...EMPTY_SET });
     expect(prefillSet(null, [v(80, 8)], [], v(40, 10))).toMatchObject({ kg: 40, reps: 10 });
   });
+});
+
+describe('dialStart', () => {
+  const bb = { type: 'weight_reps' as const, equipment: 'barbell' };
+  const row = (setType: SetType, kg: number | null, reps: number | null = null) => ({ ...EMPTY_SET, setType, kg, reps });
+
+  test('keeps a field that already has a value', () =>
+    expect(dialStart('kg', [row('normal', 60)], 0, [], bb)).toBeNull());
+
+  test('nearest earlier set in this workout wins', () =>
+    expect(dialStart('kg', [row('normal', 60), row('normal', 70), row('normal', null)], 2, [v(100, 5)], bb)).toBe(70));
+
+  test('then last session at the same working ordinal', () =>
+    expect(dialStart('kg', [row('normal', null)], 0, [v(80, 8)], bb)).toBe(80));
+
+  test('then the last value of last session when it had fewer sets', () =>
+    expect(dialStart('kg', [row('warmup', null), row('normal', null), row('normal', null)], 2, [v(80, 8)], bb)).toBe(80));
+
+  test('a never-logged barbell lift starts at the empty bar', () =>
+    expect(dialStart('kg', [row('normal', null)], 0, [], bb)).toBe(20));
+
+  test('reps start at 8, rpe never', () => {
+    expect(dialStart('reps', [row('normal', null)], 0, [], bb)).toBe(8);
+    expect(dialStart('rpe', [row('normal', null)], 0, [], bb)).toBeNull();
+  });
+
+  test('no weight guess for added weight on bodyweight moves', () =>
+    expect(dialStart('kg', [row('normal', null)], 0, [], { type: 'weighted_bodyweight', equipment: 'bodyweight' })).toBeNull());
 });

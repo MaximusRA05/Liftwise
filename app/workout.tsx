@@ -29,7 +29,7 @@ import { requestCoachNote } from '../src/ai/coachNote';
 import { localDay } from '../src/ai/agent';
 import { serverTransport } from '../src/ai/useCoach';
 import { isPrMoment } from '../src/domain/prMoment';
-import { previousFor } from '../src/domain/prefill';
+import { dialStart, previousFor } from '../src/domain/prefill';
 import { DialSheet, nextDialTab } from '../src/dial/DialSheet';
 import { nextFocus, shouldStartRest, type Focus, type FlowExercise } from '../src/domain/supersetFlow';
 import { groupLabels, nextGroupLetter } from '../src/domain/supersetGroups';
@@ -192,8 +192,18 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const letters = groupLabels(workout.exercises);
   const unitLabel = unit === 'lb' ? 'LB' : 'KG';
 
+  /** Fills an empty field with where the dial should start, so the lifter nudges instead of spinning from 0. */
+  const seedField = (setId: string, field: SetField) => {
+    const target = findSet(useWorkout.getState().workout ?? workout, setId);
+    if (!target || target.set.completed) return;
+    const index = target.owner.sets.findIndex((s) => s.id === setId);
+    const start = dialStart(field, target.owner.sets, index, lastSessionSets(db, target.owner.exercise.id, workout.id), target.owner.exercise);
+    if (start !== null) act(db, (d) => updateSet(d, setId, { [field]: start } as Partial<SetValues>));
+  };
+
   const pressField = (setId: string, field: SetField) => {
     const target = findSet(workout, setId);
+    seedField(setId, field);
     setEditing({ setId, field });
     setDialPrev(
       target
@@ -440,7 +450,9 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
           onChange={(patch) => act(db, (d) => updateSet(d, dialTarget.set.id, patch))}
           onNext={() => {
             const next = nextDialTab(dialTarget.owner.exercise.type, editing.field);
-            if (next) setEditing({ setId: editing.setId, field: next });
+            if (!next) return;
+            seedField(editing.setId, next);
+            setEditing({ setId: editing.setId, field: next });
           }}
           onLog={() => logDialSet(dialTarget.set.id)}
           onClose={() => setDialOpen(false)}
