@@ -1,4 +1,4 @@
-import { chatItems, coachErrorText, latestFollowUps, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, splitFollowUps, toolRoundLabel } from './aiTools';
+import { chatItems, historyRows, coachErrorText, latestFollowUps, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, splitFollowUps, toolRoundLabel } from './aiTools';
 
 const good = {
   name: ' Push ',
@@ -180,5 +180,27 @@ describe('latestFollowUps', () => {
   it('is empty once a newer question follows', () => {
     expect(latestFollowUps([a('1', ['old']), { kind: 'user', key: 'u', text: 'q' }])).toEqual([]);
     expect(latestFollowUps([])).toEqual([]);
+  });
+});
+
+describe('historyRows', () => {
+  const now = new Date(2026, 11, 6, 15, 0).getTime();
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
+  it('groups today and earlier, newest first, with time or date', () => {
+    const rows = historyRows(
+      [
+        { id: 'a', updatedAt: at(4, 9) },
+        { id: 'b', updatedAt: at(6, 8, 5) },
+        { id: 'c', updatedAt: at(6, 14, 30) },
+      ],
+      now,
+    );
+    expect(rows.map((r) => (r.kind === 'label' ? r.label : `${r.chat.id}@${r.when}`))).toEqual([
+      'TODAY', 'c@14:30', 'b@08:05', 'EARLIER', 'a@04.12',
+    ]);
+  });
+  it('omits empty groups', () => {
+    expect(historyRows([], now)).toEqual([]);
+    expect(historyRows([{ id: 'a', updatedAt: at(1, 9) }], now).map((r) => r.kind)).toEqual(['label', 'chat']);
   });
 });

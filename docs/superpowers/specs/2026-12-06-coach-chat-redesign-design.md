@@ -28,3 +28,9 @@ The chat list screen (it only gets the same header style), the coach note, and t
 - Jest for the follow-up parser.
 - tsc and lint.
 - Check by eye in the browser on web.
+
+## Update: fresh chat on open, history on demand
+- Each app session opens the Coach tab on an empty new chat, not the chat list. The open chat lives in component state only (it survives tab switches, nothing is persisted). An empty chat is not written to the DB until the first message is sent.
+- History is its own page ("option B" in `.superpowers/brainstorm/coach-chat/history.html`), reached by a round glass history button in the chat header. A `+` button appears beside it once the chat has messages. The old `‹ CHATS` link is gone.
+- History page: `‹ CHAT` back link, chrome `HISTORY` title, chats grouped under `TODAY` and `EARLIER` (pure `historyRows` in `src/domain/aiTools.ts`, tested), the open chat shows `OPEN`, a `New chat` button at the bottom. Android hardware back returns to the chat. Deleting the open chat drops you to a fresh new chat.
+- Empty chat: a dim hint and three stacked starter chips (`Plan today`, `How is my week going?`, `Compare to last week`) just above the composer.

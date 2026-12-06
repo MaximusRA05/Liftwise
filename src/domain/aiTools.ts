@@ -289,3 +289,26 @@ export function latestFollowUps(items: ChatItem[]): string[] {
   }
   return [];
 }
+
+export type HistoryRow<C> =
+  | { kind: 'label'; key: string; label: 'TODAY' | 'EARLIER' }
+  | { kind: 'chat'; key: string; chat: C; when: string };
+
+/** Chat list rows grouped under TODAY and EARLIER (local days), newest first. `when` is the time today, else a short date. */
+export function historyRows<C extends { id: string; updatedAt: number }>(chats: C[], now: number): HistoryRow<C>[] {
+  const p = (n: number) => String(n).padStart(2, '0');
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const sorted = [...chats].sort((a, b) => b.updatedAt - a.updatedAt);
+  const row = (chat: C, today: boolean): HistoryRow<C> => {
+    const d = new Date(chat.updatedAt);
+    const when = today ? `${p(d.getHours())}:${p(d.getMinutes())}` : `${p(d.getDate())}.${p(d.getMonth() + 1)}`;
+    return { kind: 'chat', key: chat.id, chat, when };
+  };
+  const today = sorted.filter((c) => c.updatedAt >= start.getTime());
+  const earlier = sorted.filter((c) => c.updatedAt < start.getTime());
+  const out: HistoryRow<C>[] = [];
+  if (today.length) out.push({ kind: 'label', key: 'l-today', label: 'TODAY' }, ...today.map((c) => row(c, true)));
+  if (earlier.length) out.push({ kind: 'label', key: 'l-earlier', label: 'EARLIER' }, ...earlier.map((c) => row(c, false)));
+  return out;
+}
