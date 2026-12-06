@@ -279,3 +279,13 @@ export function coachErrorText(status: number | undefined, message: string): str
   if (status === undefined && message) return `The coach couldn't answer: ${message}`;
   return "The coach couldn't answer. Try again.";
 }
+
+/** The follow-ups of the latest answer, or none once a newer question follows it. */
+export function latestFollowUps(items: ChatItem[]): string[] {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.kind === 'user') return [];
+    if (it.kind === 'assistant') return it.followUps;
+  }
+  return [];
+}
