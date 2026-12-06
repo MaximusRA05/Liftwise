@@ -11,7 +11,8 @@ export interface Config {
   aiDailyTurns: number;
 }
 
-export const DEFAULT_OPENROUTER_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
+/** OpenRouter's auto router picks a model per request, as Bitewise's free default does. */
+export const DEFAULT_OPENROUTER_MODEL = 'openrouter/auto-beta';
 
 const DEV_ORIGINS = ['http://localhost:8081', 'http://127.0.0.1:8081', 'http://localhost:19006'];
 
