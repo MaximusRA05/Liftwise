@@ -13,7 +13,7 @@ describe('live workout store', () => {
   test('resumes an unfinished workout after reload', () => {
     const db = createTestDb(); seedExercises(db);
     const w = startWorkout(db, { name: 'Push Day' }, 1000);
-    const we = addExercise(db, w.id, 'bench-press-barbell');
+    const we = addExercise(db, w.id, 'ds-0025');
     completeSet(db, we.sets[0].id, 2000);
     useWorkout.setState({ workout: null }); useWorkout.getState().load(db);
     expect(useWorkout.getState().workout?.exercises[0].sets[0].completed).toBe(true);
@@ -37,8 +37,8 @@ describe('live workout store', () => {
     const db = createTestDb(); seedExercises(db);
     useWorkout.getState().start(db, {});
     const workoutId = useWorkout.getState().workout!.id;
-    const we = useWorkout.getState().act(db, (d) => addExercise(d, workoutId, 'bench-press-barbell'));
-    expect(we.exercise.id).toBe('bench-press-barbell');
+    const we = useWorkout.getState().act(db, (d) => addExercise(d, workoutId, 'ds-0025'));
+    expect(we.exercise.id).toBe('ds-0025');
     expect(useWorkout.getState().workout?.exercises).toHaveLength(1);
     expect(getWorkout(db, workoutId)?.exercises).toHaveLength(1);
   });

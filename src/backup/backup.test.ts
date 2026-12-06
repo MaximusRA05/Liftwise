@@ -10,7 +10,7 @@ import { workoutsCsv, CSV_HEADER } from './csv';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
 
-const BENCH = 'bench-press-barbell';
+const BENCH = 'ds-0025';
 const KG_225_LB = 225 * 0.45359237;
 
 /** A db with the seed exercises and one finished workout: bench 225 lb x 5 at 1 000 ms. */
@@ -130,7 +130,7 @@ describe('workoutsCsv', () => {
     expect(lines).toHaveLength(2);
     const d = new Date(1000);
     const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    expect(lines[1]).toBe(`${local},"Push, day",Bench Press (Barbell),1,normal,102.06,5,,,`);
+    expect(lines[1]).toBe(`${local},"Push, day",Barbell Bench Press,1,normal,102.06,5,,,`);
   });
 });
 

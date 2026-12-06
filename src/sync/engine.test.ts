@@ -23,7 +23,7 @@ import { restoreBackup } from '../backup/restore';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
 
-const BENCH = 'bench-press-barbell';
+const BENCH = 'ds-0025';
 
 function exRow(id: string, updatedAt: number, name = 'X'): SyncRow {
   return {

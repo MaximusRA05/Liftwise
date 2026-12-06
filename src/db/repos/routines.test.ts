@@ -30,8 +30,8 @@ import {
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
 
-const BENCH = 'bench-press-barbell';
-const DIP = 'dip';
+const BENCH = 'ds-0025';
+const DIP = 'ds-0251';
 
 function freshDb(): Db {
   const db = createTestDb();
@@ -128,7 +128,7 @@ describe('routine repository', () => {
     updateSet(db, second.sets[0].id, { reps: 12 });
     completeSet(db, second.sets[0].id, 3000);
     // Never completed, so it is dropped by finish and must not become a target.
-    const extra = addExercise(db, w.id, 'squat-barbell');
+    const extra = addExercise(db, w.id, 'ds-0043');
     expect(extra.sets).toHaveLength(1);
     finishWorkout(db, w.id, 4000);
 

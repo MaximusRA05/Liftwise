@@ -6,6 +6,7 @@ import {
   bestPoint,
   displaySeries,
   exerciseSeries,
+  exerciseStats,
   exercisesDone,
   lastTopSets,
   recentExercises,
@@ -16,10 +17,10 @@ import type { SetType } from '../../domain/types';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
 
-const BENCH = 'bench-press-barbell';
-const ASSISTED = 'assisted-pull-up-band';
-const PULL_UP = 'pull-up';
-const RUN = 'run';
+const BENCH = 'ds-0025';
+const ASSISTED = 'ds-0017';
+const PULL_UP = 'ds-0652';
+const RUN = 'ds-0685';
 
 function freshDb(): Db {
   const db = createTestDb();
@@ -234,7 +235,7 @@ describe('picker helpers', () => {
 
     expect(recentExercises(db).map((e) => e.id)).toEqual([BENCH, PULL_UP]);
     expect(recentExercises(db, 1).map((e) => e.id)).toEqual([BENCH]);
-    expect(recentExercises(db)[0]).toMatchObject({ name: 'Bench Press (Barbell)', muscle: 'chest' });
+    expect(recentExercises(db)[0]).toMatchObject({ name: 'Barbell Bench Press', muscle: 'chest' });
   });
 
   test('recentExercises is empty with no history', () => {
@@ -256,5 +257,26 @@ describe('picker helpers', () => {
     expect(top.get(BENCH)).toMatchObject({ kg: 85, reps: 5 });
     expect(top.get(PULL_UP)).toMatchObject({ reps: 11 });
     expect(top.has(RUN)).toBe(false);
+  });
+});
+
+describe('exerciseStats', () => {
+  test('never done: no last, no best, zero times', () => {
+    expect(exerciseStats(freshDb(), BENCH, 'kg')).toEqual({ last: null, best: null, times: 0 });
+  });
+
+  test('last session top set, best heaviest in display units, and the session count', () => {
+    const db = freshDb();
+    finishedWorkout(db, at(2026, 0, 5), BENCH, [{ kg: 100, reps: 5 }]);
+    finishedWorkout(db, at(2026, 0, 12), BENCH, [{ kg: 80, reps: 8 }, { kg: 60, reps: 10, setType: 'warmup' }]);
+    const stats = exerciseStats(db, BENCH, 'kg');
+    expect(stats.times).toBe(2);
+    expect(stats.last).toMatchObject({ kg: 80, reps: 8 });
+    expect(stats.best).toEqual({ metric: 'best', value: 100 });
+    expect(exerciseStats(db, BENCH, 'lb').best?.value).toBeCloseTo(220.46, 1);
+  });
+
+  test('unknown exercise is empty', () => {
+    expect(exerciseStats(freshDb(), 'nope', 'kg')).toEqual({ last: null, best: null, times: 0 });
   });
 });
