@@ -44,9 +44,9 @@ function insertMissing(db: Db): void {
 
 /**
  * Soft-deletes legacy seed exercises that nothing references, so the picker only shows the new library.
- * Kept untouched: custom exercises, anything a workout or routine uses (history and PRs stay intact),
- * and rows that were ever edited (updatedAt > 0). updatedAt stays 0, so a push (updatedAt >= 1) never
- * carries the hide, and a pulled copy that brings the row back is simply hidden again on the next launch.
+ * Kept untouched: custom exercises and anything a workout or routine uses (history and PRs stay intact).
+ * updatedAt is not changed (synced rows carry a real timestamp, so it is not always 0): the hide is local
+ * only, never pushed, and a pulled copy that brings the row back is simply hidden again on the next launch.
  * Idempotent. Returns how many rows were hidden.
  */
 export function hideUnusedLegacy(db: Db): number {
@@ -59,7 +59,6 @@ export function hideUnusedLegacy(db: Db): number {
       and(
         inArray(exercises.id, LEGACY_IDS),
         eq(exercises.isCustom, false),
-        eq(exercises.updatedAt, 0),
         isNull(exercises.deletedAt),
         notInArray(exercises.id, usedInRoutines),
         notInArray(exercises.id, usedInWorkouts),

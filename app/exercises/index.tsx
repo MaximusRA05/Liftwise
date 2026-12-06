@@ -142,6 +142,7 @@ export default function ExerciseLibraryScreen() {
           </ScrollView>
 
           <FlatList
+            showsVerticalScrollIndicator={false}
             style={styles.list}
             data={rows}
             numColumns={2}

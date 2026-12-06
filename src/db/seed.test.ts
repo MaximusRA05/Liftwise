@@ -37,7 +37,7 @@ describe('seed', () => {
 });
 
 describe('hideUnusedLegacy', () => {
-  test('hides unreferenced legacy rows, keeps referenced, edited and custom ones', () => {
+  test('hides unreferenced legacy rows, keeps referenced and custom ones, hides edited unused ones too', () => {
     const db = legacyDb();
     const w = startWorkout(db, {}, 1000);
     addExercise(db, w.id, IN_WORKOUT);
@@ -53,7 +53,7 @@ describe('hideUnusedLegacy', () => {
     expect(live.has(UNUSED)).toBe(false);
     expect(live.has(IN_WORKOUT)).toBe(true);
     expect(live.has(IN_ROUTINE)).toBe(true);
-    expect(live.has(EDITED)).toBe(true);
+    expect(live.has(EDITED)).toBe(false);
     expect(live.has(custom.id)).toBe(true);
     // A hidden row stays readable for history.
     expect(getExercise(db, UNUSED)?.name).toBe(`Legacy ${UNUSED}`);
@@ -61,10 +61,19 @@ describe('hideUnusedLegacy', () => {
 
   test('second run changes nothing', () => {
     const db = legacyDb();
-    expect(hideUnusedLegacy(db)).toBe(3);
+    expect(hideUnusedLegacy(db)).toBe(4);
     const before = db.select().from(exercises).all();
     expect(hideUnusedLegacy(db)).toBe(0);
     expect(db.select().from(exercises).all()).toEqual(before);
+  });
+
+  test('keeps a synced row updatedAt, so a later push does not carry the hide', () => {
+    const db = legacyDb();
+    hideUnusedLegacy(db);
+    const edited = db.select().from(exercises).where(eq(exercises.id, EDITED)).get();
+    expect(edited?.deletedAt).not.toBeNull();
+    const pushed = collectChanges(db, (edited?.updatedAt ?? 0) + 1).rows.filter((r) => r.tbl === 'exercises').map((r) => r.id);
+    expect(pushed).not.toContain(EDITED);
   });
 
   test('is never pushed by sync: updatedAt stays 0', () => {
