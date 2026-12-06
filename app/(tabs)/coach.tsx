@@ -147,14 +147,15 @@ function SignedIn() {
             </View>
           }
           renderItem={({ item }) => (
-            <Pressable accessibilityRole="button" onPress={() => setOpen(item.id)} style={styles.suggestion}>
+            <View style={styles.suggestion}>
               <Glass style={styles.chatRow}>
-                <View style={{ flex: 1 }}>
+                {/* Two sibling buttons: web does not allow a button inside a button. */}
+                <Pressable accessibilityRole="button" onPress={() => setOpen(item.id)} style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ fontFamily: font.uiBold, fontSize: 15, color: color.text }}>
                     {item.title}
                   </Text>
                   <Mono style={{ fontSize: 11, color: color.textDim, marginTop: 4 }}>{dayLabel(item.updatedAt)}</Mono>
-                </View>
+                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   hitSlop={8}
@@ -169,7 +170,7 @@ function SignedIn() {
                   <Mono style={{ fontSize: 11, color: color.textDim }}>{confirmDelete === item.id ? 'CONFIRM' : 'DELETE'}</Mono>
                 </Pressable>
               </Glass>
-            </Pressable>
+            </View>
           )}
         />
       </View>
