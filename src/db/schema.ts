@@ -146,3 +146,52 @@ export const syncTombstones = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.tbl, t.id] })],
 );
+
+// --- AI coach: local only, never synced (no sync triggers, not part of backups) ---
+
+export const aiChats = sqliteTable('aiChats', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  createdAt: integer('createdAt').notNull(),
+  updatedAt: integer('updatedAt').notNull(),
+});
+
+/** `content` is the exact API content (string or blocks, thinking included) as JSON. Append only. */
+export const aiMessages = sqliteTable(
+  'aiMessages',
+  {
+    id: text('id').primaryKey(),
+    chatId: text('chatId')
+      .notNull()
+      .references(() => aiChats.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    role: text('role').$type<'user' | 'assistant'>().notNull(),
+    content: text('content').notNull(),
+    createdAt: integer('createdAt').notNull(),
+  },
+  (t) => [index('aiMessages_chatId_idx').on(t.chatId)],
+);
+
+export const aiProposals = sqliteTable(
+  'aiProposals',
+  {
+    id: text('id').primaryKey(),
+    messageId: text('messageId')
+      .notNull()
+      .references(() => aiMessages.id, { onDelete: 'cascade' }),
+    toolUseId: text('toolUseId').notNull(),
+    payload: text('payload').notNull(), // JSON
+    status: text('status').$type<'pending' | 'saved' | 'dismissed'>().notNull().default('pending'),
+    routineId: text('routineId'),
+    createdAt: integer('createdAt').notNull(),
+  },
+  (t) => [index('aiProposals_messageId_idx').on(t.messageId)],
+);
+
+export const coachNotes = sqliteTable('coachNotes', {
+  workoutId: text('workoutId')
+    .primaryKey()
+    .references(() => workouts.id, { onDelete: 'cascade' }),
+  text: text('text').notNull(),
+  createdAt: integer('createdAt').notNull(),
+});
