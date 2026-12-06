@@ -61,6 +61,7 @@ Shared values live in `src/ui/liquid.ts`: `LIQUID_EASE` = `Easing.bezier(0.3, 0.
 | Kind | Spec | Example |
 |---|---|---|
 | Moving indicator | Stretch: the edge facing the target arrives by 45% of the move, the other edge follows from 30%, the shape thins to `scaleY` 0.78 mid-move. `stretchFrame` (`src/domain/liquid.ts`), `LIQUID_MS`, `LIQUID_EASE` | Tab pill |
+| Pill drag | Touch the tab pill and it lifts: grows 16% and its chrome fades into a clear glass lens that magnifies the icon under it 18%. Drag from anywhere on the bar (8 px slop) and it follows the finger on a critically damped spring, stretches with speed (up to 1.32 × wide) and rubber-bands up to 28 px past the ends. Each tab crossed gives a selection tick. Let go: it settles on the nearest tab (a flick carries 100 ms ahead), the lens turns back to metal, and only then the page changes, as on iOS. Rules in `src/domain/tabDrag.ts` | Tab pill |
 | Press (chrome) | Squash `useSquash`: 1.05 × 0.86 → 0.98 × 1.03 → rest, `LIQUID_MS` | Primary `GlossButton`, `CheckBox` |
 | Press (glass) | Scale to ~0.92–0.96, immediate | Ghost buttons, tabs |
 | Sheen | One diagonal light band sweeps across, `SHEEN_MS`, once per move or press. Primary chrome only | Tab pill, primary button |
