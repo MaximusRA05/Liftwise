@@ -1,4 +1,4 @@
-import { limitedJson, parseProposal, proposalToRoutine, toolRoundLabel } from './aiTools';
+import { chatItems, coachErrorText, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, toolRoundLabel } from './aiTools';
 
 const good = {
   name: ' Push ',
@@ -73,5 +73,67 @@ describe('limitedJson', () => {
 describe('toolRoundLabel', () => {
   it('dedupes', () => {
     expect(toolRoundLabel(['recent_workouts', 'recent_workouts', 'get_profile'])).toBe('Looked at recent workouts, your settings');
+  });
+});
+
+describe('chatItems', () => {
+  it('shows text, one tools line per round and a card per proposal, and hides thinking and results', () => {
+    const items = chatItems([
+      { id: 'm0', role: 'user', content: 'Today is 2026-12-06.\n\nhow is bench?' },
+      {
+        id: 'm1',
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: 'x', signature: 's' },
+          { type: 'tool_use', id: 'a', name: 'recent_workouts', input: {} },
+          { type: 'tool_use', id: 'b', name: 'recent_workouts', input: {} },
+        ],
+      },
+      { id: 'm2', role: 'user', content: [{ type: 'tool_result', tool_use_id: 'a', content: '{}' }] },
+      {
+        id: 'm3',
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'Up 5 kg.' },
+          { type: 'tool_use', id: 'p', name: 'propose_routine', input: {} },
+        ],
+      },
+    ]);
+    expect(items).toEqual([
+      { kind: 'user', key: 'm0', text: 'how is bench?' },
+      { kind: 'tools', key: 'm1:tools', label: 'Looked at recent workouts' },
+      { kind: 'assistant', key: 'm3:text', text: 'Up 5 kg.' },
+      { kind: 'proposal', key: 'm3:p', toolUseId: 'p' },
+    ]);
+  });
+});
+
+describe('needsRetry', () => {
+  it('is true only when the last message is the user', () => {
+    expect(needsRetry([])).toBe(false);
+    expect(needsRetry([{ role: 'user', content: 'x' }])).toBe(true);
+    expect(needsRetry([{ role: 'user', content: 'x' }, { role: 'assistant', content: [] }])).toBe(false);
+  });
+});
+
+describe('describeSets', () => {
+  const kg = (n: number) => String(n);
+  it('groups identical sets', () => {
+    expect(describeSets([{ reps: 5, weightKg: 60 }, { reps: 5, weightKg: 60 }, { reps: 5, weightKg: 60 }], 'kg', kg)).toBe('3 × 5 @ 60 kg');
+  });
+  it('lists different sets and time or distance', () => {
+    expect(describeSets([{ reps: 8 }, { reps: 6, weightKg: 20 }], 'kg', kg)).toBe('8 · 6 @ 20 kg');
+    expect(describeSets([{ durationSec: 60 }], 'kg', kg)).toBe('60 s');
+    expect(describeSets([{ distanceM: 400, durationSec: 90 }], 'kg', kg)).toBe('90 s · 400 m');
+  });
+});
+
+describe('coachErrorText', () => {
+  it('maps the known cases', () => {
+    expect(coachErrorText(0, 'x')).toBe('Needs internet');
+    expect(coachErrorText(503, 'ai_not_configured')).toContain("isn't set up");
+    expect(coachErrorText(429, 'daily_limit')).toContain('limit');
+    expect(coachErrorText(429, 'rate_limited')).toContain('busy');
+    expect(coachErrorText(502, 'ai_unavailable')).toContain("couldn't answer");
   });
 });

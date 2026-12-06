@@ -374,7 +374,7 @@ function TabGlyph({ name, label, itemCenter, slot, center, lift, ink, dim, font 
 }
 
 function iconFor(routeName: string): TabIconName {
-  if (routeName === 'history' || routeName === 'progress' || routeName === 'settings') return routeName;
+  if (routeName === 'history' || routeName === 'progress' || routeName === 'coach' || routeName === 'settings') return routeName;
   return 'train';
 }
 

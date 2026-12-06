@@ -15,7 +15,7 @@ export type TurnOutcome =
   | { status: 'refusal' }
   | { status: 'step_cap' }
   /** The history is untouched; the last user message is still saved, so the turn can be retried. */
-  | { status: 'error'; error: string };
+  | { status: 'error'; error: string; /** HTTP status, 0 when the server can't be reached. */ code?: number };
 
 type Block = { type: string; id?: string; name?: string; input?: unknown };
 
@@ -41,20 +41,33 @@ export async function sendTurn(
   transport: Transport,
   now: () => number = Date.now,
   today = localDay(now()),
+  onChange?: () => void,
 ): Promise<{ chatId: string; outcome: TurnOutcome }> {
+  const id = saveUserMessage(db, chatId, userText, now, today);
+  onChange?.();
+  return { chatId: id, outcome: await runLoop(db, id, transport, now, onChange) };
+}
+
+/** Saves the user's message first, so it survives a failed request. Returns the chat id. */
+export function saveUserMessage(db: Db, chatId: string | null, userText: string, now: () => number = Date.now, today = localDay(now())): string {
   const text = userText.trim();
-  let id = chatId;
-  if (!id) {
-    id = createChat(db, text, now()).id;
+  if (!chatId) {
+    const id = createChat(db, text, now()).id;
     appendMessage(db, id, 'user', firstMessageText(text, today), now());
-  } else {
-    appendMessage(db, id, 'user', text, now());
+    return id;
   }
-  return { chatId: id, outcome: await runLoop(db, id, transport, now) };
+  appendMessage(db, chatId, 'user', text, now());
+  return chatId;
 }
 
 /** Continues a chat whose last message is a user message (after a failed send). Adds nothing to the history first. */
-export async function runLoop(db: Db, chatId: string, transport: Transport, now: () => number = Date.now): Promise<TurnOutcome> {
+export async function runLoop(
+  db: Db,
+  chatId: string,
+  transport: Transport,
+  now: () => number = Date.now,
+  onChange?: () => void,
+): Promise<TurnOutcome> {
   let rounds = 0;
   for (;;) {
     const history = chatMessages(db, chatId);
@@ -62,13 +75,20 @@ export async function runLoop(db: Db, chatId: string, transport: Transport, now:
     try {
       res = await transport({ mode: 'chat', messages: history.map((m) => ({ role: m.role, content: m.content })) });
     } catch (e) {
-      return { status: 'error', error: e instanceof Error ? e.message : 'Could not reach the coach.' };
+      const code = (e as { status?: unknown }).status;
+      return {
+        status: 'error',
+        error: e instanceof Error ? e.message : 'Could not reach the coach.',
+        ...(typeof code === 'number' ? { code } : {}),
+      };
     }
     if (res.refusal) {
       appendMessage(db, chatId, 'assistant', [{ type: 'text', text: REFUSAL_TEXT }], now());
+      onChange?.();
       return { status: 'refusal' };
     }
     const assistant = appendMessage(db, chatId, 'assistant', res.content, now());
+    onChange?.();
     if (res.stop_reason !== 'tool_use') return { status: 'done' };
 
     // Every tool_use in the message is answered in ONE user message.
@@ -78,9 +98,11 @@ export async function runLoop(db: Db, chatId: string, transport: Transport, now:
       return { type: 'tool_result', tool_use_id: u.id, content: r.content, ...(r.isError ? { is_error: true } : {}) };
     });
     appendMessage(db, chatId, 'user', results, now());
+    onChange?.();
     rounds += 1;
     if (rounds >= MAX_TOOL_ROUNDS) {
       appendMessage(db, chatId, 'assistant', [{ type: 'text', text: STEP_CAP_TEXT }], now());
+      onChange?.();
       return { status: 'step_cap' };
     }
   }

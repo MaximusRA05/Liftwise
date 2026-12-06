@@ -162,3 +162,86 @@ export function toolRoundLabel(names: string[]): string {
   const uniq = [...new Set(names.map((n) => labels[n] ?? n))];
   return `Looked at ${uniq.join(', ')}`;
 }
+
+// --- Chat display ---
+
+export type ChatItem =
+  | { kind: 'user'; key: string; text: string }
+  | { kind: 'assistant'; key: string; text: string }
+  | { kind: 'tools'; key: string; label: string }
+  | { kind: 'proposal'; key: string; toolUseId: string };
+
+interface Block {
+  type?: string;
+  text?: string;
+  name?: string;
+  id?: string;
+}
+
+const DATE_PREFIX = /^Today is \d{4}-\d{2}-\d{2}\.\n\n/;
+
+/**
+ * What the chat screen shows for stored messages: the user's text (without the date line), the assistant's
+ * text, one grey line per tool round, and a card where propose_routine was called. Thinking blocks and
+ * tool results are never shown.
+ */
+export function chatItems(messages: { id: string; role: 'user' | 'assistant'; content: unknown }[]): ChatItem[] {
+  const items: ChatItem[] = [];
+  for (const m of messages) {
+    if (m.role === 'user') {
+      if (typeof m.content === 'string') items.push({ kind: 'user', key: m.id, text: m.content.replace(DATE_PREFIX, '') });
+      continue; // tool_result messages
+    }
+    const blocks = (Array.isArray(m.content) ? m.content : []) as Block[];
+    const text = blocks
+      .filter((b) => b.type === 'text' && b.text)
+      .map((b) => b.text)
+      .join('\n\n')
+      .trim();
+    if (text) items.push({ kind: 'assistant', key: `${m.id}:text`, text });
+    const uses = blocks.filter((b) => b.type === 'tool_use');
+    const reads = uses.filter((b) => b.name !== 'propose_routine').map((b) => b.name ?? '');
+    if (reads.length > 0) items.push({ kind: 'tools', key: `${m.id}:tools`, label: toolRoundLabel(reads) });
+    for (const u of uses) {
+      if (u.name === 'propose_routine' && u.id) items.push({ kind: 'proposal', key: `${m.id}:${u.id}`, toolUseId: u.id });
+    }
+  }
+  return items;
+}
+
+/** True when the last stored message is the user's own question with no answer yet (a failed send). */
+export function needsRetry(messages: { role: 'user' | 'assistant'; content: unknown }[]): boolean {
+  const last = messages[messages.length - 1];
+  return !!last && last.role === 'user';
+}
+
+/** "3 × 5 @ 60 kg" for runs of identical sets, joined with " · ". `fmtKg` formats a kg value in the user's unit. */
+export function describeSets(sets: ProposalSet[], unitLabel: string, fmtKg: (kg: number) => string): string {
+  const one = (s: ProposalSet) => {
+    const parts: string[] = [];
+    if (s.reps != null) parts.push(`${s.reps}`);
+    if (s.durationSec != null) parts.push(`${s.durationSec} s`);
+    if (s.distanceM != null) parts.push(`${s.distanceM} m`);
+    let out = parts.join(' · ') || 'set';
+    if (s.weightKg != null) out += ` @ ${fmtKg(s.weightKg)} ${unitLabel}`;
+    return out;
+  };
+  const runs: { text: string; n: number }[] = [];
+  for (const s of sets) {
+    const text = one(s);
+    const last = runs[runs.length - 1];
+    if (last && last.text === text) last.n += 1;
+    else runs.push({ text, n: 1 });
+  }
+  return runs.map((r) => (r.n > 1 ? `${r.n} × ${r.text}` : r.text)).join(' · ');
+}
+
+/** Short, plain reason for a failed coach request. `status` is the HTTP status, or 0 when the server can't be reached. */
+export function coachErrorText(status: number | undefined, message: string): string {
+  if (status === 0) return 'Needs internet';
+  if (status === 401) return 'Sign in to use the coach.';
+  if (message === 'ai_not_configured') return "The coach isn't set up on the server yet.";
+  if (message === 'daily_limit') return "You've reached today's coach limit. Try again tomorrow.";
+  if (status === 429) return 'The coach is busy. Try again in a minute.';
+  return "The coach couldn't answer. Try again.";
+}
