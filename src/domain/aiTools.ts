@@ -281,6 +281,13 @@ export function coachErrorText(status: number | undefined, message: string): str
 }
 
 /** The follow-ups of the latest answer, or none once a newer question follows it. */
+/** While the coach is still thinking, drop the "checked" lines of the unfinished turn: the thinking frame names them. */
+export function withoutPendingTools(items: ChatItem[]): ChatItem[] {
+  let end = items.length;
+  while (end > 0 && items[end - 1].kind === 'tools') end--;
+  return end === items.length ? items : items.slice(0, end);
+}
+
 export function latestFollowUps(items: ChatItem[]): string[] {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
@@ -311,4 +318,30 @@ export function historyRows<C extends { id: string; updatedAt: number }>(chats: 
   if (today.length) out.push({ kind: 'label', key: 'l-today', label: 'TODAY' }, ...today.map((c) => row(c, true)));
   if (earlier.length) out.push({ kind: 'label', key: 'l-earlier', label: 'EARLIER' }, ...earlier.map((c) => row(c, false)));
   return out;
+}
+
+/**
+ * What the coach is doing right now, for the thinking frame: "Checking your workouts" for the latest lookup
+ * of the turn in progress (everything after the last question), or "Thinking" before the first one.
+ */
+export function lookupLabel(messages: { role: 'user' | 'assistant'; content: unknown }[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role === 'user') {
+      if (typeof m.content === 'string') break; // the question that started this turn
+      continue; // tool_result messages
+    }
+    const blocks = (Array.isArray(m.content) ? m.content : []) as Block[];
+    const reads = blocks.filter((b) => b.type === 'tool_use' && b.name !== 'propose_routine').map((b) => b.name ?? '');
+    if (reads.length > 0) return toolRoundLabel(reads).replace(/^Checked/, 'Checking');
+  }
+  return 'Thinking';
+}
+
+/** True once the coach's last stored message is a reply with no lookup left to run (the turn is answered). */
+export function turnAnswered(messages: { role: 'user' | 'assistant'; content: unknown }[]): boolean {
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== 'assistant') return false;
+  const blocks = (Array.isArray(last.content) ? last.content : []) as Block[];
+  return !blocks.some((b) => b.type === 'tool_use');
 }
