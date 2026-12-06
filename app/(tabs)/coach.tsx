@@ -23,8 +23,12 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { ChromeText } from '../../src/ui/ChromeText';
 import { Glass } from '../../src/ui/Glass';
 import { GlossButton } from '../../src/ui/GlossButton';
+import { CornerBrackets } from '../../src/ui/CornerBrackets';
+import { Metal } from '../../src/ui/Metal';
 import { Mono } from '../../src/ui/Mono';
+import Svg, { Path } from 'react-native-svg';
 
+const SEND_SIZE = 36;
 const SUGGESTIONS = ['How is my bench trending?', 'Build me a 3-day push/pull/legs', 'What did I skip this month?'];
 
 const dayLabel = (ms: number) => {
@@ -65,7 +69,7 @@ function SignedIn() {
   const db = useDb();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
-  const { color, font } = useTheme();
+  const { color, font, metal } = useTheme();
   const sendingChatId = useCoach((s) => s.sendingChatId);
   const errors = useCoach((s) => s.errors);
   // null: the chat list. 'new': a chat that has no messages yet. Otherwise a chat id.
@@ -100,7 +104,17 @@ function SignedIn() {
   const sending = sendingChatId !== null && sendingChatId === chatId;
   const busy = sendingChatId !== null;
   const error = chatId ? errors[chatId] : '';
+  const sendDisabled = busy || !draft.trim();
   const retry = !busy && !!chatId && needsRetry(messages);
+
+  // Follow-up chips show under the latest answer only, and only while no newer question follows it.
+  const chipsKey = useMemo(() => {
+    for (let i = items.length - 1; i >= 0; i--) {
+      if (items[i].kind === 'user') return null;
+      if (items[i].kind === 'assistant') return items[i].key;
+    }
+    return null;
+  }, [items]);
 
   const ask = (text: string) => {
     const t = text.trim();
@@ -177,9 +191,17 @@ function SignedIn() {
       style={[styles.page, { paddingTop: insets.top + 16 }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.topRow}>
-        <GlossButton label="Chats" variant="ghost" onPress={() => { setOpen(null); setConfirmDelete(null); }} testID="coach-back" />
-      </View>
+      <Pressable
+        testID="coach-back"
+        accessibilityRole="button"
+        accessibilityLabel="Back to chats"
+        hitSlop={8}
+        onPress={() => { setOpen(null); setConfirmDelete(null); }}
+        style={styles.back}
+      >
+        <Mono style={{ fontSize: 11, letterSpacing: 0.8, color: color.textDim }}>‹ CHATS</Mono>
+      </Pressable>
+      <ChromeText size={44}>COACH</ChromeText>
       <FlatList
         ref={listRef}
         style={{ flex: 1 }}
@@ -199,7 +221,24 @@ function SignedIn() {
             );
           }
           if (item.kind === 'assistant') {
-            return <Text style={[styles.assistant, { fontFamily: font.ui, color: color.text }]}>{item.text}</Text>;
+            return (
+              <View>
+                <CornerBrackets style={styles.answer}>
+                  <Text style={{ fontFamily: font.ui, fontSize: 14, lineHeight: 20, color: color.text }}>{item.text}</Text>
+                </CornerBrackets>
+                {item.key === chipsKey ? (
+                  <View style={styles.chips}>
+                    {item.followUps.map((q: string) => (
+                      <Pressable key={q} accessibilityRole="button" onPress={() => ask(q)} disabled={busy}>
+                        <Glass style={styles.chip}>
+                          <Text style={{ fontFamily: font.ui, fontSize: 13, color: color.text }}>{q}</Text>
+                        </Glass>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            );
           }
           if (item.kind === 'tools') {
             return <Mono style={[styles.toolLine, { color: color.textDim }]}>{item.label}</Mono>;
@@ -209,7 +248,7 @@ function SignedIn() {
         }}
         ListFooterComponent={
           <View>
-            {sending ? <Text style={[styles.toolLine, { fontFamily: font.ui, color: color.textDim }]}>Thinking…</Text> : null}
+            {sending ? <Text style={[styles.thinking, { fontFamily: font.ui, color: color.textDim }]}>Thinking…</Text> : null}
             {error ? (
               <View style={styles.errorRow}>
                 <Text style={{ fontFamily: font.ui, fontSize: 13, color: color.textDim, flex: 1 }}>{error}</Text>
@@ -236,7 +275,23 @@ function SignedIn() {
             onSubmitEditing={() => ask(draft)}
             blurOnSubmit
           />
-          <GlossButton label="Send" onPress={() => ask(draft)} disabled={busy || !draft.trim()} testID="coach-send" />
+          <Pressable
+            testID="coach-send"
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            onPress={() => ask(draft)}
+            disabled={sendDisabled}
+            accessibilityState={{ disabled: sendDisabled }}
+            style={[styles.send, { backgroundColor: metal.body[2], opacity: sendDisabled ? 0.35 : 1 }]}
+          >
+            <Metal height={SEND_SIZE} />
+            {/* Wrapped in a View: on web the absolutely positioned Metal would otherwise paint over a bare Svg. */}
+            <View pointerEvents="none">
+              <Svg width={20} height={20} viewBox="0 0 24 24">
+                <Path d="M12 19V5 M5.5 11.5L12 5l6.5 6.5" stroke={metal.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              </Svg>
+            </View>
+          </Pressable>
         </Glass>
       </View>
     </KeyboardAvoidingView>
@@ -248,14 +303,18 @@ const styles = StyleSheet.create({
   panel: { padding: 16, marginTop: 16 },
   body: { fontSize: 14, lineHeight: 20 },
   row: { flexDirection: 'row', marginTop: 12 },
-  topRow: { flexDirection: 'row', marginBottom: 4 },
+  back: { alignSelf: 'flex-start', paddingVertical: 4 },
+  answer: { marginTop: 16, padding: 12, marginRight: 24 },
+  chips: { marginTop: 12, gap: 8, alignItems: 'flex-start' },
+  chip: { paddingVertical: 8, paddingHorizontal: 12 },
+  send: { width: SEND_SIZE, height: SEND_SIZE, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   suggestion: { marginTop: 12 },
   suggestionInner: { padding: 12 },
   chatRow: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   userBubble: { alignSelf: 'flex-end', maxWidth: '85%', paddingVertical: 8, paddingHorizontal: 12, marginTop: 12 },
-  assistant: { fontSize: 14, lineHeight: 20, marginTop: 12 },
-  toolLine: { fontSize: 11, marginTop: 8 },
+  toolLine: { fontSize: 10, letterSpacing: 0.5, marginTop: 8, textTransform: 'uppercase' },
+  thinking: { fontSize: 12.5, marginTop: 8 },
   errorRow: { flexDirection: 'row', marginTop: 12 },
-  inputWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 8 },
-  input: { flex: 1, fontSize: 14, maxHeight: 120, paddingHorizontal: 8, paddingVertical: 6 },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 12, paddingRight: 6, borderRadius: 24 },
+  input: { flex: 1, fontSize: 14, maxHeight: 120, paddingHorizontal: 8, paddingVertical: 6, outlineWidth: 0 },
 });

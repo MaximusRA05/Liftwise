@@ -1,4 +1,4 @@
-import { chatItems, coachErrorText, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, toolRoundLabel } from './aiTools';
+import { chatItems, coachErrorText, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, splitFollowUps, toolRoundLabel } from './aiTools';
 
 const good = {
   name: ' Push ',
@@ -72,7 +72,7 @@ describe('limitedJson', () => {
 
 describe('toolRoundLabel', () => {
   it('dedupes', () => {
-    expect(toolRoundLabel(['recent_workouts', 'recent_workouts', 'get_profile'])).toBe('Looked at recent workouts, your settings');
+    expect(toolRoundLabel(['recent_workouts', 'recent_workouts', 'get_profile'])).toBe('Checked your workouts, settings');
   });
 });
 
@@ -101,10 +101,43 @@ describe('chatItems', () => {
     ]);
     expect(items).toEqual([
       { kind: 'user', key: 'm0', text: 'how is bench?' },
-      { kind: 'tools', key: 'm1:tools', label: 'Looked at recent workouts' },
-      { kind: 'assistant', key: 'm3:text', text: 'Up 5 kg.' },
+      { kind: 'assistant', key: 'm3:text', text: 'Up 5 kg.', followUps: [] },
+      { kind: 'tools', key: 'm1:tools', label: 'Checked your workouts' },
       { kind: 'proposal', key: 'm3:p', toolUseId: 'p' },
     ]);
+  });
+});
+
+describe('chatItems follow-ups and ordering', () => {
+  const msgs = [
+    { id: 'u', role: 'user' as const, content: 'q' },
+    { id: 'a', role: 'assistant' as const, content: [{ type: 'tool_use', id: 't', name: 'get_profile', input: {} }] },
+    { id: 'r', role: 'user' as const, content: [{ type: 'tool_result', tool_use_id: 't', content: '{}' }] },
+    { id: 'b', role: 'assistant' as const, content: [{ type: 'text', text: 'Hi.\nFOLLOWUPS: one? | two?' }] },
+  ];
+  it('strips the line, exposes follow-ups, and puts the tools line after its answer', () => {
+    expect(chatItems(msgs)).toEqual([
+      { kind: 'user', key: 'u', text: 'q' },
+      { kind: 'assistant', key: 'b:text', text: 'Hi.', followUps: ['one?', 'two?'] },
+      { kind: 'tools', key: 'a:tools', label: 'Checked your settings' },
+    ]);
+  });
+  it('keeps a tools line with no answer after it where it is', () => {
+    expect(chatItems(msgs.slice(0, 3)).map((i) => i.kind)).toEqual(['user', 'tools']);
+  });
+});
+
+describe('splitFollowUps', () => {
+  it('parses the last line', () => {
+    expect(splitFollowUps('Answer.\n\nfollowups:  a? |  b?  \n\n')).toEqual({ text: 'Answer.', followUps: ['a?', 'b?'] });
+  });
+  it('keeps at most 2 and drops empties', () => {
+    expect(splitFollowUps('x\nFOLLOWUPS: a | | b | c').followUps).toEqual(['a', 'b']);
+  });
+  it('leaves text unchanged when missing or malformed', () => {
+    expect(splitFollowUps('Plain.')).toEqual({ text: 'Plain.', followUps: [] });
+    expect(splitFollowUps('FOLLOWUPS: \nmore')).toEqual({ text: 'FOLLOWUPS: \nmore', followUps: [] });
+    expect(splitFollowUps('x\nFOLLOWUPS: | ')).toEqual({ text: 'x\nFOLLOWUPS: | ', followUps: [] });
   });
 });
 
