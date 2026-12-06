@@ -147,27 +147,45 @@ export function limitedJson(value: unknown, max = MAX_TOOL_RESULT_CHARS): string
   return JSON.stringify({ truncated: true, error: 'result too large' });
 }
 
-/** One-line grey summary of a tool round, e.g. "Looked at recent workouts". */
+/** One-line grey summary of a tool round, e.g. "Checked your workouts". */
 export function toolRoundLabel(names: string[]): string {
   const labels: Record<string, string> = {
-    get_profile: 'your settings',
+    get_profile: 'settings',
     list_exercises: 'exercises',
-    recent_workouts: 'recent workouts',
-    workout_detail: 'a workout',
+    recent_workouts: 'workouts',
+    workout_detail: 'workout',
     exercise_history: 'exercise history',
     weekly_summary: 'weekly totals',
-    list_routines: 'your routines',
-    propose_routine: 'a routine',
+    list_routines: 'routines',
+    propose_routine: 'routine',
   };
   const uniq = [...new Set(names.map((n) => labels[n] ?? n))];
-  return `Looked at ${uniq.join(', ')}`;
+  return `Checked your ${uniq.join(', ')}`;
+}
+
+const FOLLOWUPS_LINE = /(?:^|\n)[ \t]*FOLLOWUPS:([^\n]*)\s*$/i;
+
+/**
+ * Splits the coach's final `FOLLOWUPS: a | b` line off an answer. Returns at most 2 questions; when the line
+ * is missing or has no questions, the text comes back unchanged.
+ */
+export function splitFollowUps(text: string): { text: string; followUps: string[] } {
+  const m = FOLLOWUPS_LINE.exec(text);
+  if (!m) return { text, followUps: [] };
+  const followUps = m[1]
+    .split('|')
+    .map((q) => q.trim())
+    .filter(Boolean)
+    .slice(0, 2);
+  if (followUps.length === 0) return { text, followUps: [] };
+  return { text: text.slice(0, m.index).trim(), followUps };
 }
 
 // --- Chat display ---
 
 export type ChatItem =
   | { kind: 'user'; key: string; text: string }
-  | { kind: 'assistant'; key: string; text: string }
+  | { kind: 'assistant'; key: string; text: string; followUps: string[] }
   | { kind: 'tools'; key: string; label: string }
   | { kind: 'proposal'; key: string; toolUseId: string };
 
@@ -182,30 +200,44 @@ const DATE_PREFIX = /^Today is \d{4}-\d{2}-\d{2}\.\n\n/;
 
 /**
  * What the chat screen shows for stored messages: the user's text (without the date line), the assistant's
- * text, one grey line per tool round, and a card where propose_routine was called. Thinking blocks and
- * tool results are never shown.
+ * text (follow-up line stripped), a card where propose_routine was called, and one grey line per run of tool
+ * rounds. The tool line goes after the answer it led to: it is held back until the next assistant text
+ * (or the end of that turn) and then emitted just after it. Thinking blocks and tool results are never shown.
  */
 export function chatItems(messages: { id: string; role: 'user' | 'assistant'; content: unknown }[]): ChatItem[] {
   const items: ChatItem[] = [];
+  let pending: ChatItem[] = [];
+  const flush = () => {
+    items.push(...pending);
+    pending = [];
+  };
   for (const m of messages) {
     if (m.role === 'user') {
-      if (typeof m.content === 'string') items.push({ kind: 'user', key: m.id, text: m.content.replace(DATE_PREFIX, '') });
+      if (typeof m.content === 'string') {
+        flush();
+        items.push({ kind: 'user', key: m.id, text: m.content.replace(DATE_PREFIX, '') });
+      }
       continue; // tool_result messages
     }
     const blocks = (Array.isArray(m.content) ? m.content : []) as Block[];
-    const text = blocks
+    const raw = blocks
       .filter((b) => b.type === 'text' && b.text)
       .map((b) => b.text)
       .join('\n\n')
       .trim();
-    if (text) items.push({ kind: 'assistant', key: `${m.id}:text`, text });
+    if (raw) {
+      const { text, followUps } = splitFollowUps(raw);
+      items.push({ kind: 'assistant', key: `${m.id}:text`, text, followUps });
+      flush();
+    }
     const uses = blocks.filter((b) => b.type === 'tool_use');
     const reads = uses.filter((b) => b.name !== 'propose_routine').map((b) => b.name ?? '');
-    if (reads.length > 0) items.push({ kind: 'tools', key: `${m.id}:tools`, label: toolRoundLabel(reads) });
+    if (reads.length > 0) pending.push({ kind: 'tools', key: `${m.id}:tools`, label: toolRoundLabel(reads) });
     for (const u of uses) {
       if (u.name === 'propose_routine' && u.id) items.push({ kind: 'proposal', key: `${m.id}:${u.id}`, toolUseId: u.id });
     }
   }
+  flush();
   return items;
 }
 
