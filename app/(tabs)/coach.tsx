@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,7 +68,6 @@ function SignedIn() {
   const { color, font } = useTheme();
   const sendingChatId = useCoach((s) => s.sendingChatId);
   const errors = useCoach((s) => s.errors);
-  const version = useCoach((s) => s.version);
   // null: the chat list. 'new': a chat that has no messages yet. Otherwise a chat id.
   const [open, setOpen] = useState<string | null>(null);
   const [chats, setChats] = useState<Chat[]>([]);
@@ -91,13 +90,9 @@ function SignedIn() {
     }
   }, [db, open]);
 
-  // `version` is a dependency so the open chat reloads when the store saves a message.
-  useFocusEffect(
-    useCallback(() => {
-      void version;
-      reload();
-    }, [reload, version]),
-  );
+  useFocusEffect(reload);
+  // The store bumps `version` on every saved message. useFocusEffect does not re-run for that, so the reply would stay hidden.
+  useEffect(() => useCoach.subscribe((s, prev) => s.version !== prev.version && reload()), [reload]);
 
   const items = useMemo(() => chatItems(messages), [messages]);
   const byToolUse = useMemo(() => new Map(proposals.map((p) => [p.toolUseId, p])), [proposals]);
