@@ -15,7 +15,7 @@ import {
   type StoredProposal,
 } from '../../src/db/repos/ai';
 import { getSettings } from '../../src/db/repos/settings';
-import { chatItems, needsRetry } from '../../src/domain/aiTools';
+import { chatItems, latestFollowUps, needsRetry } from '../../src/domain/aiTools';
 import type { Unit } from '../../src/domain/types';
 import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useAccount } from '../../src/sync/useAccount';
@@ -108,13 +108,7 @@ function SignedIn() {
   const retry = !busy && !!chatId && needsRetry(messages);
 
   // Follow-up chips show under the latest answer only, and only while no newer question follows it.
-  const chipsKey = useMemo(() => {
-    for (let i = items.length - 1; i >= 0; i--) {
-      if (items[i].kind === 'user') return null;
-      if (items[i].kind === 'assistant') return items[i].key;
-    }
-    return null;
-  }, [items]);
+  const followUps = latestFollowUps(items);
 
   const ask = (text: string) => {
     const t = text.trim();
@@ -226,17 +220,6 @@ function SignedIn() {
                 <CornerBrackets style={styles.answer}>
                   <Text style={{ fontFamily: font.ui, fontSize: 14, lineHeight: 20, color: color.text }}>{item.text}</Text>
                 </CornerBrackets>
-                {item.key === chipsKey ? (
-                  <View style={styles.chips}>
-                    {item.followUps.map((q: string) => (
-                      <Pressable key={q} accessibilityRole="button" onPress={() => ask(q)} disabled={busy}>
-                        <Glass style={styles.chip}>
-                          <Text style={{ fontFamily: font.ui, fontSize: 13, color: color.text }}>{q}</Text>
-                        </Glass>
-                      </Pressable>
-                    ))}
-                  </View>
-                ) : null}
               </View>
             );
           }
@@ -248,6 +231,18 @@ function SignedIn() {
         }}
         ListFooterComponent={
           <View>
+            {/* Follow-ups sit in the footer, under the latest answer and its "checked" line. */}
+            {followUps.length > 0 ? (
+              <View style={styles.chips}>
+                {followUps.map((q) => (
+                  <Pressable key={q} accessibilityRole="button" onPress={() => ask(q)} disabled={busy}>
+                    <Glass style={styles.chip}>
+                      <Text style={{ fontFamily: font.ui, fontSize: 13, color: color.text }}>{q}</Text>
+                    </Glass>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             {sending ? <Text style={[styles.thinking, { fontFamily: font.ui, color: color.textDim }]}>Thinking…</Text> : null}
             {error ? (
               <View style={styles.errorRow}>
@@ -305,7 +300,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', marginTop: 12 },
   back: { alignSelf: 'flex-start', paddingVertical: 4 },
   answer: { marginTop: 16, padding: 12, marginRight: 24 },
-  chips: { marginTop: 12, gap: 8, alignItems: 'flex-start' },
+  chips: { marginTop: 12, gap: 8, flexDirection: 'row', flexWrap: 'wrap' },
   chip: { paddingVertical: 8, paddingHorizontal: 12 },
   send: { width: SEND_SIZE, height: SEND_SIZE, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   suggestion: { marginTop: 12 },

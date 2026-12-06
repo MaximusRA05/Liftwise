@@ -1,4 +1,4 @@
-import { chatItems, coachErrorText, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, splitFollowUps, toolRoundLabel } from './aiTools';
+import { chatItems, coachErrorText, latestFollowUps, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, splitFollowUps, toolRoundLabel } from './aiTools';
 
 const good = {
   name: ' Push ',
@@ -169,5 +169,16 @@ describe('coachErrorText', () => {
     expect(coachErrorText(429, 'rate_limited')).toContain('busy');
     expect(coachErrorText(502, 'ai_unavailable')).toContain("couldn't answer");
     expect(coachErrorText(undefined, 'no such table: ai_messages')).toBe("The coach couldn't answer: no such table: ai_messages");
+  });
+});
+
+describe('latestFollowUps', () => {
+  const a = (key: string, followUps: string[]) => ({ kind: 'assistant' as const, key, text: 'x', followUps });
+  it('takes the latest answer, past tool lines', () => {
+    expect(latestFollowUps([a('1', ['old']), { kind: 'user', key: 'u', text: 'q' }, a('2', ['new']), { kind: 'tools', key: 't', label: 'Checked' }])).toEqual(['new']);
+  });
+  it('is empty once a newer question follows', () => {
+    expect(latestFollowUps([a('1', ['old']), { kind: 'user', key: 'u', text: 'q' }])).toEqual([]);
+    expect(latestFollowUps([])).toEqual([]);
   });
 });
