@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getCoachNote } from '../../src/db/repos/ai';
 import { ExerciseBlock } from '../../src/components/ExerciseBlock';
 import { useDb } from '../../src/db/DbProvider';
 import { getSettings } from '../../src/db/repos/settings';
@@ -26,6 +27,7 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { ActionMenu, type MenuAction } from '../../src/ui/ActionMenu';
 import { Backdrop } from '../../src/ui/Backdrop';
 import { ChromeText } from '../../src/ui/ChromeText';
+import { Glass } from '../../src/ui/Glass';
 import { GlossButton } from '../../src/ui/GlossButton';
 import { Mono } from '../../src/ui/Mono';
 import { StatTile } from '../../src/ui/StatTile';
@@ -44,6 +46,7 @@ export default function WorkoutDetailScreen() {
   const unit: Unit = settings.unit;
 
   const [workout, setWorkout] = useState<Workout | null>(null);
+  const [coachNote, setCoachNote] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [editing, setEditing] = useState<{ setId: string; field: SetField } | null>(null);
   // Kept after the sheet closes so it can slide out with its data, as on the live screen.
@@ -56,6 +59,7 @@ export default function WorkoutDetailScreen() {
   const reload = useCallback(() => {
     const found = id ? getWorkout(db, id) : null;
     setWorkout(found && found.finishedAt !== null ? found : null);
+    setCoachNote(id ? getCoachNote(db, id) : null);
   }, [db, id]);
 
   useFocusEffect(reload);
@@ -145,6 +149,13 @@ export default function WorkoutDetailScreen() {
           <StatTile label="PRS" value={String(stats.prs)} />
         </View>
 
+        {coachNote ? (
+          <Glass style={styles.coach} testID="detail-coach-note">
+            <Mono style={{ fontSize: 10, color: color.textDim, marginBottom: 4 }}>COACH</Mono>
+            <Text style={{ fontFamily: font.ui, fontSize: 13.5, lineHeight: 19, color: color.text }}>{coachNote}</Text>
+          </Glass>
+        ) : null}
+
         {workout.exercises.map((wex, i) => (
           <ExerciseBlock
             key={wex.id}
@@ -227,6 +238,7 @@ function findSet(w: Workout, setId: string): { owner: WExercise; set: WSet } | n
 }
 
 const styles = StyleSheet.create({
+  coach: { padding: 12, marginTop: 12 },
   center: {
     flex: 1,
     alignItems: 'center',

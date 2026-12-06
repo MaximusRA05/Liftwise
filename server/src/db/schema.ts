@@ -1,4 +1,4 @@
-import { bigint, boolean, index, jsonb, pgSequence, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, jsonb, pgSequence, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 
 // --- better-auth core tables (field names are the ones the adapter expects) ---
 
@@ -91,4 +91,18 @@ export const syncRows = pgTable(
     data: jsonb('data').$type<Record<string, unknown>>(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.tbl, t.id] }), index('sync_rows_user_rev_idx').on(t.userId, t.rev)],
+);
+
+/** AI coach usage per user per day (UTC), for the daily turn limit. */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    turns: integer('turns').default(0).notNull(),
+    outputTokens: integer('output_tokens').default(0).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );

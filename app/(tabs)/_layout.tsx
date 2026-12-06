@@ -19,6 +19,7 @@ export default function TabLayout() {
         <Tabs.Screen name="index" options={{ title: 'Train' }} />
         <Tabs.Screen name="history" options={{ title: 'History' }} />
         <Tabs.Screen name="progress" options={{ title: 'Progress' }} />
+        <Tabs.Screen name="coach" options={{ title: 'Coach' }} />
         <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
       </Tabs>
     </Backdrop>

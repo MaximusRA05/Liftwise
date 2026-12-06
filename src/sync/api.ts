@@ -96,6 +96,18 @@ export async function postSync(token: string, req: SyncRequest): Promise<SyncRes
   return (await (await call('/api/v1/sync', { method: 'POST', token, body: req })).json()) as SyncResponse;
 }
 
+export type AiMode = 'chat' | 'coach';
+
+/** `content` is the raw list of API content blocks. It is stored and sent back unchanged. */
+export type AiTurnResponse =
+  | { refusal: true }
+  | { refusal?: undefined; content: unknown[]; stop_reason: string; usage?: unknown };
+
+/** One relayed Claude turn. 503 `ai_not_configured` and 429 `daily_limit` arrive as ApiError with the server's code in `message`. */
+export async function aiTurn(token: string, body: { mode: AiMode; messages: unknown[] }): Promise<AiTurnResponse> {
+  return (await (await call('/api/v1/ai/turn', { method: 'POST', token, body })).json()) as AiTurnResponse;
+}
+
 export async function deleteAccount(token: string): Promise<void> {
   await call('/api/v1/account', { method: 'DELETE', token });
 }

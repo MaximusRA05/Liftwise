@@ -1,7 +1,7 @@
 import React from 'react';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-export type TabIconName = 'train' | 'history' | 'progress' | 'settings';
+export type TabIconName = 'train' | 'history' | 'progress' | 'coach' | 'settings';
 
 /** Line icons on a 24px grid, drawn with the theme color passed in. No icon font needed. */
 export function TabIcon({ name, color, size = 22 }: { name: TabIconName; color: string; size?: number }) {
@@ -18,6 +18,9 @@ export function TabIcon({ name, color, size = 22 }: { name: TabIconName; color: 
         </>
       ) : name === 'progress' ? (
         <Path {...stroke} d="M3.5 17.5l5-5.5 4 3 8-8.5 M15.5 6.5h5v5" />
+      ) : name === 'coach' ? (
+        // Speech bubble with two lines of text.
+        <Path {...stroke} d="M4.5 5.5h15v10h-8l-4.5 4v-4h-2.5z M8.5 9.5h7 M8.5 12.5h4" />
       ) : (
         // Settings as three sliders (reads cleaner than a gear at this size).
         <>
