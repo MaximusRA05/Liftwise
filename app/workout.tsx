@@ -25,6 +25,9 @@ import {
   type Workout,
 } from '../src/db/repos/workouts';
 import { routineFromWorkout } from '../src/db/repos/routines';
+import { requestCoachNote } from '../src/ai/coachNote';
+import { localDay } from '../src/ai/agent';
+import { serverTransport } from '../src/ai/useCoach';
 import { isPrMoment } from '../src/domain/prMoment';
 import { previousFor } from '../src/domain/prefill';
 import { DialSheet, nextDialTab } from '../src/dial/DialSheet';
@@ -89,6 +92,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const [summary, setSummary] = useState<{ workoutId: string; name: string } | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  // The coach's comment on the finished session. Stays null offline, signed out or on any failure.
+  const [coachNote, setCoachNote] = useState<string | null>(null);
   // True once the summary has navigated away or stays on an error. Stops the close-to-leave effect below.
   const summaryResolved = useRef(false);
   // Set while a save-as-routine runs, so a double tap saves once.
@@ -154,6 +159,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
         <ActionMenu
           visible={summaryOpen}
           title="WORKOUT DONE"
+          message={coachNote ?? undefined}
           testID="finish-summary"
           actions={[
             { label: 'Save as routine', onPress: saveAsRoutine },
@@ -306,6 +312,10 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     void useAccount.getState().syncNow(db);
     setSummary({ workoutId: id, name: finished.name });
     setSummaryOpen(true);
+    // Fire and forget: closing the summary never waits for the coach.
+    if (useAccount.getState().status === 'signedIn') {
+      void requestCoachNote(db, id, serverTransport, localDay(Date.now())).then(setCoachNote);
+    }
   };
 
   const discard = () => {
