@@ -53,6 +53,7 @@ Local-first workout logger (Expo SDK 58, Expo Router, TypeScript). Spec: `docs/s
 - `src/db/repos/`: the only place that reads or writes the DB. It uses drizzle's sync API (`.all()`/`.get()`/`.run()`, no await).
 - `src/db/`: `schema.ts` (8 tables, UUID ids, `createdAt`/`updatedAt`, soft deletes for Phase 2 sync), `client.ts`, migrations in `drizzle/`.
 - `src/domain/`: pure rules with no React and no DB (PRs, prefill, superset flow, units, dial scale). `exerciseTypes.ts` `TYPE_CONFIG` drives per-type fields, dial tabs and volume.
+- `src/ai/`: the AI coach. `agent.ts` is the loop (append only, tools run locally against SQLite, one `tool_result` message per assistant message), `tools.ts` the tool handlers, `useCoach.ts` the store and real transport, `coachNote.ts` the post-workout comment. Chats and notes are local-only tables (`aiChats`, `aiMessages`, `aiProposals`, `coachNotes`, no sync). The server side is `server/src/ai/` plus `POST /api/v1/ai/turn` (owns the prompts and tool schemas, daily limit in `aiUsage`; needs `ANTHROPIC_API_KEY`). Pure rules live in `src/domain/aiTools.ts`.
 - `src/backup/`: versioned JSON export/restore (validate fully before writing, one transaction) and CSV.
 
 **Design:** read `DESIGN.md` before any UI work. It defines the Titanium look, color roles, type, spacing scale, motion and haptics rules.

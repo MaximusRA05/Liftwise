@@ -24,7 +24,7 @@ The app comes first (phone). There is no web version in this phase.
 
 **Non-goals (v1, maybe later)**
 - Social feed, following, likes, comments.
-- AI coaching or AI-generated programs.
+- ~~AI coaching or AI-generated programs.~~ Now in scope: see `docs/superpowers/plans/2026-12-06-ai-coach.md` (Ask, Plan and Coach modes; signed-in and online only, logging never waits on it).
 - Nutrition sync with Bitewise (the API contract is sketched in §8, but not built in v1).
 - Web app.
 - Multiple user-selectable themes (the architecture supports them, but only Titanium ships).
