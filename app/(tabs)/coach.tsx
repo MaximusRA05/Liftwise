@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCoach } from '../../src/ai/useCoach';
@@ -15,7 +15,7 @@ import {
   type StoredProposal,
 } from '../../src/db/repos/ai';
 import { getSettings } from '../../src/db/repos/settings';
-import { chatItems, latestFollowUps, needsRetry } from '../../src/domain/aiTools';
+import { chatItems, historyRows, latestFollowUps, needsRetry } from '../../src/domain/aiTools';
 import type { Unit } from '../../src/domain/types';
 import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useAccount } from '../../src/sync/useAccount';
@@ -29,13 +29,7 @@ import { Mono } from '../../src/ui/Mono';
 import Svg, { Path } from 'react-native-svg';
 
 const SEND_SIZE = 36;
-const SUGGESTIONS = ['How is my bench trending?', 'Build me a 3-day push/pull/legs', 'What did I skip this month?'];
-
-const dayLabel = (ms: number) => {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
+const STARTERS = ['Plan today', 'How is my week going?', 'Compare to last week'];
 
 /** The AI coach: a chat about your own training, and routine proposals you approve before anything is saved. */
 export default function CoachScreen() {
@@ -72,9 +66,11 @@ function SignedIn() {
   const { color, font, metal } = useTheme();
   const sendingChatId = useCoach((s) => s.sendingChatId);
   const errors = useCoach((s) => s.errors);
-  // null: the chat list. 'new': a chat that has no messages yet. Otherwise a chat id.
-  const [open, setOpen] = useState<string | null>(null);
+  // 'new': a chat that has no messages yet (not saved until the first send). Otherwise a chat id. Lives in component state only.
+  const [open, setOpen] = useState<string>('new');
+  const [showHistory, setShowHistory] = useState(false);
   const [chats, setChats] = useState<Chat[]>([]);
+  const [now, setNow] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [proposals, setProposals] = useState<StoredProposal[]>([]);
   const [unit, setUnit] = useState<Unit>('kg');
@@ -85,6 +81,7 @@ function SignedIn() {
   const reload = useCallback(() => {
     setUnit(getSettings(db).unit);
     setChats(listChats(db));
+    setNow(Date.now());
     if (open && open !== 'new') {
       setMessages(chatMessages(db, open));
       setProposals(chatProposals(db, open));
@@ -117,65 +114,62 @@ function SignedIn() {
     void useCoach.getState().send(db, chatId, t, (id) => setOpen(id));
   };
 
-  const header = (
-    <View>
-      <ChromeText size={44}>COACH</ChromeText>
-    </View>
-  );
+  const closeHistory = useCallback(() => { setShowHistory(false); setConfirmDelete(null); }, []);
+  useEffect(() => {
+    if (!showHistory) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeHistory(); return true; });
+    return () => sub.remove();
+  }, [showHistory, closeHistory]);
 
-  if (open === null) {
+  if (showHistory) {
+    const rows = historyRows(chats, now);
     return (
-      <View style={[styles.page, { paddingTop: insets.top + 16, paddingBottom: tabSpace }]}>
+      <View style={[styles.page, { paddingTop: insets.top + 16 }]}>
+        <Pressable testID="coach-back" accessibilityRole="button" accessibilityLabel="Back to chat" hitSlop={8} onPress={closeHistory} style={styles.back}>
+          <Mono style={{ fontSize: 11, letterSpacing: 0.8, color: color.textDim }}>‹ CHAT</Mono>
+        </Pressable>
+        <ChromeText size={44}>HISTORY</ChromeText>
         <FlatList
-          data={chats}
-          keyExtractor={(c) => c.id}
-          ListHeaderComponent={
-            <View>
-              {header}
-              <View style={styles.row}>
-                <GlossButton label="New chat" onPress={() => setOpen('new')} testID="coach-new" />
+          style={{ flex: 1 }}
+          data={rows}
+          keyExtractor={(r) => r.key}
+          contentContainerStyle={{ paddingBottom: 12 }}
+          renderItem={({ item }) => {
+            if (item.kind === 'label') {
+              return <Mono style={{ fontSize: 10, letterSpacing: 0.5, color: color.textDim, marginTop: 16 }}>{item.label}</Mono>;
+            }
+            const chat = item.chat;
+            const current = chat.id === open;
+            return (
+              <View style={styles.suggestion}>
+                <Glass style={styles.chatRow}>
+                  {/* Two sibling buttons: web does not allow a button inside a button. */}
+                  <Pressable accessibilityRole="button" onPress={() => { setOpen(chat.id); closeHistory(); }} style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={{ fontFamily: font.uiBold, fontSize: 15, color: color.text }}>{chat.title}</Text>
+                    <Mono style={{ fontSize: 11, color: color.textDim, marginTop: 4 }}>{current ? 'OPEN' : item.when}</Mono>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => {
+                      if (confirmDelete === chat.id) {
+                        deleteChat(db, chat.id);
+                        setConfirmDelete(null);
+                        if (current) setOpen('new');
+                        reload();
+                      } else setConfirmDelete(chat.id);
+                    }}
+                  >
+                    <Mono style={{ fontSize: 11, color: color.textDim }}>{confirmDelete === chat.id ? 'CONFIRM' : 'DELETE'}</Mono>
+                  </Pressable>
+                </Glass>
               </View>
-              {chats.length === 0 ? (
-                <View style={{ marginTop: 16 }}>
-                  <Text style={[styles.body, { fontFamily: font.ui, color: color.textDim }]}>Ask about your training, or have it build a routine.</Text>
-                  {SUGGESTIONS.map((s) => (
-                    <Pressable key={s} accessibilityRole="button" onPress={() => ask(s)} style={styles.suggestion}>
-                      <Glass style={styles.suggestionInner}>
-                        <Text style={{ fontFamily: font.ui, fontSize: 13.5, color: color.text }}>{s}</Text>
-                      </Glass>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
-            </View>
-          }
-          renderItem={({ item }) => (
-            <View style={styles.suggestion}>
-              <Glass style={styles.chatRow}>
-                {/* Two sibling buttons: web does not allow a button inside a button. */}
-                <Pressable accessibilityRole="button" onPress={() => setOpen(item.id)} style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: font.uiBold, fontSize: 15, color: color.text }}>
-                    {item.title}
-                  </Text>
-                  <Mono style={{ fontSize: 11, color: color.textDim, marginTop: 4 }}>{dayLabel(item.updatedAt)}</Mono>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={8}
-                  onPress={() => {
-                    if (confirmDelete === item.id) {
-                      deleteChat(db, item.id);
-                      setConfirmDelete(null);
-                      reload();
-                    } else setConfirmDelete(item.id);
-                  }}
-                >
-                  <Mono style={{ fontSize: 11, color: color.textDim }}>{confirmDelete === item.id ? 'CONFIRM' : 'DELETE'}</Mono>
-                </Pressable>
-              </Glass>
-            </View>
-          )}
+            );
+          }}
         />
+        <View style={{ paddingBottom: tabSpace }}>
+          <GlossButton label="New chat" onPress={() => { setOpen('new'); closeHistory(); }} testID="coach-new" />
+        </View>
       </View>
     );
   }
@@ -185,26 +179,51 @@ function SignedIn() {
       style={[styles.page, { paddingTop: insets.top + 16 }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Pressable
-        testID="coach-back"
-        accessibilityRole="button"
-        accessibilityLabel="Back to chats"
-        hitSlop={8}
-        onPress={() => { setOpen(null); setConfirmDelete(null); }}
-        style={styles.back}
-      >
-        <Mono style={{ fontSize: 11, letterSpacing: 0.8, color: color.textDim }}>‹ CHATS</Mono>
-      </Pressable>
-      <ChromeText size={44}>COACH</ChromeText>
+      <View style={styles.topbar}>
+        <ChromeText size={44}>COACH</ChromeText>
+        <View style={styles.icons}>
+          <Pressable testID="coach-history" accessibilityRole="button" accessibilityLabel="History" onPress={() => setShowHistory(true)}>
+            <Glass style={styles.ib}>
+              <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={color.text} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <Path d="M3 3v5h5" />
+                <Path d="M12 7v5l3 2" />
+              </Svg>
+            </Glass>
+          </Pressable>
+          {items.length > 0 ? (
+            <Pressable testID="coach-new-chat" accessibilityRole="button" accessibilityLabel="New chat" onPress={() => { setOpen('new'); setDraft(''); }}>
+              <Glass style={styles.ib}>
+                <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={color.text} strokeWidth={1.8} strokeLinecap="round">
+                  <Path d="M12 5v14M5 12h14" />
+                </Svg>
+              </Glass>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
       <FlatList
         ref={listRef}
         style={{ flex: 1 }}
         data={items}
         keyExtractor={(i) => i.key}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-        contentContainerStyle={{ paddingVertical: 12 }}
+        contentContainerStyle={[{ paddingVertical: 12 }, items.length === 0 && { flexGrow: 1, justifyContent: 'flex-end' }]}
         ListEmptyComponent={
-          <Text style={[styles.body, { fontFamily: font.ui, color: color.textDim }]}>Ask about your training, or have it build a routine.</Text>
+          <View style={styles.empty}>
+            <Text style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
+              Ask about your training. I can read your workouts, routines and records.
+            </Text>
+            <View style={styles.stack}>
+              {STARTERS.map((q) => (
+                <Pressable key={q} accessibilityRole="button" onPress={() => ask(q)} disabled={busy}>
+                  <Glass style={styles.chip}>
+                    <Text style={{ fontFamily: font.ui, fontSize: 13, color: color.text }}>{q}</Text>
+                  </Glass>
+                </Pressable>
+              ))}
+            </View>
+          </View>
         }
         renderItem={({ item }) => {
           if (item.kind === 'user') {
@@ -304,7 +323,12 @@ const styles = StyleSheet.create({
   chip: { paddingVertical: 8, paddingHorizontal: 12 },
   send: { width: SEND_SIZE, height: SEND_SIZE, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   suggestion: { marginTop: 12 },
-  suggestionInner: { padding: 12 },
+  topbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  icons: { flexDirection: 'row', gap: 8, paddingBottom: 4 },
+  ib: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  empty: { gap: 12 },
+  hint: { fontSize: 13.5, maxWidth: 260 },
+  stack: { gap: 8, alignItems: 'flex-start' },
   chatRow: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   userBubble: { alignSelf: 'flex-end', maxWidth: '85%', paddingVertical: 8, paddingHorizontal: 12, marginTop: 12 },
   toolLine: { fontSize: 10, letterSpacing: 0.5, marginTop: 8, textTransform: 'uppercase' },
