@@ -1,5 +1,5 @@
 import { EMPTY_SET, type SetType } from './types';
-import { dialStart, prefillSet, previousFor, workingOrdinal } from './prefill';
+import { dialStart, prefillSet, quickLogFill, previousFor, workingOrdinal } from './prefill';
 
 const v = (kg: number, reps: number) => ({ ...EMPTY_SET, kg, reps });
 const sets = (...types: SetType[]) => types.map((setType) => ({ setType }));
@@ -80,4 +80,18 @@ describe('dialStart', () => {
 
   test('no weight guess for added weight on bodyweight moves', () =>
     expect(dialStart('kg', [row('normal', null)], 0, [], { type: 'weighted_bodyweight', equipment: 'bodyweight' })).toBeNull());
+});
+
+describe('quickLogFill', () => {
+  const bb = { type: 'weight_reps' as const, equipment: 'barbell' };
+  const row = (kg: number | null, reps: number | null) => ({ ...EMPTY_SET, setType: 'normal' as SetType, kg, reps });
+
+  test('copies the set above into an empty set', () =>
+    expect(quickLogFill(['kg', 'reps', 'rpe'], [{ ...row(80, 8), rpe: 9 }, row(null, null)], 1, [], bb)).toEqual({ kg: 80, reps: 8 }));
+
+  test('fills only the empty fields', () =>
+    expect(quickLogFill(['kg', 'reps'], [row(80, 8), row(85, null)], 1, [], bb)).toEqual({ reps: 8 }));
+
+  test('never guesses: nothing used before means nothing filled', () =>
+    expect(quickLogFill(['kg', 'reps'], [row(null, null)], 0, [], bb)).toEqual({}));
 });

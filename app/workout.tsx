@@ -29,7 +29,8 @@ import { requestCoachNote } from '../src/ai/coachNote';
 import { localDay } from '../src/ai/agent';
 import { serverTransport } from '../src/ai/useCoach';
 import { isPrMoment } from '../src/domain/prMoment';
-import { dialStart, previousFor } from '../src/domain/prefill';
+import { TYPE_CONFIG } from '../src/domain/exerciseTypes';
+import { dialStart, previousFor, quickLogFill } from '../src/domain/prefill';
 import { DialSheet, nextDialTab } from '../src/dial/DialSheet';
 import { nextFocus, shouldStartRest, type Focus, type FlowExercise } from '../src/domain/supersetFlow';
 import { groupLabels, nextGroupLetter } from '../src/domain/supersetGroups';
@@ -251,6 +252,16 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
       act(db, (d) => uncompleteSet(d, setId));
       return;
     }
+    // One tap logs "same as last time": empty fields take the values the lifter last used.
+    const index = target.owner.sets.findIndex((s) => s.id === setId);
+    const fill = quickLogFill(
+      TYPE_CONFIG[target.owner.exercise.type].fields,
+      target.owner.sets,
+      index,
+      lastSessionSets(db, target.owner.exercise.id, workout.id),
+      target.owner.exercise,
+    );
+    if (Object.keys(fill).length > 0) act(db, (d) => updateSet(d, setId, fill));
     completeSetFlow(target.owner, setId);
   };
 

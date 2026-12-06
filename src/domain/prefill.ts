@@ -54,6 +54,7 @@ const START_REPS = 8;
  * Priority: the nearest earlier set in this workout, last session at the same working ordinal, the
  * last value used in last session at any ordinal, then a sensible start for weights and reps.
  * Returns null when the field already has a value or there is nothing sensible to suggest. RPE never.
+ * With `useDefaults` false the guesses are skipped: only values the lifter actually used count.
  */
 export function dialStart(
   field: SetField,
@@ -61,6 +62,7 @@ export function dialStart(
   index: number,
   lastSession: (SetValues | null)[],
   exercise: { type: ExerciseType; equipment: string },
+  useDefaults = true,
 ): number | null {
   if (field === 'rpe' || sets[index]?.[field] != null) return null;
   for (let i = index - 1; i >= 0; i--) {
@@ -73,7 +75,27 @@ export function dialStart(
     const v = lastSession[i]?.[field];
     if (v != null) return v;
   }
+  if (!useDefaults) return null;
   if (field === 'reps') return START_REPS;
   if (field === 'kg' && exercise.type === 'weight_reps') return START_KG[exercise.equipment] ?? null;
   return null;
+}
+
+/**
+ * Values for a one-tap log of the set at `index`: each empty field (RPE aside) takes the value the
+ * lifter last used (dialStart without guesses). Empty when there is nothing to fill.
+ */
+export function quickLogFill(
+  fields: SetField[],
+  sets: ({ setType: SetType } & SetValues)[],
+  index: number,
+  lastSession: (SetValues | null)[],
+  exercise: { type: ExerciseType; equipment: string },
+): Partial<SetValues> {
+  const patch: Partial<SetValues> = {};
+  for (const field of fields) {
+    const v = dialStart(field, sets, index, lastSession, exercise, false);
+    if (v !== null) patch[field] = v;
+  }
+  return patch;
 }
