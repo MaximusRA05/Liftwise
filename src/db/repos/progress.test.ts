@@ -16,10 +16,10 @@ import type { SetType } from '../../domain/types';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
 
-const BENCH = 'bench-press-barbell';
-const ASSISTED = 'assisted-pull-up-band';
-const PULL_UP = 'pull-up';
-const RUN = 'run';
+const BENCH = 'ds-0025';
+const ASSISTED = 'ds-0017';
+const PULL_UP = 'ds-0652';
+const RUN = 'ds-0685';
 
 function freshDb(): Db {
   const db = createTestDb();
@@ -234,7 +234,7 @@ describe('picker helpers', () => {
 
     expect(recentExercises(db).map((e) => e.id)).toEqual([BENCH, PULL_UP]);
     expect(recentExercises(db, 1).map((e) => e.id)).toEqual([BENCH]);
-    expect(recentExercises(db)[0]).toMatchObject({ name: 'Bench Press (Barbell)', muscle: 'chest' });
+    expect(recentExercises(db)[0]).toMatchObject({ name: 'Barbell Bench Press', muscle: 'chest' });
   });
 
   test('recentExercises is empty with no history', () => {

@@ -26,7 +26,7 @@ import {
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual<typeof import('crypto')>('crypto').randomUUID }));
 
-const BENCH = 'bench-press-barbell';
+const BENCH = 'ds-0025';
 
 function freshDb(): Db {
   const db = createTestDb();
@@ -92,7 +92,7 @@ describe('workout repository', () => {
     const we = addExercise(db, w.id, BENCH);
     completeSet(db, we.sets[0].id, 2000);
     addSet(db, we.id); // never completed
-    addExercise(db, w.id, 'squat-barbell'); // never completed, so its exercise is dropped too
+    addExercise(db, w.id, 'ds-0043'); // never completed, so its exercise is dropped too
     finishWorkout(db, w.id, 3000);
 
     const done = getWorkout(db, w.id);
@@ -153,7 +153,7 @@ describe('workout repository', () => {
     expect(lastSessionSets(db, BENCH)).toEqual([expect.objectContaining({ kg: 90, reps: 3 })]);
     expect(lastSessionSets(db, BENCH, older)).toHaveLength(1);
     expect(lastSessionSets(db, BENCH, older)[0]).toMatchObject({ kg: 90, reps: 3 });
-    expect(lastSessionSets(db, 'squat-barbell')).toEqual([]);
+    expect(lastSessionSets(db, 'ds-0043')).toEqual([]);
   });
 
   test('prefill matches working sets by ordinal, so a warm-up does not shift the match', () => {
@@ -191,11 +191,11 @@ describe('workout repository', () => {
     const db = freshDb();
     const w = startWorkout(db, {}, 1);
     const first = addExercise(db, w.id, BENCH);
-    addExercise(db, w.id, 'squat-barbell');
-    addExercise(db, w.id, 'pull-up');
+    addExercise(db, w.id, 'ds-0043');
+    addExercise(db, w.id, 'ds-0652');
     removeExercise(db, first.id);
     const exercises = getWorkout(db, w.id)!.exercises;
-    expect(exercises.map((e) => e.exercise.id)).toEqual(['squat-barbell', 'pull-up']);
+    expect(exercises.map((e) => e.exercise.id)).toEqual(['ds-0043', 'ds-0652']);
     expect(exercises.map((e) => e.position)).toEqual([0, 1]);
 
     const squat = exercises[0];
@@ -209,7 +209,7 @@ describe('workout repository', () => {
     const db = freshDb();
     const w = startWorkout(db, {}, 1);
     const a = addExercise(db, w.id, BENCH);
-    const b = addExercise(db, w.id, 'pull-up');
+    const b = addExercise(db, w.id, 'ds-0652');
     setSuperset(db, [a.id, b.id], 'A');
     expect(getWorkout(db, w.id)!.exercises.map((e) => e.supersetGroup)).toEqual(['A', 'A']);
     setSuperset(db, [a.id, b.id], null);
@@ -220,8 +220,8 @@ describe('workout repository', () => {
     const db = freshDb();
     const w = startWorkout(db, {}, 1);
     const a = addExercise(db, w.id, BENCH);
-    const b = addExercise(db, w.id, 'pull-up');
-    const c = addExercise(db, w.id, 'plank');
+    const b = addExercise(db, w.id, 'ds-0652');
+    const c = addExercise(db, w.id, 'ds-0464');
     setSuperset(db, [a.id, b.id], 'A');
     setSuperset(db, [b.id, c.id], 'B');
     expect(getWorkout(db, w.id)!.exercises.map((e) => e.supersetGroup)).toEqual([null, 'B', 'B']);
@@ -231,7 +231,7 @@ describe('workout repository', () => {
     const db = freshDb();
     const w = startWorkout(db, {}, 1);
     const a = addExercise(db, w.id, BENCH);
-    const b = addExercise(db, w.id, 'pull-up');
+    const b = addExercise(db, w.id, 'ds-0652');
     setSuperset(db, [a.id, b.id], 'A');
     removeExercise(db, b.id);
     expect(getWorkout(db, w.id)!.exercises.map((e) => e.supersetGroup)).toEqual([null]);

@@ -27,11 +27,11 @@ describe('exercise library', () => {
   test('re-seeding keeps existing rows untouched', () => {
     const db = createTestDb();
     seedExercises(db);
-    db.update(exercises).set({ createdAt: 1, updatedAt: 1 }).where(eq(exercises.id, 'squat-barbell')).run();
+    db.update(exercises).set({ createdAt: 1, updatedAt: 1 }).where(eq(exercises.id, 'ds-0043')).run();
     seedExercises(db);
-    const row = getExercise(db, 'squat-barbell');
+    const row = getExercise(db, 'ds-0043');
     expect(row).not.toBeNull();
-    const raw = db.select({ createdAt: exercises.createdAt }).from(exercises).where(eq(exercises.id, 'squat-barbell')).get();
+    const raw = db.select({ createdAt: exercises.createdAt }).from(exercises).where(eq(exercises.id, 'ds-0043')).get();
     expect(raw?.createdAt).toBe(1);
   });
 
@@ -52,7 +52,9 @@ describe('exercise library', () => {
     const db = createTestDb();
     seedExercises(db);
     expect(listExercises(db, { search: '%' })).toEqual([]);
-    expect(listExercises(db, { search: '_' })).toEqual([]);
+    const underscore = listExercises(db, { search: '_' });
+    expect(underscore.length).toBeGreaterThan(0);
+    expect(underscore.every((e) => e.name.includes('_'))).toBe(true);
   });
 
   test('muscle and equipment filters combine', () => {
@@ -73,7 +75,7 @@ describe('exercise library', () => {
   test('override ids exist', () => {
     const db = createTestDb();
     seedExercises(db);
-    for (const id of ['bench-press-barbell', 'squat-barbell', 'pull-up', 'plank', 'lat-pulldown-cable']) {
+    for (const id of ['ds-0025', 'ds-0043', 'ds-0652', 'ds-0464', 'ds-0198']) {
       expect(getExercise(db, id)?.isCustom).toBe(false);
     }
   });
@@ -98,8 +100,8 @@ describe('exercise library', () => {
   test('seeded exercises cannot be deleted', () => {
     const db = createTestDb();
     seedExercises(db);
-    expect(() => deleteExercise(db, 'squat-barbell')).toThrow();
-    expect(getExercise(db, 'squat-barbell')).not.toBeNull();
+    expect(() => deleteExercise(db, 'ds-0043')).toThrow();
+    expect(getExercise(db, 'ds-0043')).not.toBeNull();
   });
 });
 
