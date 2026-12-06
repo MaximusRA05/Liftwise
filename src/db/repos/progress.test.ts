@@ -6,6 +6,7 @@ import {
   bestPoint,
   displaySeries,
   exerciseSeries,
+  exerciseStats,
   exercisesDone,
   lastTopSets,
   recentExercises,
@@ -256,5 +257,26 @@ describe('picker helpers', () => {
     expect(top.get(BENCH)).toMatchObject({ kg: 85, reps: 5 });
     expect(top.get(PULL_UP)).toMatchObject({ reps: 11 });
     expect(top.has(RUN)).toBe(false);
+  });
+});
+
+describe('exerciseStats', () => {
+  test('never done: no last, no best, zero times', () => {
+    expect(exerciseStats(freshDb(), BENCH, 'kg')).toEqual({ last: null, best: null, times: 0 });
+  });
+
+  test('last session top set, best heaviest in display units, and the session count', () => {
+    const db = freshDb();
+    finishedWorkout(db, at(2026, 0, 5), BENCH, [{ kg: 100, reps: 5 }]);
+    finishedWorkout(db, at(2026, 0, 12), BENCH, [{ kg: 80, reps: 8 }, { kg: 60, reps: 10, setType: 'warmup' }]);
+    const stats = exerciseStats(db, BENCH, 'kg');
+    expect(stats.times).toBe(2);
+    expect(stats.last).toMatchObject({ kg: 80, reps: 8 });
+    expect(stats.best).toEqual({ metric: 'best', value: 100 });
+    expect(exerciseStats(db, BENCH, 'lb').best?.value).toBeCloseTo(220.46, 1);
+  });
+
+  test('unknown exercise is empty', () => {
+    expect(exerciseStats(freshDb(), 'nope', 'kg')).toEqual({ last: null, best: null, times: 0 });
   });
 });

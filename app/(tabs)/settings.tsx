@@ -21,6 +21,7 @@ import { ChipGroup } from '../../src/ui/ChipGroup';
 import { Glass } from '../../src/ui/Glass';
 import { GlossButton } from '../../src/ui/GlossButton';
 import { Mono } from '../../src/ui/Mono';
+import { DATASET_CREDIT, MEDIA_CREDIT, MEDIA_CREDIT_URL } from '../../src/exercises/catalog';
 import { LIQUID_EASE, LIQUID_MS } from '../../src/ui/liquid';
 import { syncStatusLine } from '../../src/sync/syncStatus';
 import { useAccount } from '../../src/sync/useAccount';
@@ -251,6 +252,14 @@ export default function SettingsScreen() {
               ) : null}
             </>
           )}
+        </Glass>
+
+        {section('CREDITS')}
+        <Glass style={styles.card}>
+          <Text style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>{DATASET_CREDIT}</Text>
+          <Text style={[styles.hint, { fontFamily: font.ui, color: color.textDim }]}>
+            Exercise demos {MEDIA_CREDIT} ({MEDIA_CREDIT_URL}), loaded from the dataset and not stored in the app.
+          </Text>
         </Glass>
       </ScrollView>
 

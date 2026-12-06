@@ -370,3 +370,46 @@ export function bestPoint(metric: Metric, type: ExerciseType, series: Point[]): 
   return best;
 }
 
+
+export interface ExerciseStats {
+  /** Top set of the latest finished session, in stored units, or null when never done. */
+  last: SetValues | null;
+  /** The best value of the exercise's main metric, already in display units, or null. */
+  best: { metric: Metric; value: number } | null;
+  /** Finished workouts that include the exercise. */
+  times: number;
+}
+
+/** What the exercise detail screen shows under the demo. Reads only finished workouts and completed working sets. */
+export function exerciseStats(db: Db, exerciseId: string, unit: Unit): ExerciseStats {
+  const exercise = getExercise(db, exerciseId);
+  if (!exercise) return { last: null, best: null, times: 0 };
+  const metric = metricsFor(exercise.type)[0];
+  const series = exerciseSeries(db, exerciseId, metric);
+  const best = bestPoint(metric, exercise.type, series);
+  // Times counts sessions even when the main metric has no value (for example a run with no distance).
+  const times = exercisesDoneCount(db, exerciseId);
+  return {
+    last: lastTopSets(db).get(exerciseId) ?? null,
+    best: best ? { metric, value: toDisplay(metric, best.v, unit) } : null,
+    times,
+  };
+}
+
+function exercisesDoneCount(db: Db, exerciseId: string): number {
+  const row = db
+    .select({ n: sql<number>`count(distinct ${workouts.id})` })
+    .from(workoutSets)
+    .innerJoin(workoutExercises, eq(workoutSets.workoutExerciseId, workoutExercises.id))
+    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
+    .where(
+      and(
+        eq(workoutExercises.exerciseId, exerciseId),
+        isNotNull(workouts.finishedAt),
+        eq(workoutSets.completed, true),
+        ne(workoutSets.setType, 'warmup'),
+      ),
+    )
+    .get();
+  return Number(row?.n ?? 0);
+}
