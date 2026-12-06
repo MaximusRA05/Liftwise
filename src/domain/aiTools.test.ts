@@ -1,4 +1,4 @@
-import { chatItems, historyRows, coachErrorText, latestFollowUps, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, splitFollowUps, toolRoundLabel, lookupLabel, turnAnswered } from './aiTools';
+import { chatItems, historyRows, coachErrorText, latestFollowUps, withoutPendingTools, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, splitFollowUps, toolRoundLabel, lookupLabel, turnAnswered } from './aiTools';
 
 const good = {
   name: ' Push ',
@@ -229,5 +229,14 @@ describe('turnAnswered', () => {
     expect(turnAnswered([{ role: 'user', content: 'q' }])).toBe(false);
     expect(turnAnswered([{ role: 'assistant', content: [{ type: 'tool_use', id: 'u', name: 'get_profile' }] }])).toBe(false);
     expect(turnAnswered([{ role: 'assistant', content: [{ type: 'text', text: 'a' }] }])).toBe(true);
+  });
+});
+
+describe('withoutPendingTools', () => {
+  it('drops trailing tool lines only', () => {
+    const u = { kind: 'user' as const, key: 'u', text: 'q' };
+    const t = { kind: 'tools' as const, key: 't', label: 'Checked' };
+    expect(withoutPendingTools([u, t, t])).toEqual([u]);
+    expect(withoutPendingTools([t, u])).toEqual([t, u]);
   });
 });

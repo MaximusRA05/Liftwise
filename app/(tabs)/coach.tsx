@@ -16,7 +16,7 @@ import {
   type StoredProposal,
 } from '../../src/db/repos/ai';
 import { getSettings } from '../../src/db/repos/settings';
-import { chatItems, type ChatItem, historyRows, latestFollowUps, lookupLabel, needsRetry, turnAnswered } from '../../src/domain/aiTools';
+import { chatItems, type ChatItem, historyRows, latestFollowUps, lookupLabel, withoutPendingTools, needsRetry, turnAnswered } from '../../src/domain/aiTools';
 import type { Unit } from '../../src/domain/types';
 import { useTabBarSpace } from '../../src/navigation/GlassTabBar';
 import { useAccount } from '../../src/sync/useAccount';
@@ -273,7 +273,8 @@ function SignedIn() {
           <FlatList
             ref={listRef}
             style={{ flex: 1 }}
-            data={items}
+            showsVerticalScrollIndicator={false}
+            data={thinking ? withoutPendingTools(items) : items}
             keyExtractor={(i) => i.key}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
             contentContainerStyle={[{ paddingVertical: 12 }, items.length === 0 && { flexGrow: 1, justifyContent: 'flex-end' }]}
@@ -415,7 +416,7 @@ function SignedIn() {
           <Animated.View style={titleHist}>
             <ChromeText size={44}>HISTORY</ChromeText>
           </Animated.View>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
+          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
             {rows.map((item, i) => {
               const rank = Math.min(rows.length - 1 - i, 8);
               const inIndex = Math.min(i, 5);

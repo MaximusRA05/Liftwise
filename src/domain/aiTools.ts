@@ -281,6 +281,13 @@ export function coachErrorText(status: number | undefined, message: string): str
 }
 
 /** The follow-ups of the latest answer, or none once a newer question follows it. */
+/** While the coach is still thinking, drop the "checked" lines of the unfinished turn: the thinking frame names them. */
+export function withoutPendingTools(items: ChatItem[]): ChatItem[] {
+  let end = items.length;
+  while (end > 0 && items[end - 1].kind === 'tools') end--;
+  return end === items.length ? items : items.slice(0, end);
+}
+
 export function latestFollowUps(items: ChatItem[]): string[] {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
