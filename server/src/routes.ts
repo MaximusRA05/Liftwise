@@ -6,6 +6,7 @@ import type { Auth } from './auth.js';
 import type { AppDb } from './db/client.js';
 import { aiUsage, user } from './db/schema.js';
 import { Anthropic, type AiClient, type AiMode } from './ai/client.js';
+import { AiUpstreamError } from './ai/openrouter.js';
 import { handoffTarget } from './handoff.js';
 import { BadRequest, parseSyncRequest, runSync } from './sync/sync.js';
 
@@ -161,6 +162,7 @@ export function createApp({
       if (message.stop_reason === 'refusal') return c.json({ refusal: true });
       return c.json({ content: message.content, stop_reason: message.stop_reason, usage: message.usage });
     } catch (e) {
+      if (e instanceof AiUpstreamError) return c.json({ error: e.status === 429 ? 'rate_limited' : 'ai_unavailable' }, e.status === 429 ? 429 : 502);
       if (e instanceof Anthropic.RateLimitError) return c.json({ error: 'rate_limited' }, 429);
       if (e instanceof Anthropic.APIError) return c.json({ error: 'ai_unavailable' }, 502);
       throw e;

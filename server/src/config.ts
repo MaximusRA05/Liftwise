@@ -5,8 +5,13 @@ export interface Config {
   trustedOrigins: string[];
   google?: { clientId: string; clientSecret: string };
   anthropicKey?: string;
+  openRouterKey?: string;
+  openRouterModel: string;
+  aiProvider?: 'anthropic' | 'openrouter';
   aiDailyTurns: number;
 }
+
+export const DEFAULT_OPENROUTER_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
 
 const DEV_ORIGINS = ['http://localhost:8081', 'http://127.0.0.1:8081', 'http://localhost:19006'];
 
@@ -25,7 +30,21 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     baseURL: need('BETTER_AUTH_URL'),
     trustedOrigins: env.NODE_ENV === 'production' ? listed : [...listed, ...DEV_ORIGINS],
     aiDailyTurns: Number(env.AI_DAILY_TURNS) > 0 ? Math.floor(Number(env.AI_DAILY_TURNS)) : 150,
+    openRouterModel: env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
+    ...(env.AI_PROVIDER === 'anthropic' || env.AI_PROVIDER === 'openrouter' ? { aiProvider: env.AI_PROVIDER } : {}),
+    ...(env.OPENROUTER_API_KEY ? { openRouterKey: env.OPENROUTER_API_KEY } : {}),
     ...(env.ANTHROPIC_API_KEY ? { anthropicKey: env.ANTHROPIC_API_KEY } : {}),
     ...(clientId && clientSecret ? { google: { clientId, clientSecret } } : {}),
   };
+}
+
+/** Which AI provider to use: explicit AI_PROVIDER wins (undefined if its key is missing), else Anthropic, else OpenRouter. */
+export function pickAiProvider(
+  c: Pick<Config, 'anthropicKey' | 'openRouterKey' | 'aiProvider'>,
+): 'anthropic' | 'openrouter' | undefined {
+  if (c.aiProvider === 'anthropic') return c.anthropicKey ? 'anthropic' : undefined;
+  if (c.aiProvider === 'openrouter') return c.openRouterKey ? 'openrouter' : undefined;
+  if (c.anthropicKey) return 'anthropic';
+  if (c.openRouterKey) return 'openrouter';
+  return undefined;
 }
