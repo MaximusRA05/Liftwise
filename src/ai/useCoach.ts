@@ -32,6 +32,10 @@ export const useCoach = create<CoachState>()((set, get) => {
     let outcome: TurnOutcome;
     try {
       outcome = await runLoop(db, chatId, serverTransport, Date.now, bump);
+    } catch (e) {
+      // A local failure (saving the reply, running a tool) must not leave the chat silently stuck.
+      console.error('[coach]', e);
+      outcome = { status: 'error', error: e instanceof Error ? e.message : String(e) };
     } finally {
       set({ sendingChatId: null });
     }

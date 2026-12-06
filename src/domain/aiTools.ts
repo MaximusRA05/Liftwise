@@ -243,5 +243,7 @@ export function coachErrorText(status: number | undefined, message: string): str
   if (message === 'ai_not_configured') return "The coach isn't set up on the server yet.";
   if (message === 'daily_limit') return "You've reached today's coach limit. Try again tomorrow.";
   if (status === 429) return 'The coach is busy. Try again in a minute.';
+  // No status: it failed on this device, so the reason is worth showing.
+  if (status === undefined && message) return `The coach couldn't answer: ${message}`;
   return "The coach couldn't answer. Try again.";
 }

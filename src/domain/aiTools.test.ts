@@ -135,5 +135,6 @@ describe('coachErrorText', () => {
     expect(coachErrorText(429, 'daily_limit')).toContain('limit');
     expect(coachErrorText(429, 'rate_limited')).toContain('busy');
     expect(coachErrorText(502, 'ai_unavailable')).toContain("couldn't answer");
+    expect(coachErrorText(undefined, 'no such table: ai_messages')).toBe("The coach couldn't answer: no such table: ai_messages");
   });
 });
