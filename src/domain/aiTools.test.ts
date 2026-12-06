@@ -1,4 +1,4 @@
-import { chatItems, historyRows, coachErrorText, latestFollowUps, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, splitFollowUps, toolRoundLabel } from './aiTools';
+import { chatItems, historyRows, coachErrorText, latestFollowUps, describeSets, limitedJson, needsRetry, parseProposal, proposalToRoutine, splitFollowUps, toolRoundLabel, lookupLabel, turnAnswered } from './aiTools';
 
 const good = {
   name: ' Push ',
@@ -202,5 +202,32 @@ describe('historyRows', () => {
   it('omits empty groups', () => {
     expect(historyRows([], now)).toEqual([]);
     expect(historyRows([{ id: 'a', updatedAt: at(1, 9) }], now).map((r) => r.kind)).toEqual(['label', 'chat']);
+  });
+});
+
+describe('lookupLabel', () => {
+  const use = (name: string) => ({ type: 'tool_use', id: 'u', name, input: {} });
+  it('says Thinking before any lookup', () => {
+    expect(lookupLabel([{ role: 'user', content: 'hi' }])).toBe('Thinking');
+  });
+  it('names the latest lookup of this turn only', () => {
+    const msgs = [
+      { role: 'user' as const, content: 'q1' },
+      { role: 'assistant' as const, content: [use('get_profile')] },
+      { role: 'user' as const, content: [{ type: 'tool_result' }] },
+      { role: 'assistant' as const, content: [{ type: 'text', text: 'a' }] },
+      { role: 'user' as const, content: 'q2' },
+    ];
+    expect(lookupLabel(msgs)).toBe('Thinking');
+    expect(lookupLabel([...msgs, { role: 'assistant', content: [use('recent_workouts')] }])).toBe('Checking your workouts');
+  });
+});
+
+describe('turnAnswered', () => {
+  it('is true only when the last message is a reply without a lookup', () => {
+    expect(turnAnswered([])).toBe(false);
+    expect(turnAnswered([{ role: 'user', content: 'q' }])).toBe(false);
+    expect(turnAnswered([{ role: 'assistant', content: [{ type: 'tool_use', id: 'u', name: 'get_profile' }] }])).toBe(false);
+    expect(turnAnswered([{ role: 'assistant', content: [{ type: 'text', text: 'a' }] }])).toBe(true);
   });
 });
