@@ -248,7 +248,7 @@ function SignedIn() {
         }}
         ListFooterComponent={
           <View>
-            {sending ? <Text style={[styles.toolLine, { fontFamily: font.ui, color: color.textDim }]}>Thinking…</Text> : null}
+            {sending ? <Text style={[styles.thinking, { fontFamily: font.ui, color: color.textDim }]}>Thinking…</Text> : null}
             {error ? (
               <View style={styles.errorRow}>
                 <Text style={{ fontFamily: font.ui, fontSize: 13, color: color.textDim, flex: 1 }}>{error}</Text>
@@ -285,9 +285,12 @@ function SignedIn() {
             style={[styles.send, { backgroundColor: metal.body[2], opacity: sendDisabled ? 0.35 : 1 }]}
           >
             <Metal height={SEND_SIZE} />
-            <Svg width={20} height={20} viewBox="0 0 24 24">
-              <Path d="M12 19V5 M5.5 11.5L12 5l6.5 6.5" stroke={metal.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-            </Svg>
+            {/* Wrapped in a View: on web the absolutely positioned Metal would otherwise paint over a bare Svg. */}
+            <View pointerEvents="none">
+              <Svg width={20} height={20} viewBox="0 0 24 24">
+                <Path d="M12 19V5 M5.5 11.5L12 5l6.5 6.5" stroke={metal.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              </Svg>
+            </View>
           </Pressable>
         </Glass>
       </View>
@@ -309,8 +312,9 @@ const styles = StyleSheet.create({
   suggestionInner: { padding: 12 },
   chatRow: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   userBubble: { alignSelf: 'flex-end', maxWidth: '85%', paddingVertical: 8, paddingHorizontal: 12, marginTop: 12 },
-  toolLine: { fontSize: 11, marginTop: 8 },
+  toolLine: { fontSize: 10, letterSpacing: 0.5, marginTop: 8, textTransform: 'uppercase' },
+  thinking: { fontSize: 12.5, marginTop: 8 },
   errorRow: { flexDirection: 'row', marginTop: 12 },
-  inputWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 8, paddingLeft: 12, paddingRight: 8 },
-  input: { flex: 1, fontSize: 14, maxHeight: 120, paddingHorizontal: 8, paddingVertical: 6 },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 12, paddingRight: 6, borderRadius: 24 },
+  input: { flex: 1, fontSize: 14, maxHeight: 120, paddingHorizontal: 8, paddingVertical: 6, outlineWidth: 0 },
 });
