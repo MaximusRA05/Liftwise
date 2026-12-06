@@ -4,9 +4,12 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { createApp } from '../src/routes';
 import { createAuth } from '../src/auth';
 import type { AppDb } from '../src/db/client';
+import type { AiClient } from '../src/ai/client';
 import * as schema from '../src/db/schema';
 
-export async function setup(opts: { google?: { clientId: string; clientSecret: string } } = {}) {
+export async function setup(
+  opts: { google?: { clientId: string; clientSecret: string }; ai?: AiClient; aiDailyTurns?: number } = {},
+) {
   const db = drizzle(new PGlite(), { schema });
   await migrate(db, { migrationsFolder: './drizzle' });
   const appDb = db as unknown as AppDb;
@@ -16,7 +19,7 @@ export async function setup(opts: { google?: { clientId: string; clientSecret: s
     trustedOrigins: [],
     google: opts.google,
   });
-  const app = createApp({ db: appDb, auth, trustedOrigins: [] });
+  const app = createApp({ db: appDb, auth, trustedOrigins: [], ai: opts.ai, aiDailyTurns: opts.aiDailyTurns });
   let n = 0;
 
   async function signUp(): Promise<string> {

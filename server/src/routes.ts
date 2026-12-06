@@ -1,16 +1,31 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { getCookie, deleteCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
 import type { Auth } from './auth.js';
 import type { AppDb } from './db/client.js';
-import { user } from './db/schema.js';
+import { aiUsage, user } from './db/schema.js';
+import { Anthropic, type AiClient, type AiMode } from './ai/client.js';
 import { handoffTarget } from './handoff.js';
 import { BadRequest, parseSyncRequest, runSync } from './sync/sync.js';
 
 type Env = { Variables: { userId: string } };
 
-export function createApp({ db, auth, trustedOrigins }: { db: AppDb; auth: Auth; trustedOrigins: string[] }) {
+const MAX_AI_BODY = 400 * 1024;
+
+export function createApp({
+  db,
+  auth,
+  trustedOrigins,
+  ai,
+  aiDailyTurns = 150,
+}: {
+  db: AppDb;
+  auth: Auth;
+  trustedOrigins: string[];
+  ai?: AiClient;
+  aiDailyTurns?: number;
+}) {
   const app = new Hono<Env>();
 
   app.use(
@@ -104,6 +119,50 @@ export function createApp({ db, auth, trustedOrigins }: { db: AppDb; auth: Auth;
       return c.json(await runSync(db, c.get('userId'), req));
     } catch (e) {
       if (e instanceof BadRequest) return c.json({ error: e.message }, 400);
+      throw e;
+    }
+  });
+
+  app.post('/api/v1/ai/turn', async (c) => {
+    if (!ai) return c.json({ error: 'ai_not_configured' }, 503);
+    const text = await c.req.text();
+    if (text.length > MAX_AI_BODY) return c.json({ error: 'body too large' }, 400);
+    let body: any;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return c.json({ error: 'invalid JSON' }, 400);
+    }
+    const mode: unknown = body?.mode;
+    const messages: unknown = body?.messages;
+    if (mode !== 'chat' && mode !== 'coach') return c.json({ error: 'bad mode' }, 400);
+    if (!Array.isArray(messages) || messages.length < 1 || messages.length > 200) {
+      return c.json({ error: 'messages must have 1 to 200 items' }, 400);
+    }
+    // Only role + content go upstream; the system prompt and tools are the server's.
+    const clean = messages.map((m: any) => ({ role: m?.role, content: m?.content }));
+    if (clean.some((m) => (m.role !== 'user' && m.role !== 'assistant') || m.content == null)) {
+      return c.json({ error: 'bad message' }, 400);
+    }
+    const userId = c.get('userId');
+    const day = new Date().toISOString().slice(0, 10);
+    const [used] = await db.select().from(aiUsage).where(and(eq(aiUsage.userId, userId), eq(aiUsage.day, day))).limit(1);
+    if ((used?.turns ?? 0) >= aiDailyTurns) return c.json({ error: 'daily_limit' }, 429);
+    try {
+      const message = await ai.turn({ mode: mode as AiMode, messages: clean as never });
+      const out = message.usage?.output_tokens ?? 0;
+      await db
+        .insert(aiUsage)
+        .values({ userId, day, turns: 1, outputTokens: out })
+        .onConflictDoUpdate({
+          target: [aiUsage.userId, aiUsage.day],
+          set: { turns: sql`${aiUsage.turns} + 1`, outputTokens: sql`${aiUsage.outputTokens} + ${out}` },
+        });
+      if (message.stop_reason === 'refusal') return c.json({ refusal: true });
+      return c.json({ content: message.content, stop_reason: message.stop_reason, usage: message.usage });
+    } catch (e) {
+      if (e instanceof Anthropic.RateLimitError) return c.json({ error: 'rate_limited' }, 429);
+      if (e instanceof Anthropic.APIError) return c.json({ error: 'ai_unavailable' }, 502);
       throw e;
     }
   });
