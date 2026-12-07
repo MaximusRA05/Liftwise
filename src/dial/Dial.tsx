@@ -173,14 +173,17 @@ export function Dial({ value, scale, onChange, haptics, testID, format }: DialPr
     if (next !== value) onChange(next);
   };
 
-  // Ticks are drawn for a window of grid indices around the committed value.
+  // A fixed pool of slots, keyed by grid index modulo the pool size. As the value moves, each slot
+  // takes a new index instead of being unmounted: adding and removing SVG children mid-drag crashes
+  // Android ("null child in dispatchGetDisplayList"). Slots outside min..max are drawn invisible.
   const centre = Math.round(value / scale.step);
-  const indices: number[] = [];
+  const pool = VISIBLE_STEPS * 2 + 1;
+  const slots: { i: number; v: number; inRange: boolean }[] = [];
   for (let i = centre - VISIBLE_STEPS; i <= centre + VISIBLE_STEPS; i++) {
-    const v = i * scale.step;
-    if (v < scale.min - 1e-9 || v > scale.max + 1e-9) continue;
-    indices.push(i);
+    const v = Number((i * scale.step).toFixed(scale.decimals));
+    slots.push({ i, v, inRange: v >= scale.min - 1e-9 && v <= scale.max + 1e-9 });
   }
+  const slotKey = (i: number) => ((i % pool) + pool) % pool;
 
   const cx = width / 2;
   const fadeWidth = width * 0.22;
@@ -208,15 +211,14 @@ export function Dial({ value, scale, onChange, haptics, testID, format }: DialPr
               </LinearGradient>
             </Defs>
 
-            {indices.map((i) => {
-              const v = Number((i * scale.step).toFixed(scale.decimals));
+            {slots.map(({ i, v, inRange }) => {
               const major = isMultiple(v, scale.major);
               const mid = !major && isMultiple(v, scale.mid);
               const length = major ? TICK_LEN.major : mid ? TICK_LEN.mid : TICK_LEN.minor;
-              const opacity = major ? 0.95 : mid ? 0.6 : 0.3;
+              const opacity = inRange ? (major ? 0.95 : mid ? 0.6 : 0.3) : 0;
               return (
                 <TickMark
-                  key={`t${i}`}
+                  key={`t${slotKey(i)}`}
                   index={i}
                   step={scale.step}
                   cx={cx}
@@ -228,20 +230,22 @@ export function Dial({ value, scale, onChange, haptics, testID, format }: DialPr
               );
             })}
 
-            {indices
-              .filter((i) => isMultiple(Number((i * scale.step).toFixed(scale.decimals)), scale.labelEvery))
-              .map((i) => (
+            {slots.map(({ i, v, inRange }) => {
+              const shown = inRange && isMultiple(v, scale.labelEvery);
+              return (
                 <TickLabel
-                  key={`l${i}`}
+                  key={`l${slotKey(i)}`}
                   index={i}
                   step={scale.step}
                   cx={cx}
                   raw={raw}
-                  text={formatValue(Number((i * scale.step).toFixed(scale.decimals)))}
+                  shown={shown}
+                  text={shown ? formatValue(v) : ''}
                   fontFamily={font.mono}
                   color={color.text}
                 />
-              ))}
+              );
+            })}
 
             <Rect x={0} y={0} width={fadeWidth} height={SVG_HEIGHT} fill={`url(#${gradFadeL})`} />
             <Rect x={width - fadeWidth} y={0} width={fadeWidth} height={SVG_HEIGHT} fill={`url(#${gradFadeR})`} />
@@ -301,7 +305,7 @@ function TickMark({ index, step, cx, length, opacity, raw, color }: TickProps) {
       y1: CENTER_Y - RADIUS * c,
       x2: cx + (RADIUS - len) * s,
       y2: CENTER_Y - (RADIUS - len) * c,
-      strokeOpacity: opacity + (1 - opacity) * near,
+      strokeOpacity: opacity === 0 ? 0 : opacity + (1 - opacity) * near,
     };
   });
   return (
@@ -318,12 +322,13 @@ interface LabelProps {
   step: number;
   cx: number;
   raw: SharedValue<number>;
+  shown: boolean;
   text: string;
   fontFamily: string;
   color: string;
 }
 
-function TickLabel({ index, step, cx, raw, text, fontFamily, color }: LabelProps) {
+function TickLabel({ index, step, cx, raw, shown, text, fontFamily, color }: LabelProps) {
   const animatedProps = useAnimatedProps(() => {
     'worklet';
     const steps = (index * step - raw.value) / step;
@@ -335,7 +340,7 @@ function TickLabel({ index, step, cx, raw, text, fontFamily, color }: LabelProps
     return {
       x: cx + r * Math.sin(angle),
       y: CENTER_Y - r * Math.cos(angle),
-      fillOpacity: 0.45 + 0.55 * near,
+      fillOpacity: shown ? 0.45 + 0.55 * near : 0,
     };
   });
   return (
