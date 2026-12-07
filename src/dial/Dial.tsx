@@ -28,7 +28,7 @@ const TICK_LEN = { major: 26, mid: 17, minor: 9 };
 /** Ticks and labels within this many steps of the needle grow and brighten. */
 const NEAR_STEPS = 7;
 const GROW = 0.35;
-const LABEL_FONT = { far: 10, near: 17 };
+const LABEL_FONT_SIZE = 14;
 const LABEL_INSET = 40;
 const SNAP_MS = 180;
 const HAPTIC_MIN_GAP_MS = 16;
@@ -329,18 +329,21 @@ function TickLabel({ index, step, cx, raw, text, fontFamily, color }: LabelProps
     const steps = (index * step - raw.value) / step;
     const angle = steps * (PX_PER_STEP / RADIUS);
     const near = nearness(steps);
-    const r = RADIUS - LABEL_INSET - GROW * 26 * near;
+    // Position and size stay fixed relative to the arc: animating fontSize or the radius made
+    // labels shift and rescale while the dial settled after a drag. Only brightness follows the needle.
+    const r = RADIUS - LABEL_INSET - GROW * 26;
     return {
       x: cx + r * Math.sin(angle),
-      y: CENTER_Y - r * Math.cos(angle) + 4 * near,
-      fontSize: LABEL_FONT.far + (LABEL_FONT.near - LABEL_FONT.far) * near,
-      fillOpacity: 0.5 + 0.5 * near,
+      y: CENTER_Y - r * Math.cos(angle),
+      fillOpacity: 0.45 + 0.55 * near,
     };
   });
   return (
     <AnimatedLabel
       animatedProps={animatedProps}
       fontFamily={fontFamily}
+      fontSize={LABEL_FONT_SIZE}
+      fontWeight="700"
       fill={color}
       textAnchor="middle"
     >
