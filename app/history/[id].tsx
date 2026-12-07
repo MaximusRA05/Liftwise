@@ -19,7 +19,7 @@ import {
 } from '../../src/db/repos/workouts';
 import { formatWorkoutDate } from '../../src/domain/history';
 import { previousFor } from '../../src/domain/prefill';
-import { DialSheet, nextDialTab } from '../../src/dial/DialSheet';
+import { DialSheet } from '../../src/dial/DialSheet';
 import { groupLabels } from '../../src/domain/supersetGroups';
 import type { SetField, SetType, SetValues, Unit } from '../../src/domain/types';
 import { formatDuration, formatWeight } from '../../src/domain/units';
@@ -209,6 +209,9 @@ export default function WorkoutDetailScreen() {
         <DialSheet
           visible={dialOpen}
           exerciseType={dialTarget.owner.exercise.type}
+          exerciseName={dialTarget.owner.exercise.name}
+          equipment={dialTarget.owner.exercise.equipment}
+          setNumber={dialTarget.owner.sets.findIndex((x) => x.id === dialTarget.set.id) + 1}
           unit={unit}
           initialField={editing.field}
           set={dialTarget.set}
@@ -216,10 +219,7 @@ export default function WorkoutDetailScreen() {
           plateStepKg={settings.plateStepKg}
           haptics={settings.haptics}
           onChange={(patch) => change(() => editFinishedSet(db, dialTarget.set.id, patch))}
-          onNext={() => {
-            const next = nextDialTab(dialTarget.owner.exercise.type, editing.field);
-            if (next) setEditing({ setId: editing.setId, field: next });
-          }}
+          onSelectField={(next) => setEditing({ setId: editing.setId, field: next })}
           // A finished workout has nothing to log: LOG just closes the sheet.
           onLog={() => setDialOpen(false)}
           onClose={() => setDialOpen(false)}

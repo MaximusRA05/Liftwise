@@ -4,9 +4,9 @@
 export const SLIDE_COMPLETE_AT = 0.9;
 
 /** True once the knob has covered 90% of its travel. An unmeasured track (max <= 0) never completes. */
-export function isSlideComplete(x: number, max: number): boolean {
+export function isSlideComplete(x: number, max: number, at: number = SLIDE_COMPLETE_AT): boolean {
   'worklet';
-  return max > 0 && x >= max * SLIDE_COMPLETE_AT;
+  return max > 0 && x >= max * at;
 }
 
 /** Track label. With sets not logged it says how many the finish drops, standing in for the old confirm. */

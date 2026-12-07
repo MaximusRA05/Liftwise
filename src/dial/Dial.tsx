@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
   createAnimatedComponent,
   Easing,
@@ -14,18 +14,21 @@ import Svg, { Defs, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as Svg
 import { runOnUI, scheduleOnRN } from 'react-native-worklets';
 import { snap, ticksBetween, valueFromDrag, type DialScale } from '../domain/dialScale';
 import { useTheme } from '../theme/ThemeProvider';
-import { ChromeText } from '../ui/ChromeText';
 import { useSvgId } from '../ui/useSvgId';
 
 /** Arc radius in px. The arc's top sits at CENTER_Y - RADIUS, so the centre is below the view. */
 const RADIUS = 300;
 const CENTER_Y = 330;
-const SVG_HEIGHT = 200;
+const SVG_HEIGHT = 150;
 /** Drag distance that moves one step. Arc length per step equals this at the top of the arc. */
 const PX_PER_STEP = 14;
 /** Ticks are rendered this many steps either side of the value. Ticks past the edges are clipped. */
 const VISIBLE_STEPS = 40;
 const TICK_LEN = { major: 26, mid: 17, minor: 9 };
+/** Ticks and labels within this many steps of the needle grow and brighten. */
+const NEAR_STEPS = 7;
+const GROW = 0.35;
+const LABEL_FONT_SIZE = 14;
 const LABEL_INSET = 40;
 const SNAP_MS = 180;
 const HAPTIC_MIN_GAP_MS = 16;
@@ -42,16 +45,9 @@ export interface DialProps {
   onChange(v: number): void;
   haptics: boolean;
   testID?: string;
-  /** Readout and tick label text. Defaults to the scale's decimals. */
+  /** Tick label text. Defaults to the scale's decimals. */
   format?(v: number): string;
-  /** Keyboard fallback parser. Returns a display-unit value, or null when the text is not a number. */
-  parse?(text: string): number | null;
 }
-
-const defaultParse = (text: string): number | null => {
-  const n = Number(text.trim().replace(',', '.'));
-  return text.trim() === '' || !Number.isFinite(n) ? null : n;
-};
 
 /** UI-thread state for the dial. `raw` is the continuous position in display units. */
 interface DragState {
@@ -131,16 +127,13 @@ function followValue(drag: DragState, value: number) {
 }
 
 /** The radial dial. Drag sideways to change the value under the fixed red needle. */
-export function Dial({ value, scale, onChange, haptics, testID, format, parse = defaultParse }: DialProps) {
+export function Dial({ value, scale, onChange, haptics, testID, format }: DialProps) {
   const { color, font } = useTheme();
   const gradFadeL = useSvgId('fadeL');
   const gradFadeR = useSvgId('fadeR');
   const { width: screenWidth } = useWindowDimensions();
   const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
   const width = layoutWidth ?? screenWidth;
-  const [editing, setEditing] = useState(false);
-  const editingRef = useRef(false);
-  const [draft, setDraft] = useState('');
 
   const formatValue = (v: number) => (format ? format(v) : v.toFixed(scale.decimals));
   const readout = formatValue(value);
@@ -172,22 +165,6 @@ export function Dial({ value, scale, onChange, haptics, testID, format, parse = 
     runOnUI(followValue)(drag, value);
   }, [drag, value]);
 
-  const openKeyboard = () => {
-    setDraft(readout);
-    editingRef.current = true;
-    setEditing(true);
-  };
-
-  // Submit and blur can both fire for one edit, so only the first one commits.
-  const commit = () => {
-    if (!editingRef.current) return;
-    editingRef.current = false;
-    setEditing(false);
-    const parsed = parse(draft);
-    if (parsed === null) return;
-    onChange(Math.min(scale.max, Math.max(scale.min, parsed)));
-  };
-
   const onAccessibilityAction = (event: { nativeEvent: { actionName?: string } }) => {
     const name = event.nativeEvent.actionName;
     const delta = name === 'increment' ? scale.step : name === 'decrement' ? -scale.step : 0;
@@ -217,29 +194,6 @@ export function Dial({ value, scale, onChange, haptics, testID, format, parse = 
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={onAccessibilityAction}
     >
-      {editing ? (
-        <TextInput
-          testID="dial-input"
-          value={draft}
-          onChangeText={setDraft}
-          keyboardType="decimal-pad"
-          autoFocus
-          onSubmitEditing={commit}
-          onBlur={commit}
-          style={[styles.input, { fontFamily: font.displayHeavy, color: color.text }]}
-        />
-      ) : (
-        <Pressable
-          testID="dial-readout"
-          accessibilityRole="button"
-          accessibilityLabel="Edit value"
-          onPress={openKeyboard}
-          style={styles.readout}
-        >
-          <ChromeText size={56}>{readout}</ChromeText>
-        </Pressable>
-      )}
-
       <GestureDetector gesture={pan}>
         <View style={styles.dial} onLayout={(e) => setLayoutWidth(e.nativeEvent.layout.width)}>
           <Svg width={width} height={SVG_HEIGHT}>
@@ -257,7 +211,7 @@ export function Dial({ value, scale, onChange, haptics, testID, format, parse = 
             {indices.map((i) => {
               const v = Number((i * scale.step).toFixed(scale.decimals));
               const major = isMultiple(v, scale.major);
-              const mid = isMultiple(v, scale.mid);
+              const mid = !major && isMultiple(v, scale.mid);
               const length = major ? TICK_LEN.major : mid ? TICK_LEN.mid : TICK_LEN.minor;
               const opacity = major ? 0.95 : mid ? 0.6 : 0.3;
               return (
@@ -309,6 +263,14 @@ export function Dial({ value, scale, onChange, haptics, testID, format, parse = 
   );
 }
 
+/** 1 at the needle, easing to 0 NEAR_STEPS away. Runs on the UI thread inside the animated props. */
+function nearness(steps: number): number {
+  'worklet';
+  const t = Math.min(1, Math.abs(steps) / NEAR_STEPS);
+  const k = 1 - t;
+  return k * k * (3 - 2 * k);
+}
+
 function isMultiple(v: number, unit: number): boolean {
   const q = v / unit;
   return Math.abs(q - Math.round(q)) < 1e-6;
@@ -328,21 +290,24 @@ interface TickProps {
 function TickMark({ index, step, cx, length, opacity, raw, color }: TickProps) {
   const animatedProps = useAnimatedProps(() => {
     'worklet';
-    const angle = ((index * step - raw.value) / step) * (PX_PER_STEP / RADIUS);
+    const steps = (index * step - raw.value) / step;
+    const angle = steps * (PX_PER_STEP / RADIUS);
+    const near = nearness(steps);
+    const len = length * (1 + GROW * near);
     const s = Math.sin(angle);
     const c = Math.cos(angle);
     return {
       x1: cx + RADIUS * s,
       y1: CENTER_Y - RADIUS * c,
-      x2: cx + (RADIUS - length) * s,
-      y2: CENTER_Y - (RADIUS - length) * c,
+      x2: cx + (RADIUS - len) * s,
+      y2: CENTER_Y - (RADIUS - len) * c,
+      strokeOpacity: opacity + (1 - opacity) * near,
     };
   });
   return (
     <AnimatedLine
       animatedProps={animatedProps}
       stroke={color}
-      strokeOpacity={opacity}
       strokeWidth={opacity > 0.9 ? 1.6 : 1}
     />
   );
@@ -361,20 +326,25 @@ interface LabelProps {
 function TickLabel({ index, step, cx, raw, text, fontFamily, color }: LabelProps) {
   const animatedProps = useAnimatedProps(() => {
     'worklet';
-    const angle = ((index * step - raw.value) / step) * (PX_PER_STEP / RADIUS);
-    const r = RADIUS - LABEL_INSET;
+    const steps = (index * step - raw.value) / step;
+    const angle = steps * (PX_PER_STEP / RADIUS);
+    const near = nearness(steps);
+    // Position and size stay fixed relative to the arc: animating fontSize or the radius made
+    // labels shift and rescale while the dial settled after a drag. Only brightness follows the needle.
+    const r = RADIUS - LABEL_INSET - GROW * 26;
     return {
       x: cx + r * Math.sin(angle),
       y: CENTER_Y - r * Math.cos(angle),
+      fillOpacity: 0.45 + 0.55 * near,
     };
   });
   return (
     <AnimatedLabel
       animatedProps={animatedProps}
       fontFamily={fontFamily}
-      fontSize={9}
+      fontSize={LABEL_FONT_SIZE}
+      fontWeight="700"
       fill={color}
-      fillOpacity={0.5}
       textAnchor="middle"
     >
       {text}
@@ -383,14 +353,6 @@ function TickLabel({ index, step, cx, raw, text, fontFamily, color }: LabelProps
 }
 
 const styles = StyleSheet.create({
-  readout: {
-    alignSelf: 'flex-start',
-  },
-  input: {
-    fontSize: 44,
-    paddingVertical: 0,
-    minWidth: 140,
-  },
   dial: {
     height: SVG_HEIGHT,
     overflow: 'hidden',
