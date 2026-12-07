@@ -86,7 +86,10 @@ function makeEmit(scale: DialScale, readJs: () => JsSide): (prev: number, next: 
 /** Pan gesture. Runs on the UI thread. It reports a snapped change only when the snapped value moves. */
 function makePan(scale: DialScale, drag: DragState, emit: (prev: number, next: number) => void) {
   const { raw, startValue, lastSnap, dragging } = drag;
-  const clampRaw = (v: number) => Math.min(scale.max, Math.max(scale.min, v));
+  const clampRaw = (v: number) => {
+    'worklet';
+    return Math.min(scale.max, Math.max(scale.min, v));
+  };
 
   return Gesture.Pan()
     .activeOffsetX([-DRAG_SLOP_PX, DRAG_SLOP_PX])
