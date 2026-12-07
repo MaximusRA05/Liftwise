@@ -9,6 +9,9 @@ import { Mono } from '../ui/Mono';
 
 const MAX_H = 40;
 const MIN_H = 18;
+const CAPTION_H = 14;
+/** Fixed height so the sheet never shifts as plates and the caption change. */
+const WRAP_H = MAX_H + 6 + CAPTION_H;
 
 /** Liquid appear for a new plate: rises and squashes in, then settles. Runs on the UI thread. */
 function plateEntering() {
@@ -50,7 +53,11 @@ export function PlateBar({ total, unit }: { total: number; unit: Unit }) {
         <View style={[styles.shaft, { backgroundColor: color.textDim }]} />
         <View style={styles.side}>{plateViews}</View>
       </View>
-      <Mono testID="plate-caption" style={{ fontSize: 11, color: color.textDim, textAlign: 'center' }}>
+      <Mono
+        testID="plate-caption"
+        numberOfLines={1}
+        style={{ fontSize: 11, lineHeight: CAPTION_H, height: CAPTION_H, alignSelf: 'stretch', color: color.textDim, textAlign: 'center' }}
+      >
         {caption}
       </Mono>
     </View>
@@ -58,7 +65,7 @@ export function PlateBar({ total, unit }: { total: number; unit: Unit }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { minHeight: 64, alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginTop: 8 },
+  wrap: { height: WRAP_H, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginTop: 8 },
   bar: { height: MAX_H, flexDirection: 'row', alignItems: 'center' },
   side: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   shaft: { width: 72, height: 4, borderRadius: 2, marginHorizontal: 4 },
