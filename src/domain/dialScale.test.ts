@@ -1,10 +1,10 @@
 import { dialScale, snap, valueFromDrag, ticksBetween } from './dialScale';
 
 describe('dialScale', () => {
-  test('kg scale', () => expect(dialScale('kg', 'kg')).toMatchObject({ step: 0.5, mid: 2.5, major: 5, labelEvery: 10, min: 0, max: 500 }));
+  test('kg scale', () => expect(dialScale('kg', 'kg')).toMatchObject({ step: 0.5, mid: 5, major: 5, labelEvery: 5, min: 0, max: 500 }));
   test('kg scale uses plate step when given', () => expect(dialScale('kg', 'kg', 1.25)).toMatchObject({ step: 1.25, decimals: 2 }));
   test('lb scale', () => expect(dialScale('kg', 'lb')).toMatchObject({ step: 1, mid: 5, major: 10, labelEvery: 20, min: 0, max: 1100 }));
-  test('reps scale', () => expect(dialScale('reps', 'kg')).toMatchObject({ step: 1, mid: 5, major: 10, labelEvery: 10, min: 0, max: 100 }));
+  test('reps scale', () => expect(dialScale('reps', 'kg')).toMatchObject({ step: 1, mid: 5, major: 10, labelEvery: 5, min: 0, max: 100 }));
   test('rpe scale', () => expect(dialScale('rpe', 'kg')).toMatchObject({ step: 0.5, mid: 1, major: 1, labelEvery: 1, min: 6, max: 10 }));
   test('duration scale', () => expect(dialScale('durationSec', 'kg')).toMatchObject({ step: 5, mid: 15, major: 30, labelEvery: 60, min: 0, max: 7200 }));
   test('distance scale (km or mi)', () => {

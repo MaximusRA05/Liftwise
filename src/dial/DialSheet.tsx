@@ -1,22 +1,30 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { dialScale } from '../domain/dialScale';
 import { TYPE_CONFIG } from '../domain/exerciseTypes';
-import { fieldLabel, formatPrev } from '../domain/setDisplay';
+import { deltaLabel } from '../domain/plates';
+import { fieldLabel } from '../domain/setDisplay';
 import type { ExerciseType, SetField, SetValues, Unit } from '../domain/types';
 import { distanceFromM, distanceToM, formatDuration, fromKg, toKg } from '../domain/units';
 import { useTheme } from '../theme/ThemeProvider';
 import { Glass } from '../ui/Glass';
-import { GlossButton } from '../ui/GlossButton';
 import { Mono } from '../ui/Mono';
 import { Dial } from './Dial';
+import { PlateBar } from './PlateBar';
+import { SetTicket, type TicketCell } from './SetTicket';
+import { SlideToLog } from './SlideToLog';
 
 export interface DialSheetProps {
   visible: boolean;
   exerciseType: ExerciseType;
+  exerciseName: string;
+  /** Exercise equipment (`barbell`, `dumbbell`, ...). Plates show only for barbells. */
+  equipment?: string;
+  /** 1-based number of the set being edited. */
+  setNumber: number;
   unit: Unit;
-  /** The field being edited. The parent owns it: the next button calls onNext and the parent passes the new field back. */
+  /** The field being edited. The parent owns it and changes it through onSelectField. */
   initialField: SetField;
   /** The set being edited, in storage units (kg, seconds, meters). */
   set: SetValues;
@@ -26,16 +34,19 @@ export interface DialSheetProps {
   haptics?: boolean;
   /** Receives a patch in storage units. */
   onChange(patch: Partial<SetValues>): void;
-  /** The next button on a non-final tab. The parent moves `initialField` to the next tab. */
-  onNext(): void;
+  /** A ticket cell was tapped. The parent moves `initialField` there. */
+  onSelectField(field: SetField): void;
   onLog(): void;
   onClose(): void;
 }
 
-/** Bottom sheet holding the dial for one set field, with tabs, a meta row and the two actions. */
+/** Bottom sheet: a set ticket (one cell per field), the dial for the active field, plates, and a slide to log. */
 export function DialSheet({
   visible,
   exerciseType,
+  exerciseName,
+  equipment,
+  setNumber,
   unit,
   initialField,
   set,
@@ -43,30 +54,50 @@ export function DialSheet({
   plateStepKg,
   haptics = true,
   onChange,
-  onNext,
+  onSelectField,
   onLog,
   onClose,
 }: DialSheetProps) {
   const { color } = useTheme();
   const field = initialField;
   const tabs = TYPE_CONFIG[exerciseType].dialTabs;
-  const nextField = nextDialTab(exerciseType, field);
   const scale = useMemo(() => dialScale(field, unit, plateStepKg), [field, unit, plateStepKg]);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
 
   const displayValue = toDisplay(field, set[field] ?? 0, unit);
-  const delta = deltaText(field, set, prev, unit);
+  const delta = deltaLabel(deltaOf(field, set, prev, unit));
+
+  const cells: TicketCell[] = tabs.map((tab) => ({
+    field: tab,
+    label: fieldLabel(exerciseType, tab),
+    text: formatterFor(tab)(toDisplay(tab, set[tab] ?? 0, unit)),
+  }));
 
   const handleDialChange = (display: number) => {
     onChange({ [field]: toStorage(field, display, unit) } as Partial<SetValues>);
   };
 
-  const advance = () => {
-    if (nextField === null) {
-      onClose();
-      return;
-    }
-    onNext();
+  const select = (next: SetField) => {
+    setEditing(false);
+    onSelectField(next);
   };
+
+  const startEdit = () => {
+    setDraft(formatterFor(field)(displayValue));
+    setEditing(true);
+  };
+
+  // Submit and blur can both fire for one edit, so only the first one commits.
+  const commit = () => {
+    if (!editing) return;
+    setEditing(false);
+    const parsed = (field === 'durationSec' ? parseDuration : parseNumber)(draft);
+    if (parsed === null) return;
+    handleDialChange(Math.min(scale.max, Math.max(scale.min, parsed)));
+  };
+
+  const showPlates = field === 'kg' && exerciseType === 'weight_reps' && equipment === 'barbell';
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -80,57 +111,35 @@ export function DialSheet({
         <Glass style={[styles.panel, { backgroundColor: color.sheet }]}>
           <View style={[styles.handle, { backgroundColor: color.glassBorder }]} />
 
-          <View style={styles.tabs}>
-            {tabs.map((tab) => {
-              const label = fieldLabel(exerciseType, tab);
-              return (
-                <Mono key={tab} testID={`sheet-tab-${tab}`} style={{ fontSize: 11, color: color.text, opacity: tab === field ? 1 : 0.35 }}>
-                  {tab === field ? `[${label}]` : label}
-                </Mono>
-              );
-            })}
+          <View style={styles.header}>
+            <Mono numberOfLines={1} style={[styles.headerLeft, { fontSize: 11, color: color.textDim }]}>
+              {`SET ${setNumber} · ${exerciseName.toUpperCase()}`}
+            </Mono>
+            {delta !== null ? <Mono style={{ fontSize: 11, color: color.textDim }}>{delta}</Mono> : null}
           </View>
 
-          <View style={styles.meta}>
-            <Mono style={metaStyle(color.textDim)}>{`PREV:[${formatPrev(exerciseType, unit, prev)}]`}</Mono>
-            <Mono style={metaStyle(color.textDim)}>{`STEP:[${scale.step}]`}</Mono>
-            {delta !== null ? <Mono style={metaStyle(color.accent)}>{delta}</Mono> : null}
-          </View>
-
-          <Dial
-            testID="dial"
-            value={displayValue}
-            scale={scale}
-            onChange={handleDialChange}
-            haptics={haptics}
-            format={formatterFor(field)}
-            parse={field === 'durationSec' ? parseDuration : undefined}
+          <SetTicket
+            cells={cells}
+            active={field}
+            onSelect={select}
+            editing={editing}
+            draft={draft}
+            onDraftChange={setDraft}
+            onEditStart={startEdit}
+            onEditCommit={commit}
           />
 
+          <Dial testID="dial" value={displayValue} scale={scale} onChange={handleDialChange} haptics={haptics} format={formatterFor(field)} />
+
+          {showPlates ? <PlateBar total={displayValue} unit={unit} /> : null}
+
           <View style={styles.actions}>
-            <GlossButton
-              label={nextField === null ? 'DONE' : `${fieldLabel(exerciseType, nextField)} →`}
-              variant="ghost"
-              onPress={advance}
-              testID="sheet-next"
-            />
-            <GlossButton label="LOG SET" onPress={onLog} testID="sheet-log" />
+            <SlideToLog haptics={haptics} onLog={onLog} testID="sheet-log" />
           </View>
         </Glass>
       </GestureHandlerRootView>
     </Modal>
   );
-}
-
-/** The tab after `field` for this exercise type, or null on the last tab. */
-export function nextDialTab(exerciseType: ExerciseType, field: SetField): SetField | null {
-  const tabs = TYPE_CONFIG[exerciseType].dialTabs;
-  const index = tabs.indexOf(field);
-  return index >= 0 ? (tabs[index + 1] ?? null) : null;
-}
-
-function metaStyle(colour: string) {
-  return { fontSize: 11, color: colour };
 }
 
 /** Stored value to the dial's display units. */
@@ -166,6 +175,11 @@ function formatterFor(field: SetField): (v: number) => string {
   return field === 'durationSec' ? formatDuration : trimNumber;
 }
 
+function parseNumber(text: string): number | null {
+  const n = Number(text.trim().replace(',', '.'));
+  return text.trim() === '' || !Number.isFinite(n) ? null : n;
+}
+
 /** Accepts `m:ss` or plain seconds. */
 function parseDuration(text: string): number | null {
   const t = text.trim();
@@ -175,14 +189,12 @@ function parseDuration(text: string): number | null {
   return t === '' || !Number.isFinite(n) ? null : n;
 }
 
-/** Difference from last session on the active field, in display units, with a sign. Null when either side is missing. */
-function deltaText(field: SetField, set: SetValues, prev: SetValues | null, unit: Unit): string | null {
+/** Difference from last session on the active field, in display units. Null when either side is missing. */
+function deltaOf(field: SetField, set: SetValues, prev: SetValues | null, unit: Unit): number | null {
   const current = set[field];
   const before = prev?.[field];
   if (current == null || before == null) return null;
-  const d = toDisplay(field, current, unit) - toDisplay(field, before, unit);
-  const text = trimNumber(d);
-  return d > 0 ? `+${text}` : text;
+  return toDisplay(field, current, unit) - toDisplay(field, before, unit);
 }
 
 const styles = StyleSheet.create({
@@ -206,22 +218,17 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 12,
   },
-  tabs: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 18,
-    marginBottom: 6,
-  },
-  meta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    marginBottom: 4,
-  },
-  actions: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 8,
+  },
+  headerLeft: {
+    flexShrink: 1,
+  },
+  actions: {
     marginTop: 12,
   },
 });

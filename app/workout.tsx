@@ -31,7 +31,7 @@ import { serverTransport } from '../src/ai/useCoach';
 import { isPrMoment } from '../src/domain/prMoment';
 import { TYPE_CONFIG } from '../src/domain/exerciseTypes';
 import { dialStart, previousFor, quickLogFill } from '../src/domain/prefill';
-import { DialSheet, nextDialTab } from '../src/dial/DialSheet';
+import { DialSheet } from '../src/dial/DialSheet';
 import { nextFocus, shouldStartRest, type Focus, type FlowExercise } from '../src/domain/supersetFlow';
 import { groupLabels, nextGroupLetter } from '../src/domain/supersetGroups';
 import { formatDuration, formatWeight } from '../src/domain/units';
@@ -452,6 +452,9 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
         <DialSheet
           visible={dialOpen}
           exerciseType={dialTarget.owner.exercise.type}
+          exerciseName={dialTarget.owner.exercise.name}
+          equipment={dialTarget.owner.exercise.equipment}
+          setNumber={dialTarget.owner.sets.findIndex((x) => x.id === dialTarget.set.id) + 1}
           unit={unit}
           initialField={editing.field}
           set={dialTarget.set}
@@ -459,9 +462,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
           plateStepKg={settings.plateStepKg}
           haptics={settings.haptics}
           onChange={(patch) => act(db, (d) => updateSet(d, dialTarget.set.id, patch))}
-          onNext={() => {
-            const next = nextDialTab(dialTarget.owner.exercise.type, editing.field);
-            if (!next) return;
+          onSelectField={(next) => {
             seedField(editing.setId, next);
             setEditing({ setId: editing.setId, field: next });
           }}
