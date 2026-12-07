@@ -14,7 +14,8 @@ const GRAIN_MIN_HEIGHT = 32;
  * seeded grain and a rim. Place it as the first child of a view with `overflow: 'hidden'`
  * and the radius; `height` is the surface's layout height.
  */
-export function Metal({ height }: { height: number }) {
+/** `rim` false drops the dark edge, for a fill that grows across a track (its edge would show as a dark line). */
+export function Metal({ height, rim = true }: { height: number; rim?: boolean }) {
   const { metal } = useTheme();
   const id = useSvgId('metal');
   const lines = React.useMemo(() => (height >= GRAIN_MIN_HEIGHT ? grainLines(GRAIN_SEED, height) : []), [height]);
@@ -61,8 +62,8 @@ export function Metal({ height }: { height: number }) {
         ))}
         <Rect x={0} y="70%" width="100%" height="30%" fill={`url(#${shade})`} opacity={0.35} />
         {/* Inset dark rim: a 2px stroke whose outer half the parent's overflow clips. */}
-        <Rect x={0} y={0} width="100%" height="100%" fill="none" stroke={metal.rimDark} strokeWidth={2} />
-        <Rect x={0} y={0} width="100%" height={1} fill={metal.rimLight} />
+        {rim ? <Rect x={0} y={0} width="100%" height="100%" fill="none" stroke={metal.rimDark} strokeWidth={2} /> : null}
+        {rim ? <Rect x={0} y={0} width="100%" height={1} fill={metal.rimLight} /> : null}
       </Svg>
     </View>
   );

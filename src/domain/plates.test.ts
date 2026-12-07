@@ -15,6 +15,7 @@ describe('plateCaption', () => {
   test('empty bar', () => expect(plateCaption(20, 'kg')).toBe('EMPTY BAR · 20 KG'));
   test('hidden below bar', () => expect(plateCaption(10, 'kg')).toBeNull());
   test('lb', () => expect(plateCaption(225, 'lb')).toBe('PER SIDE: 45 + 45'));
+  test('says what plates cannot make', () => expect(plateCaption(24.5, 'kg')).toBe('PER SIDE: 1.25 · 1 KG SHORT'));
 });
 
 describe('deltaLabel', () => {

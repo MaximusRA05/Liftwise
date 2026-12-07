@@ -19,7 +19,7 @@ import { useSvgId } from '../ui/useSvgId';
 /** Arc radius in px. The arc's top sits at CENTER_Y - RADIUS, so the centre is below the view. */
 const RADIUS = 300;
 const CENTER_Y = 330;
-const SVG_HEIGHT = 200;
+const SVG_HEIGHT = 150;
 /** Drag distance that moves one step. Arc length per step equals this at the top of the arc. */
 const PX_PER_STEP = 14;
 /** Ticks are rendered this many steps either side of the value. Ticks past the edges are clipped. */

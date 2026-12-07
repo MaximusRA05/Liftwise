@@ -44,9 +44,9 @@ export function plateCaption(totalDisplay: number, unit: Unit): string | null {
   const load = platesPerSide(totalDisplay, bar, plates);
   if (!load) return null;
   const u = unit === 'lb' ? 'LB' : 'KG';
-  if (load.plates.length === 0) return load.remainder > 0 ? `PER SIDE: ${load.remainder} ${u}` : `EMPTY BAR · ${bar} ${u}`;
+  if (load.plates.length === 0) return load.remainder > 0 ? `PER SIDE: ${load.remainder} ${u} (NO PLATE)` : `EMPTY BAR · ${bar} ${u}`;
   const list = load.plates.join(' + ');
-  return load.remainder > 0 ? `PER SIDE: ${list} + ${load.remainder}` : `PER SIDE: ${list}`;
+  return load.remainder > 0 ? `PER SIDE: ${list} · ${load.remainder} ${u} SHORT` : `PER SIDE: ${list}`;
 }
 
 /** Text for the header's delta vs last session. `delta` null when there is no previous set. */

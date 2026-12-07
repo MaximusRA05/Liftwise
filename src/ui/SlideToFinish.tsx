@@ -170,8 +170,8 @@ export function SlideToFinish({
         }}
         style={[styles.track, { backgroundColor: color.glassFill, borderColor: color.glassBorder }]}
       >
-        <Animated.View pointerEvents="none" style={[styles.fill, { backgroundColor: metal.body[2] }, fillStyle]}>
-          <Metal height={TRACK_H} />
+        <Animated.View pointerEvents="none" style={[styles.fill, { backgroundColor: metal.body[1] }, fillStyle]}>
+          <Metal height={TRACK_H} rim={false} />
         </Animated.View>
         <Animated.View pointerEvents="none" style={[styles.labelWrap, finished ? null : styles.labelPad, labelStyle]}>
           <Text

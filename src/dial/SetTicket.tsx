@@ -30,6 +30,14 @@ export interface SetTicketProps {
   onEditCommit(): void;
 }
 
+/** Largest value size (up to VALUE_H) whose digits fit the cell, using RollingDigits' column widths. */
+function fitSize(text: string, cellW: number): number {
+  if (cellW <= 0) return VALUE_H;
+  let units = 0;
+  for (const ch of text) units += ch === '.' || ch === ',' ? 0.28 : 0.5;
+  return Math.max(28, Math.min(VALUE_H, Math.floor((cellW - CELL_PAD_X * 2) / Math.max(units, 0.5))));
+}
+
 // Module-level so the React Compiler lint sees no shared-value writes inside the component.
 function slideTo(x: SharedValue<number>, to: number): void {
   x.value = withTiming(to, { duration: LIQUID_MS, easing: LIQUID_EASE });
@@ -58,6 +66,7 @@ export function SetTicket({ cells, active, onSelect, editing, draft, onDraftChan
     >
       {cells.map((cell, i) => {
         const on = cell.field === active;
+        const size = fitSize(cell.text, cellW);
         return (
           <React.Fragment key={cell.field}>
             {i > 0 ? (
@@ -90,11 +99,11 @@ export function SetTicket({ cells, active, onSelect, editing, draft, onDraftChan
                   style={[styles.input, { fontFamily: font.displayHeavy, color: color.text }]}
                 />
               ) : on ? (
-                <RollingDigits text={cell.text} size={VALUE_H} color={color.text} fontFamily={font.displayHeavy} testID="dial-readout" />
+                <RollingDigits text={cell.text} size={size} color={color.text} fontFamily={font.displayHeavy} testID="dial-readout" />
               ) : (
                 <Text
                   allowFontScaling={false}
-                  style={{ height: VALUE_H, lineHeight: VALUE_H, fontSize: VALUE_H, fontFamily: font.displayHeavy, color: color.textDim }}
+                  style={{ height: VALUE_H, lineHeight: VALUE_H, fontSize: size, fontFamily: font.displayHeavy, color: color.textDim }}
                 >
                   {cell.text}
                 </Text>

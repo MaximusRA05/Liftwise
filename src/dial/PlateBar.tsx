@@ -8,7 +8,7 @@ import { LIQUID_EASE, LIQUID_MS } from '../ui/liquid';
 import { Mono } from '../ui/Mono';
 
 const MAX_H = 40;
-const MIN_H = 12;
+const MIN_H = 18;
 
 /** Liquid appear for a new plate: rises and squashes in, then settles. Runs on the UI thread. */
 function plateEntering() {
