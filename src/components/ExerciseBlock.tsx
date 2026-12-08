@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useDb } from "../db/DbProvider";
 import { previousSessionSets, type WExercise, type WSet } from "../db/repos/workouts";
 import { TYPE_CONFIG } from "../domain/exerciseTypes";
+import { rulerEligible } from "../domain/rowRuler";
 import { previousFor } from "../domain/prefill";
 import { fieldLabel } from "../domain/setDisplay";
-import type { SetField, Unit } from "../domain/types";
+import type { SetField, SetValues, Unit } from "../domain/types";
 import { useTheme } from "../theme/ThemeProvider";
 import { Glass } from "../ui/Glass";
 import { GlossButton } from "../ui/GlossButton";
@@ -34,6 +35,10 @@ export interface ExerciseBlockProps {
    onAddSet?(): void;
    /** PR-moment token per set id; a changed value above 0 plays the moment on that row. */
    prMoments?: Record<string, number>;
+   /** The pop-out ruler released on a new value. The patch is in storage units. */
+   onRulerCommit?(setId: string, patch: Partial<SetValues>): void;
+   haptics?: boolean;
+   plateStepKg?: number;
 }
 
 /** One exercise: name, column headers, set rows and, when editable, the toggle and add-set. */
@@ -50,6 +55,9 @@ export function ExerciseBlock({
    onLongPressName,
    onAddSet,
    prMoments,
+   onRulerCommit,
+   haptics = true,
+   plateStepKg,
 }: ExerciseBlockProps) {
    const db = useDb();
    const { color, font } = useTheme();
@@ -68,12 +76,15 @@ export function ExerciseBlock({
       return () => clearTimeout(t);
    }, []);
 
+   const canRule = editable && !!onRulerCommit && !!onToggle;
+   const anyRuler = canRule && wex.sets.some((s, i) => rulerEligible(wex.sets, i));
+
    return (
-      <View style={styles.wrap}>
+      <View style={[styles.wrap, anyRuler ? styles.lifted : null]}>
          {supersetLetter ? (
             <View testID={`superset-bracket-${wex.id}`} style={[styles.bracket, { backgroundColor: color.accent }]} />
          ) : null}
-         <Glass style={styles.card}>
+         <Glass style={[styles.card, anyRuler ? styles.cardOpen : null]}>
             <Pressable
                testID={`exercise-name-${wex.id}`}
                onLongPress={editable && onLongPressName ? onLongPressName : undefined}
@@ -110,6 +121,10 @@ export function ExerciseBlock({
                   editingField={editing?.setId === set.id ? editing.field : null}
                   onPressField={editable && onPressField ? (field) => onPressField(set.id, field) : undefined}
                   onToggle={editable && onToggle ? () => onToggle(set.id) : undefined}
+                  rulerEnabled={canRule && rulerEligible(wex.sets, i)}
+                  onRulerCommit={onRulerCommit ? (patch) => onRulerCommit(set.id, patch) : undefined}
+                  haptics={haptics}
+                  plateStepKg={plateStepKg}
                   onLongPress={editable && onLongPressSet ? () => onLongPressSet(set) : undefined}
                />
             ))}
@@ -129,6 +144,9 @@ const styles = StyleSheet.create({
       flexDirection: "row",
       marginBottom: 12,
    },
+   // The ruler pops out past the card, so the card does not clip and sits above later blocks.
+   lifted: { zIndex: 10 },
+   cardOpen: { overflow: "visible" },
    bracket: {
       width: 3,
       borderRadius: 2,

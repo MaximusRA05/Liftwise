@@ -49,6 +49,8 @@ export interface DialProps {
   testID?: string;
   /** Tick label text. Defaults to the scale's decimals. */
   format?(v: number): string;
+  /** Last session's value for this field, in display units. A "LAST" notch marks it outside the arc. */
+  lastValue?: number;
 }
 
 /** UI-thread state for the dial. `raw` is the continuous position in display units. */
@@ -129,7 +131,7 @@ function followValue(drag: DragState, value: number) {
 }
 
 /** The radial dial. Drag sideways to change the value under the fixed red needle. */
-export function Dial({ value, scale, onChange, haptics, testID, format }: DialProps) {
+export function Dial({ value, scale, onChange, haptics, testID, format, lastValue }: DialProps) {
   const { color, font } = useTheme();
   const gradFadeL = useSvgId('fadeL');
   const gradFadeR = useSvgId('fadeR');
@@ -250,6 +252,17 @@ export function Dial({ value, scale, onChange, haptics, testID, format }: DialPr
                 />
               ))}
 
+            <LastMarker
+              value={lastValue}
+              min={scale.min}
+              max={scale.max}
+              step={scale.step}
+              cx={cx}
+              raw={raw}
+              fontFamily={font.mono}
+              color={color.textDim}
+            />
+
             <Rect x={0} y={0} width={fadeWidth} height={SVG_HEIGHT} fill={`url(#${gradFadeL})`} />
             <Rect x={width - fadeWidth} y={0} width={fadeWidth} height={SVG_HEIGHT} fill={`url(#${gradFadeR})`} />
 
@@ -317,6 +330,58 @@ function TickMark({ index, step, cx, length, opacity, raw, color }: TickProps) {
       stroke={color}
       strokeWidth={opacity > 0.9 ? 1.6 : 1}
     />
+  );
+}
+
+interface LastMarkerProps {
+  value: number | undefined;
+  min: number;
+  max: number;
+  step: number;
+  cx: number;
+  raw: SharedValue<number>;
+  fontFamily: string;
+  color: string;
+}
+
+/** Radii of the LAST notch and its caption, just outside the arc. */
+const LAST_NOTCH = { from: RADIUS + 2, to: RADIUS + 10, text: RADIUS + 18 };
+/** The marker fades out this many radians from the needle (it would be off the arc's visible span). */
+const LAST_FADE_RAD = 0.75;
+
+/** A notch and a tiny LAST caption at last session's value. Always mounted; hidden without a value. */
+function LastMarker({ value, min, max, step, cx, raw, fontFamily, color }: LastMarkerProps) {
+  const has = value !== undefined && value >= min - 1e-9 && value <= max + 1e-9;
+  const at = has ? value : 0;
+  const lineProps = useAnimatedProps(() => {
+    'worklet';
+    const angle = ((at - raw.value) / step) * (PX_PER_STEP / RADIUS);
+    const s = Math.sin(angle);
+    const c = Math.cos(angle);
+    return {
+      x1: cx + LAST_NOTCH.from * s,
+      y1: CENTER_Y - LAST_NOTCH.from * c,
+      x2: cx + LAST_NOTCH.to * s,
+      y2: CENTER_Y - LAST_NOTCH.to * c,
+      strokeOpacity: has ? Math.max(0, 1 - Math.abs(angle) / LAST_FADE_RAD) : 0,
+    };
+  });
+  const textProps = useAnimatedProps(() => {
+    'worklet';
+    const angle = ((at - raw.value) / step) * (PX_PER_STEP / RADIUS);
+    return {
+      x: cx + LAST_NOTCH.text * Math.sin(angle),
+      y: CENTER_Y - LAST_NOTCH.text * Math.cos(angle) + 3,
+      fillOpacity: has ? Math.max(0, 1 - Math.abs(angle) / LAST_FADE_RAD) : 0,
+    };
+  });
+  return (
+    <>
+      <AnimatedLine animatedProps={lineProps} stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+      <AnimatedLabel animatedProps={textProps} fontFamily={fontFamily} fontSize={7} fill={color} textAnchor="middle">
+        LAST
+      </AnimatedLabel>
+    </>
   );
 }
 

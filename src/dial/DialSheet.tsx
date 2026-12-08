@@ -6,7 +6,8 @@ import { TYPE_CONFIG } from '../domain/exerciseTypes';
 import { deltaLabel } from '../domain/plates';
 import { fieldLabel } from '../domain/setDisplay';
 import type { ExerciseType, SetField, SetValues, Unit } from '../domain/types';
-import { distanceFromM, distanceToM, formatDuration, fromKg, toKg } from '../domain/units';
+import { toDisplay, toStorage } from '../domain/fieldUnits';
+import { formatDuration } from '../domain/units';
 import { useTheme } from '../theme/ThemeProvider';
 import { Glass } from '../ui/Glass';
 import { Mono } from '../ui/Mono';
@@ -30,6 +31,8 @@ export interface DialSheetProps {
   /** The same set from last session, or null. */
   prev: SetValues | null;
   plateStepKg?: number;
+  /** "Same as last" values in storage units (see sameAsLastPatch). Empty or missing dims the chip. */
+  samePatch?: Partial<SetValues>;
   haptics?: boolean;
   /** Receives a patch in storage units. */
   onChange(patch: Partial<SetValues>): void;
@@ -50,6 +53,7 @@ export function DialSheet({
   set,
   prev,
   plateStepKg,
+  samePatch,
   haptics = true,
   onChange,
   onSelectField,
@@ -70,6 +74,10 @@ export function DialSheet({
     label: fieldLabel(exerciseType, tab),
     text: formatterFor(tab)(toDisplay(tab, set[tab] ?? 0, unit)),
   }));
+
+  const lastRaw = prev?.[field];
+  const lastValue = lastRaw == null ? undefined : toDisplay(field, lastRaw, unit);
+  const canCopy = samePatch !== undefined && Object.keys(samePatch).length > 0;
 
   const handleDialChange = (display: number) => {
     onChange({ [field]: toStorage(field, display, unit) } as Partial<SetValues>);
@@ -113,6 +121,20 @@ export function DialSheet({
               {`SET ${setNumber} · ${exerciseName.toUpperCase()}`}
             </Mono>
             {delta !== null ? <Mono style={{ fontSize: 11, color: color.textDim }}>{delta}</Mono> : null}
+            <Pressable
+              testID="same-as-last"
+              accessibilityRole="button"
+              accessibilityLabel="Same as last"
+              accessibilityState={{ disabled: !canCopy }}
+              disabled={!canCopy}
+              onPress={() => samePatch && onChange(samePatch)}
+              style={({ pressed }) => [
+                styles.chip,
+                { borderColor: color.glassBorder, opacity: canCopy ? (pressed ? 0.6 : 1) : 0.35 },
+              ]}
+            >
+              <Mono style={{ fontSize: 10, color: color.text }}>SAME AS LAST</Mono>
+            </Pressable>
           </View>
 
           <SetTicket
@@ -126,7 +148,7 @@ export function DialSheet({
             onEditCommit={commit}
           />
 
-          <Dial testID="dial" value={displayValue} scale={scale} onChange={handleDialChange} haptics={haptics} format={formatterFor(field)} />
+          <Dial testID="dial" value={displayValue} scale={scale} onChange={handleDialChange} haptics={haptics} format={formatterFor(field)} lastValue={lastValue} />
 
           {showPlates ? <PlateBar total={displayValue} unit={unit} /> : null}
 
@@ -134,30 +156,6 @@ export function DialSheet({
       </GestureHandlerRootView>
     </Modal>
   );
-}
-
-/** Stored value to the dial's display units. */
-function toDisplay(field: SetField, stored: number, unit: Unit): number {
-  switch (field) {
-    case 'kg':
-      return fromKg(stored, unit);
-    case 'distanceM':
-      return distanceFromM(stored, unit);
-    default:
-      return stored;
-  }
-}
-
-/** Dial display value to the stored units that updateSet expects. */
-function toStorage(field: SetField, display: number, unit: Unit): number {
-  switch (field) {
-    case 'kg':
-      return toKg(display, unit);
-    case 'distanceM':
-      return distanceToM(display, unit);
-    default:
-      return display;
-  }
 }
 
 /** Trims to two decimals so `82.5` shows as `82.5` and `80` as `80`. */
@@ -218,6 +216,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
     marginBottom: 8,
+  },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   headerLeft: {
     flexShrink: 1,
