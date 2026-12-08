@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   createAnimatedComponent,
   Easing,
@@ -19,7 +19,7 @@ import { rulerAdvance, RULER_PX_PER_STEP } from '../domain/rowRuler';
 import { useTheme } from '../theme/ThemeProvider';
 import { LIQUID_EASE, LIQUID_MS } from '../ui/liquid';
 
-const W = 76;
+const W = 128;
 const H = 212;
 const MID = H / 2;
 /** Ticks are drawn this many steps either side of the value; the rest is clipped by the ruler. */
@@ -28,6 +28,10 @@ const VISIBLE_STEPS = 30;
 const RECENTRE_STEPS = 10;
 const TICK_LEN = { major: 22, mid: 14, minor: 8 };
 const EDGE = 10;
+/** Radius of the arc the ticks sit on: the ruler bows out at the red line. */
+const ARC_R = 150;
+/** Left part of the ruler reserved for the live value readout. */
+const READOUT_W = 58;
 const SNAP_MS = 140;
 const HAPTIC_MIN_GAP_MS = 16;
 const SCALE_FROM = 0.25;
@@ -81,8 +85,11 @@ export function RulerCell({ children, style, enabled, value, scale, haptics, for
     jsRef.current.start = value;
   });
   // Runs on the JS thread from the gesture, never during render, so reading the ref is safe.
+  // The snapped value under the line while dragging, shown large beside it. Null at rest.
+  const [live, setLive] = useState<number | null>(null);
   const tick = useCallback(
     (prev: number, next: number) => {
+      setLive(next);
       const js = jsRef.current;
       if (!js.haptics || ticksBetween(prev, next, scale) === 0) return;
       const now = Date.now();
@@ -93,6 +100,7 @@ export function RulerCell({ children, style, enabled, value, scale, haptics, for
     [scale],
   );
   const finish = useCallback((final: number) => {
+    setLive(null);
     const js = jsRef.current;
     if (Math.abs(final - js.start) > 1e-9) js.onCommit(final);
   }, []);
@@ -121,7 +129,7 @@ export function RulerCell({ children, style, enabled, value, scale, haptics, for
           {children}
         </View>
       </GestureDetector>
-      {enabled ? <Ruler raw={raw} show={show} value={value} scale={scale} format={format} /> : null}
+      {enabled ? <Ruler raw={raw} show={show} value={value} live={live ?? value} scale={scale} format={format} /> : null}
     </View>
   );
 }
@@ -187,6 +195,8 @@ function followValue(raw: SharedValue<number>, lastSnap: SharedValue<number>, dr
 }
 
 interface RulerProps {
+  /** Value shown in the readout beside the line. */
+  live: number;
   raw: SharedValue<number>;
   show: SharedValue<number>;
   value: number;
@@ -195,7 +205,7 @@ interface RulerProps {
 }
 
 /** The ruler body. Always mounted for an eligible cell; only its opacity and scale animate. */
-function Ruler({ raw, show, value, scale, format }: RulerProps) {
+function Ruler({ raw, show, value, live, scale, format }: RulerProps) {
   const { color, font, radius } = useTheme();
   // The tick window is re-centred on the drag every RECENTRE_STEPS, so ticks never run out mid-drag.
   // raw follows `value` between drags, so this also re-centres after outside edits.
@@ -264,8 +274,13 @@ function Ruler({ raw, show, value, scale, format }: RulerProps) {
               color={color.text}
             />
           ))}
-        <Line x1={0} y1={MID} x2={W} y2={MID} stroke={color.signal} strokeWidth={1.5} />
+        <Line x1={READOUT_W} y1={MID} x2={W} y2={MID} stroke={color.signal} strokeWidth={2} />
       </Svg>
+      <View style={[styles.readout, { borderColor: color.signal, backgroundColor: color.bg }]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.displayHeavy, fontSize: 22, color: color.text }}>
+          {format(live)}
+        </Text>
+      </View>
     </Animated.View>
   );
 }
@@ -289,13 +304,14 @@ function RulerTick({
     'worklet';
     // Ticks follow the finger: dragging up moves them up and brings higher values (below) to the line.
     const y = MID + ((index * step - raw.value) / step) * RULER_PX_PER_STEP;
-    return { y1: y, y2: y, strokeOpacity: y < 0 || y > H ? 0 : opacity };
+    const d = Math.min(ARC_R, Math.abs(y - MID));
+    const bow = ARC_R - Math.sqrt(ARC_R * ARC_R - d * d);
+    const x2 = W - EDGE - bow;
+    return { y1: y, y2: y, x1: x2 - length, x2, strokeOpacity: y < 0 || y > H ? 0 : opacity };
   });
   return (
     <AnimatedLine
       animatedProps={animatedProps}
-      x1={W - EDGE - length}
-      x2={W - EDGE}
       stroke={color}
       strokeWidth={opacity > 0.9 ? 1.6 : 1}
     />
@@ -321,12 +337,13 @@ function RulerLabel({
     'worklet';
     const y = MID + ((index * step - raw.value) / step) * RULER_PX_PER_STEP;
     const fade = Math.max(0, 1 - Math.abs(y - MID) / MID);
-    return { y: y + 4, fillOpacity: y < 0 || y > H ? 0 : 0.35 + 0.65 * fade * fade };
+    const d = Math.min(ARC_R, Math.abs(y - MID));
+    const bow = ARC_R - Math.sqrt(ARC_R * ARC_R - d * d);
+    return { y: y + 4, x: W - EDGE - TICK_LEN.major - 6 - bow, fillOpacity: y < 0 || y > H ? 0 : 0.35 + 0.65 * fade * fade };
   });
   return (
     <AnimatedLabel
       animatedProps={animatedProps}
-      x={W - EDGE - TICK_LEN.major - 6}
       fontFamily={fontFamily}
       fontSize={13}
       fontWeight="700"
@@ -340,6 +357,18 @@ function RulerLabel({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, userSelect: 'none' },
+  readout: {
+    position: 'absolute',
+    left: 6,
+    top: MID - 18,
+    width: READOUT_W - 6,
+    height: 36,
+    borderWidth: 1.5,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
   // An eligible cell draws above its neighbours so the ruler is not covered by later rows.
   lifted: { zIndex: 20 },
   ruler: {
