@@ -3,8 +3,8 @@
 /** Share of the knob's travel that counts as a finished slide. */
 export const SLIDE_COMPLETE_AT = 0.9;
 
-/** True once the knob has covered 90% of its travel. An unmeasured track (max <= 0) never completes. */
-export function isSlideComplete(x: number, max: number, at: number = SLIDE_COMPLETE_AT): boolean {
+/** True once the knob has covered `at` of its travel (pass SLIDE_COMPLETE_AT; no default: worklets do not capture default-param identifiers). An unmeasured track (max <= 0) never completes. */
+export function isSlideComplete(x: number, max: number, at: number): boolean {
   'worklet';
   return max > 0 && x >= max * at;
 }
