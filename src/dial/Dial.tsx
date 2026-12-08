@@ -232,22 +232,23 @@ export function Dial({ value, scale, onChange, haptics, testID, format }: DialPr
               );
             })}
 
-            {slots.map(({ i, v, inRange }) => {
-              const shown = inRange && isMultiple(v, scale.labelEvery);
-              return (
+            {/* Labels are keyed by value, not reused: Android SVG text does not repaint when a reused
+                label's text changes. Few labels exist, so they rarely mount. */}
+            {slots
+              .filter(({ v, inRange }) => inRange && isMultiple(v, scale.labelEvery))
+              .map(({ i, v }) => (
                 <TickLabel
-                  key={`l${slotKey(i)}`}
+                  key={`l${i}`}
                   index={i}
                   step={scale.step}
                   cx={cx}
                   raw={raw}
-                  shown={shown}
-                  text={shown ? formatValue(v) : ''}
+                  shown
+                  text={formatValue(v)}
                   fontFamily={font.mono}
                   color={color.text}
                 />
-              );
-            })}
+              ))}
 
             <Rect x={0} y={0} width={fadeWidth} height={SVG_HEIGHT} fill={`url(#${gradFadeL})`} />
             <Rect x={width - fadeWidth} y={0} width={fadeWidth} height={SVG_HEIGHT} fill={`url(#${gradFadeR})`} />
