@@ -23,7 +23,7 @@ export function dialScale(field: SetField, unit: Unit, plateStepKg?: number): Di
         return { step: 1, mid: 5, major: 10, labelEvery: 20, min: 0, max: 1100, decimals: 0 };
       }
       const step = plateStepKg ?? 0.5;
-      return { step, mid: 5, major: 5, labelEvery: 5, min: 0, max: 500, decimals: decimalsOf(step) };
+      return { step, mid: 5, major: 5, labelEvery: 10, min: 0, max: 500, decimals: decimalsOf(step) };
     }
     case 'reps':
       return { step: 1, mid: 5, major: 10, labelEvery: 5, min: 0, max: 100, decimals: 0 };

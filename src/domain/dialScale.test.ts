@@ -1,7 +1,7 @@
 import { dialScale, snap, valueFromDrag, ticksBetween } from './dialScale';
 
 describe('dialScale', () => {
-  test('kg scale', () => expect(dialScale('kg', 'kg')).toMatchObject({ step: 0.5, mid: 5, major: 5, labelEvery: 5, min: 0, max: 500 }));
+  test('kg scale', () => expect(dialScale('kg', 'kg')).toMatchObject({ step: 0.5, mid: 5, major: 5, labelEvery: 10, min: 0, max: 500 }));
   test('kg scale uses plate step when given', () => expect(dialScale('kg', 'kg', 1.25)).toMatchObject({ step: 1.25, decimals: 2 }));
   test('lb scale', () => expect(dialScale('kg', 'lb')).toMatchObject({ step: 1, mid: 5, major: 10, labelEvery: 20, min: 0, max: 1100 }));
   test('reps scale', () => expect(dialScale('reps', 'kg')).toMatchObject({ step: 1, mid: 5, major: 10, labelEvery: 5, min: 0, max: 100 }));

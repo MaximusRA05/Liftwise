@@ -30,6 +30,8 @@ const NEAR_STEPS = 7;
 const GROW = 0.35;
 const LABEL_FONT_SIZE = 14;
 const LABEL_INSET = 40;
+/** Labels fade to nothing this far (radians) from the needle. */
+const LABEL_FADE_RAD = 0.6;
 const SNAP_MS = 180;
 const HAPTIC_MIN_GAP_MS = 16;
 const DRAG_SLOP_PX = 6;
@@ -334,13 +336,14 @@ function TickLabel({ index, step, cx, raw, shown, text, fontFamily, color }: Lab
     const steps = (index * step - raw.value) / step;
     const angle = steps * (PX_PER_STEP / RADIUS);
     const near = nearness(steps);
-    // Position and size stay fixed relative to the arc: animating fontSize or the radius made
-    // labels shift and rescale while the dial settled after a drag. Only brightness follows the needle.
+    // Position and size stay fixed relative to the arc. Labels sit only on round values and fade
+    // out with distance from the needle, so fast drags stay calm.
     const r = RADIUS - LABEL_INSET - GROW * 26;
+    const fade = Math.max(0, 1 - Math.abs(angle) / LABEL_FADE_RAD);
     return {
       x: cx + r * Math.sin(angle),
       y: CENTER_Y - r * Math.cos(angle),
-      fillOpacity: shown ? 0.45 + 0.55 * near : 0,
+      fillOpacity: shown ? fade * (0.55 + 0.45 * near) : 0,
     };
   });
   return (
