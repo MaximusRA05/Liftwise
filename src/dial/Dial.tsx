@@ -31,7 +31,7 @@ const GROW = 0.35;
 const LABEL_FONT_SIZE = 14;
 const LABEL_INSET = 40;
 /** Labels fade to nothing this far (radians) from the needle. */
-const LABEL_FADE_RAD = 0.6;
+const LABEL_FADE_RAD = 1.0;
 const SNAP_MS = 180;
 const HAPTIC_MIN_GAP_MS = 16;
 const DRAG_SLOP_PX = 6;
@@ -344,7 +344,7 @@ function TickLabel({ index, step, cx, raw, shown, text, fontFamily, color }: Lab
     return {
       x: cx + r * Math.sin(angle),
       y: CENTER_Y - r * Math.cos(angle),
-      fillOpacity: shown ? fade * (0.55 + 0.45 * near) : 0,
+      fillOpacity: shown ? (0.25 + 0.75 * fade) * (0.6 + 0.4 * near) : 0,
     };
   });
   return (
