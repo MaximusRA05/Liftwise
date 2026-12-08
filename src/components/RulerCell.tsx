@@ -99,7 +99,10 @@ export function RulerCell({ children, style, enabled, value, scale, haptics, for
     },
     [scale],
   );
+  const [open, setOpen] = useState(false);
+  const begin = useCallback(() => setOpen(true), []);
   const finish = useCallback((final: number) => {
+    setOpen(false);
     setLive(null);
     const js = jsRef.current;
     if (Math.abs(final - js.start) > 1e-9) js.onCommit(final);
@@ -113,8 +116,8 @@ export function RulerCell({ children, style, enabled, value, scale, haptics, for
   // render. The compiler lint cannot see that.
   const pan = useMemo(
     // eslint-disable-next-line react-hooks/refs
-    () => makePan(enabled, scale, state, tick, finish),
-    [enabled, scale, state, tick, finish],
+    () => makePan(enabled, scale, state, begin, tick, finish),
+    [enabled, scale, state, begin, tick, finish],
   );
 
   // Follows the stored value between drags (a dial edit, a toggle). Skipped while dragging.
@@ -123,7 +126,7 @@ export function RulerCell({ children, style, enabled, value, scale, haptics, for
   }, [raw, lastSnap, dragging, value]);
 
   return (
-    <View style={[style, enabled ? styles.lifted : null]}>
+    <View style={[style, enabled ? styles.lifted : null, open ? styles.raised : null]}>
       <GestureDetector gesture={pan}>
         <View collapsable={false} style={styles.fill}>
           {children}
@@ -148,6 +151,7 @@ function makePan(
   enabled: boolean,
   scale: DialScale,
   { raw, lastSnap, dragging, show, lastY }: RulerState,
+  begin: () => void,
   tick: (prev: number, next: number) => void,
   finish: (final: number) => void,
 ) {
@@ -158,6 +162,7 @@ function makePan(
     .onStart((e) => {
       'worklet';
       dragging.value = true;
+      scheduleOnRN(begin);
       lastY.value = e.translationY;
       show.value = withTiming(1, { duration: LIQUID_MS, easing: LIQUID_EASE });
     })
@@ -371,6 +376,8 @@ const styles = StyleSheet.create({
   },
   // An eligible cell draws above its neighbours so the ruler is not covered by later rows.
   lifted: { zIndex: 20 },
+  // The cell being dragged sits above its eligible neighbours (their values would cover the ruler).
+  raised: { zIndex: 40, elevation: 40 },
   ruler: {
     position: 'absolute',
     width: W,
