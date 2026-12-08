@@ -8,6 +8,8 @@ import { Mono } from '../ui/Mono';
 import { RollingDigits } from '../ui/RollingDigits';
 
 const VALUE_H = 56;
+/** Widest value the ticket sizes for up front, e.g. 102.5 kg. */
+const SIZE_TEMPLATE = '000.0';
 const CELL_PAD_X = 14;
 const UNDERLINE_H = 2;
 
@@ -58,8 +60,9 @@ export function SetTicket({ cells, active, onSelect, editing, draft, onDraftChan
 
   const onLayout = (e: LayoutChangeEvent) => setCellW(e.nativeEvent.layout.width / cells.length);
 
-  // One size for every cell: the largest that fits all of them.
-  const commonSize = Math.min(...cells.map((c) => fitSize(c.text, cellW)));
+  // One fixed size for every cell, sized for a typical widest value ("000.0"), so the digits
+  // never resize while dragging. Only a value longer than that shrinks everything.
+  const commonSize = Math.min(fitSize(SIZE_TEMPLATE, cellW), ...cells.map((c) => fitSize(c.text, cellW)));
 
   return (
     <View
