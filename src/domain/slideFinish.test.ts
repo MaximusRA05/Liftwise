@@ -2,14 +2,14 @@ import { isSlideComplete, slideFinishLabel, SLIDE_COMPLETE_AT } from './slideFin
 
 test('completes at 90% of travel and beyond', () => {
   expect(SLIDE_COMPLETE_AT).toBe(0.9);
-  expect(isSlideComplete(90, 100)).toBe(true);
-  expect(isSlideComplete(120, 100)).toBe(true);
-  expect(isSlideComplete(89.9, 100)).toBe(false);
+  expect(isSlideComplete(90, 100, SLIDE_COMPLETE_AT)).toBe(true);
+  expect(isSlideComplete(120, 100, SLIDE_COMPLETE_AT)).toBe(true);
+  expect(isSlideComplete(89.9, 100, SLIDE_COMPLETE_AT)).toBe(false);
 });
 
 test('never completes before the track is measured', () => {
-  expect(isSlideComplete(0, 0)).toBe(false);
-  expect(isSlideComplete(50, 0)).toBe(false);
+  expect(isSlideComplete(0, 0, SLIDE_COMPLETE_AT)).toBe(false);
+  expect(isSlideComplete(50, 0, SLIDE_COMPLETE_AT)).toBe(false);
 });
 
 test('label says what drops', () => {

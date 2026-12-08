@@ -4,7 +4,7 @@ import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { isSlideComplete, slideFinishLabel } from '../domain/slideFinish';
+import { isSlideComplete, slideFinishLabel, SLIDE_COMPLETE_AT } from '../domain/slideFinish';
 import { useTheme } from '../theme/ThemeProvider';
 import { LIQUID_EASE, LIQUID_MS } from './liquid';
 import { Metal } from './Metal';
@@ -51,7 +51,7 @@ function buildPan(s: Slide, ev: SlideEvents) {
     .onEnd(() => {
       'worklet';
       if (s.done.value) return;
-      if (isSlideComplete(s.x.value, s.max.value)) {
+      if (isSlideComplete(s.x.value, s.max.value, SLIDE_COMPLETE_AT)) {
         s.done.value = true;
         s.x.value = withTiming(s.max.value, { duration: LIQUID_MS, easing: LIQUID_EASE });
         scheduleOnRN(ev.onSucceed);
