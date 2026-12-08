@@ -221,7 +221,6 @@ export default function WorkoutDetailScreen() {
           onChange={(patch) => change(() => editFinishedSet(db, dialTarget.set.id, patch))}
           onSelectField={(next) => setEditing({ setId: editing.setId, field: next })}
           // A finished workout has nothing to log: LOG just closes the sheet.
-          onLog={() => setDialOpen(false)}
           onClose={() => setDialOpen(false)}
         />
       ) : null}

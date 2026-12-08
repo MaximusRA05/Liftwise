@@ -13,7 +13,6 @@ import { Mono } from '../ui/Mono';
 import { Dial } from './Dial';
 import { PlateBar } from './PlateBar';
 import { SetTicket, type TicketCell } from './SetTicket';
-import { SlideToLog } from './SlideToLog';
 
 export interface DialSheetProps {
   visible: boolean;
@@ -36,7 +35,6 @@ export interface DialSheetProps {
   onChange(patch: Partial<SetValues>): void;
   /** A ticket cell was tapped. The parent moves `initialField` there. */
   onSelectField(field: SetField): void;
-  onLog(): void;
   onClose(): void;
 }
 
@@ -55,7 +53,6 @@ export function DialSheet({
   haptics = true,
   onChange,
   onSelectField,
-  onLog,
   onClose,
 }: DialSheetProps) {
   const { color } = useTheme();
@@ -133,9 +130,6 @@ export function DialSheet({
 
           {showPlates ? <PlateBar total={displayValue} unit={unit} /> : null}
 
-          <View style={styles.actions}>
-            <SlideToLog haptics={haptics} onLog={onLog} testID="sheet-log" />
-          </View>
         </Glass>
       </GestureHandlerRootView>
     </Modal>
@@ -227,8 +221,5 @@ const styles = StyleSheet.create({
   },
   headerLeft: {
     flexShrink: 1,
-  },
-  actions: {
-    marginTop: 12,
   },
 });

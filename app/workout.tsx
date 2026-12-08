@@ -265,13 +265,6 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     completeSetFlow(target.owner, setId);
   };
 
-  /** LOG SET from the dial. A set already completed is left as it is. */
-  const logDialSet = (setId: string) => {
-    const target = findSet(workout, setId);
-    if (target && !target.set.completed) completeSetFlow(target.owner, setId);
-    setDialOpen(false);
-  };
-
   const dialTarget = editing ? findSet(workout, editing.setId) : null;
 
   const openSetMenu = (set: WSet) => {
@@ -466,7 +459,6 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
             seedField(editing.setId, next);
             setEditing({ setId: editing.setId, field: next });
           }}
-          onLog={() => logDialSet(dialTarget.set.id)}
           onClose={() => setDialOpen(false)}
         />
       ) : null}
