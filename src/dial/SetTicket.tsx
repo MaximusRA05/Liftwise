@@ -58,6 +58,9 @@ export function SetTicket({ cells, active, onSelect, editing, draft, onDraftChan
 
   const onLayout = (e: LayoutChangeEvent) => setCellW(e.nativeEvent.layout.width / cells.length);
 
+  // One size for every cell: the largest that fits all of them.
+  const commonSize = Math.min(...cells.map((c) => fitSize(c.text, cellW)));
+
   return (
     <View
       onLayout={onLayout}
@@ -65,8 +68,8 @@ export function SetTicket({ cells, active, onSelect, editing, draft, onDraftChan
       testID="set-ticket"
     >
       {cells.map((cell, i) => {
+        const size = commonSize;
         const on = cell.field === active;
-        const size = fitSize(cell.text, cellW);
         return (
           <React.Fragment key={cell.field}>
             {i > 0 ? (
