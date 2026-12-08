@@ -171,7 +171,10 @@ export function SlideToFinish({
         style={[styles.track, { backgroundColor: color.glassFill, borderColor: color.glassBorder }]}
       >
         <Animated.View pointerEvents="none" style={[styles.fill, { backgroundColor: metal.body[1] }, fillStyle]}>
-          <Metal height={TRACK_H} rim={false} />
+          {/* Full track width: the SVG doesn't follow the animated width, so the fill reveals it instead. */}
+          <View style={styles.fillMetal}>
+            <Metal height={TRACK_H} rim={false} />
+          </View>
         </Animated.View>
         <Animated.View pointerEvents="none" style={[styles.labelWrap, finished ? null : styles.labelPad, labelStyle]}>
           <Text
@@ -211,6 +214,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     borderRadius: TRACK_H / 2,
     overflow: 'hidden',
+  },
+  fillMetal: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: TRACK_W,
   },
   labelWrap: {
     position: 'absolute',
