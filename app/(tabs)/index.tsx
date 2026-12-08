@@ -54,7 +54,8 @@ export default function TrainScreen() {
           <GlossButton
             label="Start empty workout"
             onPress={() => {
-              start(db, {});
+              // A second tap can land before this button swaps to the resume banner: just open the workout.
+              if (!useWorkout.getState().workout) start(db, {});
               open();
             }}
             testID="start-empty-workout"
