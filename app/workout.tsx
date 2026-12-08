@@ -31,6 +31,7 @@ import { serverTransport } from '../src/ai/useCoach';
 import { isPrMoment } from '../src/domain/prMoment';
 import { TYPE_CONFIG } from '../src/domain/exerciseTypes';
 import { dialStart, previousFor, quickLogFill } from '../src/domain/prefill';
+import { sameAsLastPatch } from '../src/domain/sameAsLast';
 import { DialSheet } from '../src/dial/DialSheet';
 import { nextFocus, shouldStartRest, type Focus, type FlowExercise } from '../src/domain/supersetFlow';
 import { groupLabels, nextGroupLetter } from '../src/domain/supersetGroups';
@@ -397,6 +398,9 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
             editing={dialOpen ? editing : null}
             onPressField={pressField}
             onToggle={toggleSet}
+            onRulerCommit={(setId, patch) => act(db, (d) => updateSet(d, setId, patch))}
+            haptics={settings.haptics}
+            plateStepKg={settings.plateStepKg}
             prMoments={prMoments}
             onLongPressSet={openSetMenu}
             onLongPressName={() => openExerciseMenu(wex, i)}
@@ -453,6 +457,12 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
           set={dialTarget.set}
           prev={dialPrev}
           plateStepKg={settings.plateStepKg}
+          samePatch={sameAsLastPatch(
+            TYPE_CONFIG[dialTarget.owner.exercise.type].fields,
+            dialTarget.owner.sets,
+            dialTarget.owner.sets.findIndex((x) => x.id === dialTarget.set.id),
+            dialPrev,
+          )}
           haptics={settings.haptics}
           onChange={(patch) => act(db, (d) => updateSet(d, dialTarget.set.id, patch))}
           onSelectField={(next) => {

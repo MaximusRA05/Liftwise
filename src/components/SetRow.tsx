@@ -4,7 +4,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-na
 import type { WSet } from "../db/repos/workouts";
 import { TYPE_CONFIG } from "../domain/exerciseTypes";
 import { fieldLabel, formatFieldValue, formatPrev } from "../domain/setDisplay";
+import { dialScale } from "../domain/dialScale";
+import { toDisplay, toStorage } from "../domain/fieldUnits";
+import { rulerStart } from "../domain/rowRuler";
 import type { ExerciseType, SetField, SetValues, Unit } from "../domain/types";
+import { formatDuration } from "../domain/units";
+import { RulerCell } from "./RulerCell";
 import { useTheme } from "../theme/ThemeProvider";
 import { shouldPlayMoment } from "../domain/prMoment";
 import { chipIn, rowOut } from "../exercises/motion";
@@ -29,6 +34,17 @@ export interface SetRowProps {
    prMoment?: number;
    /** False on the first render of the list, so rows already on screen don't rise in. */
    animateEntry?: boolean;
+   /** True on the next set after a done one: its number cells get the pop-out ruler. */
+   rulerEnabled?: boolean;
+   /** The ruler released on a new value. The patch is in storage units. */
+   onRulerCommit?(patch: Partial<SetValues>): void;
+   haptics?: boolean;
+   plateStepKg?: number;
+}
+
+/** Trims to two decimals so 82.5 shows as 82.5 and 80 as 80. */
+function trimNumber(v: number): string {
+   return String(Math.round(v * 100) / 100);
 }
 
 const SET_TYPE_LETTER = { warmup: "W", drop: "D", failure: "F" } as const;
@@ -45,7 +61,12 @@ export function SetRow({
    onLongPress,
    prMoment = 0,
    animateEntry = true,
+   rulerEnabled = false,
+   onRulerCommit,
+   haptics = true,
+   plateStepKg,
 }: SetRowProps) {
+   const ruler = rulerEnabled && !!onRulerCommit && !set.completed;
    const { color, font, radius } = useTheme();
    const fields = TYPE_CONFIG[exerciseType].fields;
    const numberLabel = set.setType === "normal" ? String(set.position + 1) : SET_TYPE_LETTER[set.setType];
@@ -67,12 +88,19 @@ export function SetRow({
       <Animated.View
          entering={animateEntry ? chipIn : undefined}
          exiting={rowOut}
-         style={[styles.wrap, { borderRadius: radius.md }]}
+         style={[
+            styles.wrap,
+            { borderRadius: radius.md },
+            // The ruler pops out past the row, so an eligible row neither clips nor sits under later rows.
+            ruler ? { overflow: "visible", zIndex: 10 } : null,
+         ]}
       >
-         <Animated.View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { backgroundColor: color.rowDone }, doneStyle]}
-         />
+         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: radius.md }]}>
+            <Animated.View
+               pointerEvents="none"
+               style={[StyleSheet.absoluteFill, { backgroundColor: color.rowDone }, doneStyle]}
+            />
+         </View>
       <Pressable
          testID={`set-row-${set.id}`}
          onLongPress={onLongPress}
@@ -98,15 +126,16 @@ export function SetRow({
          </Text>
          {fields.map((field) => {
             const editing = editingField === field;
-            return (
+            const scale = dialScale(field, unit, plateStepKg);
+            const fmt = field === "durationSec" ? formatDuration : trimNumber;
+            const cell = (
                <Pressable
-                  key={field}
                   testID={`${set.id}-${field}`}
                   accessibilityLabel={fieldLabel(exerciseType, field)}
                   onPress={onPressField ? () => onPressField(field) : undefined}
                   disabled={!onPressField}
                   style={[
-                     styles.cell,
+                     styles.cellFill,
                      {
                         borderRadius: radius.sm,
                         borderWidth: 1,
@@ -119,13 +148,35 @@ export function SetRow({
                   </Text>
                </Pressable>
             );
+            const current = set[field];
+            const last = prev?.[field] ?? null;
+            return (
+               <RulerCell
+                  key={field}
+                  style={styles.cell}
+                  enabled={ruler}
+                  value={rulerStart(
+                     current == null ? null : toDisplay(field, current, unit),
+                     last == null ? null : toDisplay(field, last, unit),
+                     scale,
+                  )}
+                  scale={scale}
+                  haptics={haptics}
+                  format={fmt}
+                  onCommit={(v) => onRulerCommit?.({ [field]: toStorage(field, v, unit) } as Partial<SetValues>)}
+               >
+                  {cell}
+               </RulerCell>
+            );
          })}
          <View style={styles.check}>
             {set.prs.length > 0 ? <PrBadge moment={prMoment} seen={seenMoment} /> : null}
             {onToggle ? <CheckBox checked={set.completed} onPress={onToggle} testID={`set-toggle-${set.id}`} /> : null}
          </View>
       </Pressable>
-         <Sheen trigger={prMoment} />
+         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: radius.md }]}>
+            <Sheen trigger={prMoment} />
+         </View>
       </Animated.View>
    );
 }
@@ -167,7 +218,9 @@ const styles = StyleSheet.create({
       width: 84,
       paddingHorizontal: 4,
    },
-   cell: {
+   clip: { overflow: "hidden" },
+   cell: { flex: 1 },
+   cellFill: {
       flex: 1,
       paddingVertical: 4,
       paddingHorizontal: 4,
