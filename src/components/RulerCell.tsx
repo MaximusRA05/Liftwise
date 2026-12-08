@@ -1,10 +1,11 @@
 import * as Haptics from 'expo-haptics';
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   createAnimatedComponent,
   Easing,
   useAnimatedProps,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -23,6 +24,8 @@ const H = 212;
 const MID = H / 2;
 /** Ticks are drawn this many steps either side of the value; the rest is clipped by the ruler. */
 const VISIBLE_STEPS = 30;
+/** Re-centre the tick window after the drag moves this many steps. */
+const RECENTRE_STEPS = 10;
 const TICK_LEN = { major: 22, mid: 14, minor: 8 };
 const EDGE = 10;
 const SNAP_MS = 140;
@@ -194,6 +197,19 @@ interface RulerProps {
 /** The ruler body. Always mounted for an eligible cell; only its opacity and scale animate. */
 function Ruler({ raw, show, value, scale, format }: RulerProps) {
   const { color, font, radius } = useTheme();
+  // The tick window is re-centred on the drag every RECENTRE_STEPS, so ticks never run out mid-drag.
+  // raw follows `value` between drags, so this also re-centres after outside edits.
+  const [centreValue, setCentreValue] = useState(value);
+  const centreShared = useSharedValue(value);
+  useAnimatedReaction(
+    () => raw.value,
+    (r) => {
+      if (Math.abs(r - centreShared.value) >= RECENTRE_STEPS * scale.step) {
+        centreShared.value = r;
+        scheduleOnRN(setCentreValue, r);
+      }
+    },
+  );
   const style = useAnimatedStyle(() => ({
     opacity: show.value,
     transform: [{ scaleY: SCALE_FROM + (1 - SCALE_FROM) * show.value }],
@@ -201,7 +217,7 @@ function Ruler({ raw, show, value, scale, format }: RulerProps) {
 
   // A fixed pool of tick slots keyed by grid index modulo the pool size, so slots are re-indexed
   // rather than unmounted. Labels are keyed by value (Android SVG text does not repaint otherwise).
-  const centre = Math.round(value / scale.step);
+  const centre = Math.round(centreValue / scale.step);
   const pool = VISIBLE_STEPS * 2 + 1;
   const slots: { i: number; v: number; inRange: boolean }[] = [];
   for (let i = centre - VISIBLE_STEPS; i <= centre + VISIBLE_STEPS; i++) {
@@ -215,7 +231,7 @@ function Ruler({ raw, show, value, scale, format }: RulerProps) {
       pointerEvents="none"
       style={[
         styles.ruler,
-        { backgroundColor: color.sheet, borderColor: color.glassBorder, borderRadius: radius.lg },
+        { backgroundColor: color.bg, borderColor: color.glassBorder, borderRadius: radius.lg },
         style,
       ]}
     >
@@ -236,7 +252,7 @@ function Ruler({ raw, show, value, scale, format }: RulerProps) {
           );
         })}
         {slots
-          .filter(({ v, inRange }) => inRange && isMultiple(v, scale.labelEvery))
+          .filter(({ v, inRange }) => inRange && isMultiple(v, scale.major))
           .map(({ i, v }) => (
             <RulerLabel
               key={`l${i}`}
@@ -271,8 +287,8 @@ function RulerTick({
 }) {
   const animatedProps = useAnimatedProps(() => {
     'worklet';
-    // Higher values sit above the line: up increases.
-    const y = MID - ((index * step - raw.value) / step) * RULER_PX_PER_STEP;
+    // Ticks follow the finger: dragging up moves them up and brings higher values (below) to the line.
+    const y = MID + ((index * step - raw.value) / step) * RULER_PX_PER_STEP;
     return { y1: y, y2: y, strokeOpacity: y < 0 || y > H ? 0 : opacity };
   });
   return (
@@ -303,16 +319,16 @@ function RulerLabel({
 }) {
   const animatedProps = useAnimatedProps(() => {
     'worklet';
-    const y = MID - ((index * step - raw.value) / step) * RULER_PX_PER_STEP;
+    const y = MID + ((index * step - raw.value) / step) * RULER_PX_PER_STEP;
     const fade = Math.max(0, 1 - Math.abs(y - MID) / MID);
-    return { y: y + 4, fillOpacity: y < 0 || y > H ? 0 : 0.3 + 0.7 * fade };
+    return { y: y + 4, fillOpacity: y < 0 || y > H ? 0 : 0.35 + 0.65 * fade * fade };
   });
   return (
     <AnimatedLabel
       animatedProps={animatedProps}
       x={W - EDGE - TICK_LEN.major - 6}
       fontFamily={fontFamily}
-      fontSize={11}
+      fontSize={13}
       fontWeight="700"
       fill={color}
       textAnchor="end"
@@ -323,7 +339,7 @@ function RulerLabel({
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  fill: { flex: 1, userSelect: 'none' },
   // An eligible cell draws above its neighbours so the ruler is not covered by later rows.
   lifted: { zIndex: 20 },
   ruler: {

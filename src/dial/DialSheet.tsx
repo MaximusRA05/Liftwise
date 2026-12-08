@@ -1,6 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { sheetShouldClose } from '../domain/sheetDrag';
 import { dialScale } from '../domain/dialScale';
 import { TYPE_CONFIG } from '../domain/exerciseTypes';
 import { deltaLabel } from '../domain/plates';
@@ -102,18 +105,35 @@ export function DialSheet({
     handleDialChange(Math.min(scale.max, Math.max(scale.min, parsed)));
   };
 
+  // Drag the handle or header down: the sheet follows the finger and the backdrop fades.
+  const dragY = useSharedValue(0);
+  const panelH = useSharedValue(600);
+  useEffect(() => {
+    if (visible) dragY.set(0);
+  }, [visible, dragY]);
+  const dragToClose = useMemo(() => makeDragToClose(dragY, panelH, onClose), [dragY, panelH, onClose]);
+  const panelStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.value }] }));
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: 1 - Math.min(1, dragY.value / Math.max(1, panelH.value)),
+  }));
+
   const showPlates = field === 'kg' && exerciseType === 'weight_reps' && equipment === 'barbell';
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <GestureHandlerRootView style={styles.root}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close dial"
-          onPress={onClose}
-          style={[StyleSheet.absoluteFill, { backgroundColor: color.bg, opacity: 0.6 }]}
-        />
+        <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close dial"
+            onPress={onClose}
+            style={[StyleSheet.absoluteFill, { backgroundColor: color.bg, opacity: 0.6 }]}
+          />
+        </Animated.View>
+        <Animated.View style={panelStyle} onLayout={(e) => panelH.set(e.nativeEvent.layout.height)}>
         <Glass style={[styles.panel, { backgroundColor: color.sheet }]}>
+          <GestureDetector gesture={dragToClose}>
+            <View collapsable={false}>
           <View style={[styles.handle, { backgroundColor: color.glassBorder }]} />
 
           <View style={styles.header}>
@@ -136,6 +156,8 @@ export function DialSheet({
               <Mono style={{ fontSize: 10, color: color.text }}>SAME AS LAST</Mono>
             </Pressable>
           </View>
+            </View>
+          </GestureDetector>
 
           <SetTicket
             cells={cells}
@@ -153,6 +175,7 @@ export function DialSheet({
           {showPlates ? <PlateBar total={displayValue} unit={unit} /> : null}
 
         </Glass>
+        </Animated.View>
       </GestureHandlerRootView>
     </Modal>
   );
@@ -187,6 +210,30 @@ function deltaOf(field: SetField, set: SetValues, prev: SetValues | null, unit: 
   const before = prev?.[field];
   if (current == null || before == null) return null;
   return toDisplay(field, current, unit) - toDisplay(field, before, unit);
+}
+
+/**
+ * Pan on the sheet's top strip. Past the close threshold (or flicked down) the sheet slides away and
+ * closes; otherwise it springs back. Runs on the UI thread; everything it calls is a worklet.
+ */
+function makeDragToClose(dragY: SharedValue<number>, panelH: SharedValue<number>, onClose: () => void) {
+  return Gesture.Pan()
+    .activeOffsetY([-4, 4])
+    .onUpdate((e) => {
+      'worklet';
+      dragY.value = Math.max(0, e.translationY);
+    })
+    .onEnd((e) => {
+      'worklet';
+      if (sheetShouldClose(dragY.value, e.velocityY, panelH.value)) {
+        dragY.value = withTiming(panelH.value, { duration: 180 }, (done) => {
+          'worklet';
+          if (done) scheduleOnRN(onClose);
+        });
+      } else {
+        dragY.value = withSpring(0, { damping: 18, stiffness: 220 });
+      }
+    });
 }
 
 const styles = StyleSheet.create({
