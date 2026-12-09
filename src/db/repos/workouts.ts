@@ -394,8 +394,21 @@ export function addSet(db: Db, workoutExerciseId: string): WSet {
   });
 }
 
-export function removeSet(db: Db, setId: string): void {
-  db.transaction((tx) => {
+/** Everything needed to put a deleted set back exactly as it was. */
+export interface SetSnapshot extends SetValues {
+  id: string;
+  workoutId: string;
+  workoutExerciseId: string;
+  position: number;
+  setType: SetType;
+  completed: boolean;
+  completedAt: number | null;
+  prs: PrKind[];
+}
+
+/** Deletes a set and returns a snapshot that restoreSet can reinsert. */
+export function removeSet(db: Db, setId: string): SetSnapshot {
+  return db.transaction((tx) => {
     const now = Date.now();
     const row = setRow(tx, setId);
     const we = exerciseRow(tx, row.workoutExerciseId);
@@ -403,6 +416,59 @@ export function removeSet(db: Db, setId: string): void {
     renumberSets(tx, we.id, now);
     // Later completed sets may have been PRs only because of the removed set.
     if (row.completed) recomputePrsWith(tx, we.exerciseId, now);
+    touchWorkout(tx, we.workoutId, now);
+    return {
+      ...valuesOf(row),
+      id: row.id,
+      workoutId: we.workoutId,
+      workoutExerciseId: row.workoutExerciseId,
+      position: row.position,
+      setType: row.setType,
+      completed: row.completed,
+      completedAt: row.completedAt,
+      prs: row.prs,
+    };
+  });
+}
+
+/**
+ * Undoes removeSet: reinserts the set with its old id, values and type at its old position
+ * (clamped to the end), renumbers the exercise's sets and recomputes PRs if it was completed.
+ * Throws when the exercise is gone (workout discarded). Does nothing if the set already exists.
+ */
+export function restoreSet(db: Db, snap: SetSnapshot): void {
+  db.transaction((tx) => {
+    const now = Date.now();
+    const we = exerciseRow(tx, snap.workoutExerciseId);
+    if (tx.select().from(workoutSets).where(eq(workoutSets.id, snap.id)).get()) return;
+    const existing = setRowsOf(tx, we.id);
+    const position = Math.max(0, Math.min(snap.position, existing.length));
+    for (const row of existing) {
+      if (row.position >= position) {
+        tx.update(workoutSets).set({ position: row.position + 1, updatedAt: now }).where(eq(workoutSets.id, row.id)).run();
+      }
+    }
+    tx.insert(workoutSets)
+      .values({
+        id: snap.id,
+        workoutExerciseId: we.id,
+        position,
+        setType: snap.setType,
+        kg: snap.kg,
+        reps: snap.reps,
+        rpe: snap.rpe,
+        durationSec: snap.durationSec,
+        distanceM: snap.distanceM,
+        completed: snap.completed,
+        completedAt: snap.completedAt,
+        prs: [],
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    renumberSets(tx, we.id, now);
+    // The restored set may be the earlier best again, so later sets can lose their PRs.
+    if (snap.completed) recomputePrsWith(tx, we.exerciseId, now);
     touchWorkout(tx, we.workoutId, now);
   });
 }

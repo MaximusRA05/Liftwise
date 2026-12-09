@@ -30,6 +30,8 @@ export interface ExerciseBlockProps {
    /** Omit to hide the set checkboxes (a finished workout edits values only). */
    onToggle?(setId: string): void;
    onLongPressSet?(set: WSet): void;
+   /** A set was swiped away. The row has already slid off; delete it (and offer undo). Omit to turn the swipe off. */
+   onSwipeDeleteSet?(set: WSet): void;
    onLongPressName?(): void;
    /** Omit to hide the add-set button. */
    onAddSet?(): void;
@@ -52,6 +54,7 @@ export function ExerciseBlock({
    onPressField,
    onToggle,
    onLongPressSet,
+   onSwipeDeleteSet,
    onLongPressName,
    onAddSet,
    prMoments,
@@ -125,6 +128,7 @@ export function ExerciseBlock({
                   onRulerCommit={onRulerCommit ? (patch) => onRulerCommit(set.id, patch) : undefined}
                   haptics={haptics}
                   plateStepKg={plateStepKg}
+                  onSwipeDelete={editable && onSwipeDeleteSet ? () => onSwipeDeleteSet(set) : undefined}
                   onLongPress={editable && onLongPressSet ? () => onLongPressSet(set) : undefined}
                />
             ))}

@@ -4,6 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseBlock } from '../src/components/ExerciseBlock';
+import { UndoToast } from '../src/components/UndoToast';
+import { deletedSetLabel } from '../src/domain/swipeDelete';
 import { useDb } from '../src/db/DbProvider';
 import { getSettings } from '../src/db/repos/settings';
 import {
@@ -16,10 +18,12 @@ import {
   lastSessionSets,
   removeExercise,
   removeSet,
+  restoreSet,
   setSuperset,
   uncompleteSet,
   updateSet,
   workoutStats,
+  type SetSnapshot,
   type WExercise,
   type WSet,
   type Workout,
@@ -90,6 +94,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const [restBarHeight, setRestBarHeight] = useState(0);
   // Bumped when a set starts a rest, so the new rest gets its own bar (the old one sinks as the new one rises).
   const [restKey, setRestKey] = useState(0);
+  // The last swiped-away set, kept in memory only for the undo toast. `key` makes a new delete replace the toast.
+  const [undo, setUndo] = useState<{ snap: SetSnapshot; label: string; key: number } | null>(null);
   // Set when a workout is finished: the summary offers to save its plan (taken before finish) as a routine.
   const [summary, setSummary] = useState<{ draft: Omit<Routine, 'id' | 'position'> } | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -266,6 +272,29 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
     completeSetFlow(target.owner, setId);
   };
 
+  const swipeDeleteSet = (set: WSet) => {
+    let snap: SetSnapshot;
+    try {
+      snap = act(db, (d) => removeSet(d, set.id));
+    } catch {
+      return;
+    }
+    setUndo((u) => ({ snap, label: deletedSetLabel(snap.setType, snap.position), key: (u?.key ?? 0) + 1 }));
+  };
+
+  const undoDelete = () => {
+    const current = undo;
+    setUndo(null);
+    if (!current) return;
+    // Nothing to restore into once the workout is finished or discarded.
+    if (useWorkout.getState().workout?.id !== current.snap.workoutId) return;
+    try {
+      act(db, (d) => restoreSet(d, current.snap));
+    } catch {
+      // The exercise was removed meanwhile: the toast is already hidden, nothing else to do.
+    }
+  };
+
   const dialTarget = editing ? findSet(workout, editing.setId) : null;
 
   const openSetMenu = (set: WSet) => {
@@ -416,6 +445,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
             plateStepKg={settings.plateStepKg}
             prMoments={prMoments}
             onLongPressSet={openSetMenu}
+            onSwipeDeleteSet={swipeDeleteSet}
             onLongPressName={() => openExerciseMenu(wex, i)}
             onAddSet={() => act(db, (d) => addSet(d, wex.id))}
           />
@@ -446,6 +476,16 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
           onAdjust={(delta) => useRest.getState().adjust(db, delta, Date.now())}
           onSkip={() => useRest.getState().skip(db)}
           onAcknowledge={() => useRest.getState().acknowledge(db)}
+        />
+      ) : null}
+
+      {undo ? (
+        <UndoToast
+          key={undo.key}
+          label={undo.label}
+          bottom={insets.bottom + 12 + (restEndsAt !== null ? restBarHeight + 8 : 0)}
+          onUndo={undoDelete}
+          onExpire={() => setUndo((u) => (u && u.key === undo.key ? null : u))}
         />
       ) : null}
 
