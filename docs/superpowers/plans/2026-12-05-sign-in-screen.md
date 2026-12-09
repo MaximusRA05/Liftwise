@@ -92,7 +92,7 @@ Copy the approach, never import from Bitewise.
     - `{ provider: 'google', callbackURL: '/mobile-auth?target=<enc>', disableRedirect: true }` for the
       browser flow, which returns `{ url }`.
 
-- [ ] **Step 1: Write the failing tests** in `server/test/google.test.ts`:
+- [x] **Step 1: Write the failing tests** in `server/test/google.test.ts`:
 
 ```ts
 import { readConfig } from '../src/config';
@@ -136,8 +136,8 @@ test('GET /mobile-auth without a session redirects with error=1', async () => {
 dev client deep-links with those. Add one assertion for `exp://192.168.1.5:8081/--/auth-callback`
 being allowed when `NODE_ENV !== 'production'`.
 
-- [ ] **Step 2: Run** `cd server && npx vitest run test/google.test.ts`. Expected: FAIL (no `handoff.ts`, and `google` is undefined).
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `cd server && npx vitest run test/google.test.ts`. Expected: FAIL (no `handoff.ts`, and `google` is undefined).
+- [x] **Step 3: Implement.**
   - `readConfig`: the optional `google` field.
   - `createAuth`: add `socialProviders: config.google ? { google: { clientId, clientSecret } } : undefined`, and add `'liftwise://'` (plus `'exp://'` outside production) to `trustedOrigins`.
   - `handoff.ts`: parse the URL with the `URL` class and allow:
@@ -145,12 +145,12 @@ being allowed when `NODE_ENV !== 'production'`.
     - protocols `exp:` and `exp+liftwise:` outside production;
     - an http(s) origin that is in `trustedOrigins`.
   - The route in `app.ts`: use `auth.api.getSession({ headers })` and read `session.session.token`.
-- [ ] **Step 4: Run** `npx vitest run` (all) and `npx tsc --noEmit`. Expected: every test passes, including the 9 existing ones, and tsc is clean.
-- [ ] **Step 5: README.** Add the Google steps from the spec's "User steps":
+- [x] **Step 4: Run** `npx vitest run` (all) and `npx tsc --noEmit`. Expected: every test passes, including the 9 existing ones, and tsc is clean.
+- [x] **Step 5: README.** Add the Google steps from the spec's "User steps":
   - redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google`;
   - the Android client for `site.liftwise.app` with the SHA-1;
   - the env vars `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- [ ] **Step 6: Commit** `feat(server): google sign-in and mobile-auth hand-off`
+- [x] **Step 6: Commit** `feat(server): google sign-in and mobile-auth hand-off`
 
 ### Task 2: App logic — helpers, API and the store's `signInWithGoogle`
 
@@ -191,7 +191,7 @@ being allowed when `NODE_ENV !== 'production'`.
   - `useAccount.completeGoogleCallback(db: Db, url: string): Promise<void>` is for the web
     `auth-callback` route.
 
-- [ ] **Step 1: Write the failing tests** in `src/sync/signInFlow.test.ts`:
+- [x] **Step 1: Write the failing tests** in `src/sync/signInFlow.test.ts`:
 
 ```ts
 import { shouldOfferSignIn, parseAuthCallback, googleOutcome } from './signInFlow';
@@ -233,11 +233,11 @@ test('google error codes map to outcomes', () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npx jest src/sync/signInFlow`. Expected: FAIL, "Cannot find module './signInFlow'".
-- [ ] **Step 3: Install** with `npx expo install @react-native-google-signin/google-signin`. Check its Expo config-plugin requirement in Expo SDK 58's docs (`https://docs.expo.dev/guides/google-authentication/`), and add the plugin to `app.json` if they require it.
-- [ ] **Step 4: Implement** the helpers, the state flag, the API functions, `google.ts` and the store actions. In `google.ts`, load the native module with a guarded `require` on Android only, as Bitewise does, so web and jest never load it.
-- [ ] **Step 5: Run** `npx jest`, `npx tsc --noEmit` and `npx expo lint`. Expected: every test passes, and tsc and lint have 0 errors.
-- [ ] **Step 6: Commit** `feat: google sign-in flow and helpers`
+- [x] **Step 2: Run** `npx jest src/sync/signInFlow`. Expected: FAIL, "Cannot find module './signInFlow'".
+- [x] **Step 3: Install** with `npx expo install @react-native-google-signin/google-signin`. Check its Expo config-plugin requirement in Expo SDK 58's docs (`https://docs.expo.dev/guides/google-authentication/`), and add the plugin to `app.json` if they require it.
+- [x] **Step 4: Implement** the helpers, the state flag, the API functions, `google.ts` and the store actions. In `google.ts`, load the native module with a guarded `require` on Android only, as Bitewise does, so web and jest never load it.
+- [x] **Step 5: Run** `npx jest`, `npx tsc --noEmit` and `npx expo lint`. Expected: every test passes, and tsc and lint have 0 errors.
+- [x] **Step 6: Commit** `feat: google sign-in flow and helpers`
 
 ### Task 3: UI — sign-in screen, callback route, Settings row and the first-launch offer
 
@@ -255,7 +255,7 @@ test('google error codes map to outcomes', () => {
   - `shouldOfferSignIn`, `getSignInOffered` and `setSignInOffered` (Task 2);
   - `ChromeText`, `Metal`, `Glass`, `GlossButton` and `useTheme` (existing).
 
-- [ ] **Step 1: Sign-in screen** (`app/sign-in.tsx`), laid out to match the spec and mockup B:
+- [x] **Step 1: Sign-in screen** (`app/sign-in.tsx`), laid out to match the spec and mockup B:
   - "‹ SETTINGS" back at the top-left (`router.back()`).
   - A centred `ChromeText` "LIFTWISE" (about 52) with the mono dim subtitle.
   - At the bottom, in this order:
@@ -268,16 +268,16 @@ test('google error codes map to outcomes', () => {
   - The form is disabled while a request runs. `lastError` shows as dim text. Wrap the content in
     `KeyboardAvoidingView`.
   - When `status` becomes `'signedIn'`, call `router.back()`.
-- [ ] **Step 2: Callback route** (`app/auth-callback.tsx`, used on web): on mount, call `completeGoogleCallback(db, window.location.href)`, then `router.replace('/(tabs)/settings')`.
-- [ ] **Step 3: Settings.**
+- [x] **Step 2: Callback route** (`app/auth-callback.tsx`, used on web): on mount, call `completeGoogleCallback(db, window.location.href)`, then `router.replace('/(tabs)/settings')`.
+- [x] **Step 3: Settings.**
   - When signed out, the Account card shows one pressable row, "Sign in to back up ›", which runs
     `router.push('/sign-in')`. Remove the inline email form and its state.
   - When signed in, leave it unchanged.
-- [ ] **Step 4: First-launch offer.** In `_layout.tsx`, after `restore()` finishes:
+- [x] **Step 4: First-launch offer.** In `_layout.tsx`, after `restore()` finishes:
   - if `shouldOfferSignIn(status, getSignInOffered(db))`, call `setSignInOffered(db)` and then
     `router.push('/sign-in')`;
   - never while a workout is active.
-- [ ] **Step 5: Verify.** Run `npx tsc --noEmit`, `npx jest` and `npx expo lint`, expecting them clean and green. Check by eye in the browser (`npx expo start --web`, with the server running from `server/` via `npm run dev`):
+- [x] **Step 5: Verify.** Run `npx tsc --noEmit`, `npx jest` and `npx expo lint`, expecting them clean and green. Check by eye in the browser (`npx expo start --web`, with the server running from `server/` via `npm run dev`):
   - the first launch shows the screen once;
   - "Not now" returns to the app;
   - a reload doesn't show it again;
@@ -286,4 +286,4 @@ test('google error codes map to outcomes', () => {
   - with no Google env, the Google button shows "Google sign-in isn't set up yet."
 
   The user's own browser tab may hold the OPFS DB lock. If it does, report that and skip the eye check.
-- [ ] **Step 6: Commit** `feat: sign-in screen with google`, then merge into `main`, push and delete the branch.
+- [x] **Step 6: Commit** `feat: sign-in screen with google`, then merge into `main`, push and delete the branch.

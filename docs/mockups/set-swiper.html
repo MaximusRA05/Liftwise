@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Set swiper + last-time marker + same as last</title>
+<style>
+:root{--bg:#0b0c0e;--card:#15181b;--line:#262a2f;--text:#eceef0;--dim:#7d848b;--signal:#ff3b30;--ok:#c9d1d8}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:24px}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--dim);margin:0 0 22px;max-width:900px}
+.row{display:flex;gap:26px;flex-wrap:wrap}
+.phone{width:360px;background:#101214;border:1px solid var(--line);border-radius:28px;padding:16px 14px 18px;position:relative}
+.phone h2{font-size:13px;margin:0 0 2px}.phone .why{color:var(--dim);font-size:11px;margin:0 0 12px;min-height:44px}
+.hdr{font-size:11px;letter-spacing:2px;color:var(--dim);margin:0 4px 8px;display:flex;justify-content:space-between}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11px;color:var(--text);background:#1b1f23;cursor:pointer;transition:transform .2s,background .2s}
+.chip:active{transform:scale(.94)}.chip.flash{background:#2a3036}
+.swiper{height:230px;position:relative;overflow:hidden;touch-action:none;cursor:ns-resize;perspective:700px}
+.card{position:absolute;left:0;right:0;top:50%;height:150px;margin-top:-75px;border:1px solid var(--line);border-radius:18px;background:var(--card);
+  display:grid;grid-template-columns:1fr 1fr;align-items:end;padding:14px 18px;will-change:transform,opacity}
+.card .lbl{font-size:10px;letter-spacing:2px;color:var(--dim);grid-column:1/3;align-self:start;display:flex;justify-content:space-between}
+.card .num{font:800 52px/1 "Arial Narrow",Impact,sans-serif;letter-spacing:-1px}
+.card .num small{font:600 11px ui-monospace,monospace;color:var(--dim);margin-left:4px;letter-spacing:1px}
+.card.cur{border-color:#3a4047}.card.cur .num.kg{text-decoration:underline 3px var(--signal);text-underline-offset:8px}
+.card.done .num{color:var(--ok);opacity:.75}
+.stamp{position:absolute;right:16px;top:12px;font-size:10px;letter-spacing:2px;border:1px solid var(--ok);color:var(--ok);border-radius:6px;padding:1px 6px;transform:rotate(-8deg) scale(0);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.card.done .stamp{transform:rotate(-8deg) scale(1)}
+.hintbar{text-align:center;color:var(--dim);font-size:10px;letter-spacing:2px;margin:6px 0 2px;height:14px}
+canvas{width:100%;height:140px;display:block;touch-action:none;cursor:ew-resize}
+.last{display:flex;justify-content:space-between;color:var(--dim);font-size:11px;margin:4px 6px 0}
+.last b{color:var(--text);font-weight:600}
+.rail{position:absolute;left:8px;top:10px;bottom:10px;width:2px;background:var(--line)}
+.dot{position:absolute;left:4px;width:10px;height:10px;border-radius:50%;background:var(--line);border:2px solid #101214;transition:all .3s}
+</style></head><body>
+<h1>Set swiper · last-time marker · same as last</h1>
+<p class="sub">Drag the dial sideways for KG. <b>Swipe the set card UP</b> to log it and move to the next set; swipe down to go back to a logged set and adjust it. The grey notch on the dial is what you lifted last session. Tap <b>SAME AS LAST</b> to copy the previous set.</p>
+<div class="row" id="row"></div>
+<script>
+const LAST_SESSION=[{kg:100,reps:8},{kg:105,reps:6},{kg:107.5,reps:5},{kg:107.5,reps:5}];
+const VARIANTS=[
+ {id:'stack',name:'A · Card stack',why:'Logged sets slide up and tuck behind as a shrinking pile. The next set rises from below like the next card in a deck.'},
+ {id:'drum',name:'B · Drum',why:'Sets sit on a 3D drum. Swiping rotates it; the current set faces you, logged ones tilt away above.'},
+ {id:'rail',name:'C · Timeline rail',why:'Sets on a vertical rail with dots. Logging stamps the card, the rail fills, and the list glides one step.'},
+];
+const R=300,CY=320,W=330,H=140,STEP=2.5,PX=14;
+VARIANTS.forEach(build);
+function build(V){
+  const el=document.createElement('div');el.className='phone';
+  el.innerHTML=`<h2>${V.name}</h2><p class="why">${V.why}</p>
+  <div class="hdr"><span>BARBELL BENCH PRESS</span><span class="chip same">SAME AS LAST</span></div>
+  <div class="swiper">${V.id==='rail'?'<div class="rail"></div>':''}</div>
+  <div class="hintbar"></div>
+  <canvas width="${W*2}" height="${H*2}"></canvas>
+  <div class="last"></div>`;
+  document.getElementById('row').appendChild(el);
+  const sw=el.querySelector('.swiper'),hint=el.querySelector('.hintbar'),cv=el.querySelector('canvas'),g=cv.getContext('2d'),lastEl=el.querySelector('.last');g.scale(2,2);
+  const sets=[{kg:100,reps:8,done:false},{kg:100,reps:8,done:false},{kg:100,reps:8,done:false},{kg:100,reps:8,done:false}];
+  let cur=0,pos=0,drag=null,raw=sets[0].kg;
+  const cards=sets.map((s,i)=>{const c=document.createElement('div');c.className='card';sw.appendChild(c);return c;});
+  const dots=V.id==='rail'?sets.map(()=>{const d=document.createElement('div');d.className='dot';sw.appendChild(d);return d;}):[];
+  const fmt=v=>(+v.toFixed(2)).toString();
+  function paint(){
+    cards.forEach((c,i)=>{const s=sets[i];
+      c.className='card'+(i===cur?' cur':'')+(s.done?' done':'');
+      c.innerHTML=`<div class="lbl"><span>SET ${i+1}</span><span>${LAST_SESSION[i]?`LAST ${fmt(LAST_SESSION[i].kg)}×${LAST_SESSION[i].reps}`:''}</span></div>
+        <div class="num kg">${fmt(s.kg)}<small>KG</small></div><div class="num">${s.reps}<small>REPS</small></div><div class="stamp">LOGGED</div>`;});
+    const l=LAST_SESSION[cur];lastEl.innerHTML=l?`<span>LAST TIME · SET ${cur+1}</span><b>${fmt(l.kg)} kg × ${l.reps}</b>`:'';
+    hint.textContent=sets[cur].done?'↓ LOGGED · ADJUST OR SWIPE UP':'↑ SWIPE UP TO LOG';
+  }
+  function layout(){
+    cards.forEach((c,i)=>{const d=i-pos;let t,o,z;
+      if(V.id==='stack'){
+        if(d<0){const k=Math.min(3,-d);t=`translateY(${-70-k*10}px) scale(${1-k*.07})`;o=Math.max(0,.55-k*.15);z=10-k;}
+        else{t=`translateY(${d*165}px) scale(${1-d*.04})`;o=1-Math.min(1,d)*.5;z=20-d;}
+      }else if(V.id==='drum'){
+        const a=d*38;t=`translateY(${Math.sin(a*Math.PI/180)*130}px) translateZ(${(Math.cos(a*Math.PI/180)-1)*130}px) rotateX(${-a}deg)`;
+        o=Math.max(0,Math.cos(a*Math.PI/180));z=Math.round(100-Math.abs(d)*10);
+      }else{
+        t=`translateY(${d*120}px) scale(${1-Math.min(1,Math.abs(d))*.12})`;o=Math.max(0,1-Math.abs(d)*.55);z=10;c.style.left='22px';
+      }
+      c.style.transform=t;c.style.opacity=o;c.style.zIndex=z;});
+    dots.forEach((dt,i)=>{const d=i-pos;dt.style.top=`calc(50% + ${d*120-5}px)`;dt.style.background=sets[i].done?'var(--ok)':i===cur?'var(--signal)':'var(--line)';});
+    if(V.id==='rail'){const r=sw.querySelector('.rail');r.style.background=`linear-gradient(to bottom,var(--ok) ${50- (cur-pos)*0}%,var(--line) 50%)`;}
+  }
+  let target=0;
+  function anim(){pos+=(target-pos)*0.16;raw+=(sets[cur].kg-raw)*0.3;layout();drawDial();requestAnimationFrame(anim);}
+  // vertical swipe on the swiper
+  sw.onpointerdown=e=>{sw.setPointerCapture(e.pointerId);drag={y:e.clientY,p:target};};
+  sw.onpointermove=e=>{if(!drag)return;const dy=e.clientY-drag.y;target=Math.max(-.3,Math.min(sets.length-.7,drag.p-dy/150));pos=target;};
+  sw.onpointerup=e=>{if(!drag)return;const dy=e.clientY-drag.y;drag=null;
+    if(dy<-40){ // up: log current, go next
+      if(!sets[cur].done){sets[cur].done=true;}
+      if(cur<sets.length-1){cur++;if(!sets[cur].done){sets[cur].kg=sets[cur-1].kg;sets[cur].reps=sets[cur-1].reps;}}
+    }else if(dy>40&&cur>0){cur--;}
+    target=cur;paint();};
+  el.querySelector('.same').onclick=e=>{const src=cur>0?sets[cur-1]:LAST_SESSION[cur];if(!src)return;sets[cur].kg=src.kg;sets[cur].reps=src.reps;
+    e.target.classList.add('flash');setTimeout(()=>e.target.classList.remove('flash'),250);paint();};
+  // dial
+  let dd=null;
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);dd={x:e.clientX,v:sets[cur].kg};};
+  cv.onpointermove=e=>{if(!dd)return;const v=Math.max(0,Math.round((dd.v-(e.clientX-dd.x)/PX*STEP)/STEP)*STEP);if(v!==sets[cur].kg){sets[cur].kg=v;raw=v;paint();}};
+  cv.onpointerup=()=>dd=null;
+  function drawDial(){
+    const cx=W/2;g.clearRect(0,0,W,H);
+    const ang=v=>((v-raw)/STEP)*(PX/R);
+    const c0=Math.round(raw/STEP);
+    for(let i=c0-30;i<=c0+30;i++){const v=i*STEP;if(v<0)continue;const a=ang(v);if(Math.abs(a)>.8)continue;
+      const maj=v%10===0,mid=!maj&&v%5===0,near=Math.max(0,1-Math.abs(a)/.33);
+      const len=(maj?24:mid?16:8)*(1+.35*near*near);
+      g.strokeStyle=`rgba(236,238,240,${maj?.95:mid?.6:.3})`;g.lineWidth=maj?1.6:1;
+      const s=Math.sin(a),co=Math.cos(a);g.beginPath();g.moveTo(cx+R*s,CY-R*co);g.lineTo(cx+(R-len)*s,CY-(R-len)*co);g.stroke();
+      if(maj){const fade=Math.max(0,1-Math.abs(a)/1);g.fillStyle=`rgba(236,238,240,${(.25+.75*fade)*(.6+.4*near)})`;g.font='700 13px ui-monospace,Consolas';g.textAlign='center';
+        g.save();g.translate(cx+(R-48)*s,CY-(R-48)*co);g.rotate(a);g.fillText(v,0,5);g.restore();}
+    }
+    // last-time marker
+    const l=LAST_SESSION[cur];if(l){const a=ang(l.kg);if(Math.abs(a)<.8){const s=Math.sin(a),co=Math.cos(a);
+      g.fillStyle='#c9d1d8';g.save();g.translate(cx+(R+2)*s,CY-(R+2)*co);g.rotate(a);
+      g.beginPath();g.moveTo(-5,-9);g.lineTo(5,-9);g.lineTo(0,-1);g.fill();g.font='600 9px ui-monospace';g.textAlign='center';g.fillStyle='rgba(201,209,216,.8)';g.fillText('LAST',0,-12);g.restore();}}
+    const fl=g.createLinearGradient(0,0,W*.2,0);fl.addColorStop(0,'#101214');fl.addColorStop(1,'rgba(16,18,20,0)');g.fillStyle=fl;g.fillRect(0,0,W*.2,H);
+    const fr=g.createLinearGradient(W*.8,0,W,0);fr.addColorStop(0,'rgba(16,18,20,0)');fr.addColorStop(1,'#101214');g.fillStyle=fr;g.fillRect(W*.8,0,W*.2,H);
+    g.fillStyle='#ff3b30';g.beginPath();g.moveTo(cx-6,14);g.lineTo(cx+6,14);g.lineTo(cx,26);g.fill();g.strokeStyle='#ff3b30';g.lineWidth=1.5;g.beginPath();g.moveTo(cx,26);g.lineTo(cx,72);g.stroke();
+  }
+  paint();anim();
+}
+</script></body></html>

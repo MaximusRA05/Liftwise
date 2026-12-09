@@ -40,7 +40,7 @@
 **Interfaces:**
 - Produces: `export interface StretchFrame { left: number; width: number; scaleY: number }` and `export function stretchFrame(from: number, to: number, width: number, t: number): StretchFrame` (marked `'worklet'`). `from`/`to` are the pill's left x at rest; `t` in 0..1 is already eased by the caller.
 
-- [ ] **Step 1: Write the failing tests** (`src/domain/liquid.test.ts`)
+- [x] **Step 1: Write the failing tests** (`src/domain/liquid.test.ts`)
 
 ```ts
 import { stretchFrame } from './liquid';
@@ -79,15 +79,15 @@ describe('stretchFrame', () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npx jest src/domain/liquid.test.ts`. Expected: FAIL, module not found.
+- [x] **Step 2: Run** `npx jest src/domain/liquid.test.ts`. Expected: FAIL, module not found.
 
-- [ ] **Step 3: Implement `stretchFrame`.** Algorithm (not determined by the signature):
+- [x] **Step 3: Implement `stretchFrame`.** Algorithm (not determined by the signature):
   - `t` clamped to 0..1. `lead = min(1, t / 0.45)`, `trail = clamp((t - 0.3) / 0.7, 0, 1)`.
   - `a = from + (to - from) * lead`, `b = from + (to - from) * trail`.
   - Moving right (`to > from`): `left = b`, `width = a - b + width`. Moving left: `left = a`, `width = b - a + width`.
   - `scaleY = from === to ? 1 : 1 - 0.22 * sin(π·t)`.
 
-- [ ] **Step 4: Run** `npx jest src/domain/liquid.test.ts`. Expected: PASS (7 tests).
+- [x] **Step 4: Run** `npx jest src/domain/liquid.test.ts`. Expected: PASS (7 tests).
 
 ---
 
@@ -103,10 +103,10 @@ describe('stretchFrame', () => {
   - `src/ui/liquid.ts`: `export const LIQUID_EASE = Easing.bezier(0.3, 0.7, 0.2, 1)`, `export const LIQUID_MS = 300`, `export const SHEEN_MS = 420`.
   - `src/ui/Sheen.tsx`: `export function Sheen({ trigger }: { trigger: number })`. Absolute-fill, `pointerEvents="none"`, parent must have `overflow: 'hidden'`. An SVG `LinearGradient` (horizontal, slightly diagonal) with `color.text` at stop opacity 0 → 0.9 (offset 0.5) → 0, covering ~40% of the width. Each time `trigger` changes (skip the first render), translateX runs −120% → 120% of the measured width over `SHEEN_MS` with `Easing.inOut(Easing.cubic)`. Renders nothing when `useReducedMotion()` is true. Never loops.
 
-- [ ] **Step 1:** Create `liquid.ts` and `Sheen.tsx` per the interfaces.
-- [ ] **Step 2:** In `GlassTabBar`, replace the `x` spring (and the now-unused `SPRING`) with: shared values `from`, `to`, `progress`. On `state.index`/`slot` change: if `slot === 0` or first layout or reduced motion, set `from = to = index * slot`, `progress = 1`; else `from` = current rendered left (from the last frame), `to = index * slot`, `progress = 0 → withTiming(1, { duration: LIQUID_MS, easing: LIQUID_EASE })`. `useAnimatedStyle` calls `stretchFrame(from, to, slot, progress)` and returns `{ width, transform: [{ translateX: left }, { scaleY }] }`. Put `<Sheen trigger={state.index} />` inside the pill after `<Gloss />`.
-- [ ] **Step 3:** `npx tsc --noEmit` and `npx expo lint` (run twice if it regenerates `eslint.config.js`, then delete that file). Expected: clean except the known `Haptics` warning in `GlassTabBar`. If the React Compiler lint flags shared-value writes, move them into a module-level helper (same fix as `makeChipGesture` in `PickTray.tsx`).
-- [ ] **Step 4:** Browser check: `npx expo start --web`, tap all tabs both ways and rapidly; resize the window. Pill stretches, thins, lands exactly on the tab; sheen sweeps once.
+- [x] **Step 1:** Create `liquid.ts` and `Sheen.tsx` per the interfaces.
+- [x] **Step 2:** In `GlassTabBar`, replace the `x` spring (and the now-unused `SPRING`) with: shared values `from`, `to`, `progress`. On `state.index`/`slot` change: if `slot === 0` or first layout or reduced motion, set `from = to = index * slot`, `progress = 1`; else `from` = current rendered left (from the last frame), `to = index * slot`, `progress = 0 → withTiming(1, { duration: LIQUID_MS, easing: LIQUID_EASE })`. `useAnimatedStyle` calls `stretchFrame(from, to, slot, progress)` and returns `{ width, transform: [{ translateX: left }, { scaleY }] }`. Put `<Sheen trigger={state.index} />` inside the pill after `<Gloss />`.
+- [x] **Step 3:** `npx tsc --noEmit` and `npx expo lint` (run twice if it regenerates `eslint.config.js`, then delete that file). Expected: clean except the known `Haptics` warning in `GlassTabBar`. If the React Compiler lint flags shared-value writes, move them into a module-level helper (same fix as `makeChipGesture` in `PickTray.tsx`).
+- [x] **Step 4:** Browser check: `npx expo start --web`, tap all tabs both ways and rapidly; resize the window. Pill stretches, thins, lands exactly on the tab; sheen sweeps once.
 
 ---
 
@@ -118,10 +118,10 @@ describe('stretchFrame', () => {
 **Interfaces:**
 - Produces: `export function useSquash(enabled: boolean): { style: AnimatedStyle; onPressIn: () => void }` in `src/ui/liquid.ts`. `onPressIn` runs a `withSequence` on `scaleX`/`scaleY`: `(1.05, 0.86)` at 35% of `LIQUID_MS`, `(0.98, 1.03)` at 70%, `(1, 1)` at 100%, each `withTiming` with `LIQUID_EASE`. Does nothing when `!enabled` or reduced motion.
 
-- [ ] **Step 1:** Add `useSquash`.
-- [ ] **Step 2:** `GlossButton`: make the root an `Animated.createAnimatedComponent(Pressable)` (module level). For `primary && !disabled`, use `useSquash(true)` and add a `Sheen` whose trigger increments on press-in. Ghost keeps the existing `pressed ? 0.96 : 1` scale and gets neither.
-- [ ] **Step 3:** `CheckBox`: same squash replacing the 0.92 scale. No sheen (22 px is too small to read it).
-- [ ] **Step 4:** `tsc`, lint, browser check: Log set / Finish / checkboxes in the live workout and the picker.
+- [x] **Step 1:** Add `useSquash`.
+- [x] **Step 2:** `GlossButton`: make the root an `Animated.createAnimatedComponent(Pressable)` (module level). For `primary && !disabled`, use `useSquash(true)` and add a `Sheen` whose trigger increments on press-in. Ghost keeps the existing `pressed ? 0.96 : 1` scale and gets neither.
+- [x] **Step 3:** `CheckBox`: same squash replacing the 0.92 scale. No sheen (22 px is too small to read it).
+- [x] **Step 4:** `tsc`, lint, browser check: Log set / Finish / checkboxes in the live workout and the picker.
 
 ---
 
@@ -130,8 +130,8 @@ describe('stretchFrame', () => {
 **Files:**
 - Modify: `src/exercises/motion.ts` (`chipIn`)
 
-- [ ] **Step 1:** Change `chipIn` to: initial `opacity 0.4`, `translateY 26`, `scaleX 1.5`, `scaleY 0.5`; animate opacity to 1 in 165 ms; `translateY` → −2 → 0, `scaleX` → 0.94 → 1, `scaleY` → 1.08 → 1, via `withSequence` (55% / 45% of `LIQUID_MS`), `LIQUID_EASE`. Import the constants from `src/ui/liquid.ts`. Update the header comment to cite the new DESIGN.md §5.
-- [ ] **Step 2:** `tsc`, lint, browser check: add 3–4 exercises in the picker.
+- [x] **Step 1:** Change `chipIn` to: initial `opacity 0.4`, `translateY 26`, `scaleX 1.5`, `scaleY 0.5`; animate opacity to 1 in 165 ms; `translateY` → −2 → 0, `scaleX` → 0.94 → 1, `scaleY` → 1.08 → 1, via `withSequence` (55% / 45% of `LIQUID_MS`), `LIQUID_EASE`. Import the constants from `src/ui/liquid.ts`. Update the header comment to cite the new DESIGN.md §5.
+- [x] **Step 2:** `tsc`, lint, browser check: add 3–4 exercises in the picker.
 
 ---
 
@@ -144,9 +144,9 @@ describe('stretchFrame', () => {
 **Interfaces:**
 - Produces: `export function LaunchSkeleton()`. Must be wrapped by `ThemeProvider` in `_layout` (it uses `useTheme()`).
 
-- [ ] **Step 1:** Build `LaunchSkeleton`: full-screen `color.bg`, safe-area padding; a title bone (≈120×34), a label bone, four bones matching the Train screen (≈84, 64, 64 high, `radius.lg`), and a pill-shaped tab-bar bone positioned like `GlassTabBar` (`TAB_BAR_HEIGHT`, bottom `insets.bottom + 12`). Bones use `color.rowDone`. Each bone has a looping sheen (reuse the `Sheen` gradient, but driven by `withRepeat(withTiming(...), -1)` over 1100 ms, staggered 80 ms per bone). No custom `fontFamily`. Reduced motion: static bones.
-- [ ] **Step 2:** In `_layout.tsx` replace `if (!opened) return null;` and `if (!loaded && !error) return null;` with the skeleton inside `<ThemeProvider theme={titanium}>`. When the app is ready, the root content fades in with `FadeIn.duration(200)`.
-- [ ] **Step 3:** `tsc`, lint, browser check: hard reload; skeleton shows, shine flows, then the Train screen fades in.
+- [x] **Step 1:** Build `LaunchSkeleton`: full-screen `color.bg`, safe-area padding; a title bone (≈120×34), a label bone, four bones matching the Train screen (≈84, 64, 64 high, `radius.lg`), and a pill-shaped tab-bar bone positioned like `GlassTabBar` (`TAB_BAR_HEIGHT`, bottom `insets.bottom + 12`). Bones use `color.rowDone`. Each bone has a looping sheen (reuse the `Sheen` gradient, but driven by `withRepeat(withTiming(...), -1)` over 1100 ms, staggered 80 ms per bone). No custom `fontFamily`. Reduced motion: static bones.
+- [x] **Step 2:** In `_layout.tsx` replace `if (!opened) return null;` and `if (!loaded && !error) return null;` with the skeleton inside `<ThemeProvider theme={titanium}>`. When the app is ready, the root content fades in with `FadeIn.duration(200)`.
+- [x] **Step 3:** `tsc`, lint, browser check: hard reload; skeleton shows, shine flows, then the Train screen fades in.
 
 ---
 
@@ -155,6 +155,6 @@ describe('stretchFrame', () => {
 **Files:**
 - Modify: `DESIGN.md` §5, §8, §9
 
-- [ ] **Step 1:** §5: intro becomes "liquid but heavy, like molten titanium: shapes stretch and thin while they move and pull back together; nothing bounces or overshoots". Table rows: *Moving indicator* → stretch (`stretchFrame`, 300 ms, `LIQUID_EASE`), *Press* → squash 1.05/0.86 → 0.98/1.03 → 1 (primary buttons, checkboxes; ghost stays 0.96), *Appear (tray chip)* → rise + squash 300 ms, new *Sheen* row (420 ms, once per move/press, primary chrome only). Rules: "Nothing loops except the REC dot and the launch-skeleton shine"; "Respect reduced motion: no stretch, squash or sheen". §8: keep "bouncy or overshooting springs". §9: remove the launch-animation question (resolved by the skeleton). §6: add `Sheen`, `LaunchSkeleton`.
-- [ ] **Step 2:** `npx jest` (all pass, +7), `npx tsc --noEmit`, `npx expo lint`.
-- [ ] **Step 3:** Full browser pass: tabs, live workout, picker, reload.
+- [x] **Step 1:** §5: intro becomes "liquid but heavy, like molten titanium: shapes stretch and thin while they move and pull back together; nothing bounces or overshoots". Table rows: *Moving indicator* → stretch (`stretchFrame`, 300 ms, `LIQUID_EASE`), *Press* → squash 1.05/0.86 → 0.98/1.03 → 1 (primary buttons, checkboxes; ghost stays 0.96), *Appear (tray chip)* → rise + squash 300 ms, new *Sheen* row (420 ms, once per move/press, primary chrome only). Rules: "Nothing loops except the REC dot and the launch-skeleton shine"; "Respect reduced motion: no stretch, squash or sheen". §8: keep "bouncy or overshooting springs". §9: remove the launch-animation question (resolved by the skeleton). §6: add `Sheen`, `LaunchSkeleton`.
+- [x] **Step 2:** `npx jest` (all pass, +7), `npx tsc --noEmit`, `npx expo lint`.
+- [x] **Step 3:** Full browser pass: tabs, live workout, picker, reload.

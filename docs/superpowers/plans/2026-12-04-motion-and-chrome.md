@@ -50,7 +50,7 @@
 **Interfaces:**
 - Produces: `export interface GrainLine { y: number; opacity: number; light: boolean }` and `export function grainLines(seed: number, height: number, density?: number): GrainLine[]`. `density` is lines per px of height, default 0.8. `opacity` is in [0.02, 0.12]. `light` marks a white streak (true) or a dark one (false). Lines are sorted by `y`, and every `y` is in [0, height].
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { grainLines } from './grain';
@@ -83,10 +83,10 @@ test('zero or negative height gives no lines', () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npx jest src/domain/grain.test.ts`. Expected: FAIL, module not found.
-- [ ] **Step 3: Implement** `grainLines` with a small seeded PRNG (mulberry32), no `Math.random`.
-- [ ] **Step 4: Run** `npx jest src/domain/grain.test.ts`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: seeded brush grain for chrome`.
+- [x] **Step 2: Run** `npx jest src/domain/grain.test.ts`. Expected: FAIL, module not found.
+- [x] **Step 3: Implement** `grainLines` with a small seeded PRNG (mulberry32), no `Math.random`.
+- [x] **Step 4: Run** `npx jest src/domain/grain.test.ts`. Expected: PASS.
+- [x] **Step 5: Commit** `feat: seeded brush grain for chrome`.
 
 ### Task 2: `Metal` layer, metal tokens, and replacing `Gloss`
 
@@ -113,7 +113,7 @@ test('zero or negative height gives no lines', () => {
     ```
   - `export function Metal({ height }: { height: number }): JSX.Element`. It's an absolute-fill layer with `pointerEvents="none"`. The parent sets `overflow: 'hidden'` and the radius. `height` is the surface's layout height, used to draw grain only when `height >= 32` (spec answer 5).
 
-- [ ] **Step 1: Write the failing token test** (in `titanium.test.ts`)
+- [x] **Step 1: Write the failing token test** (in `titanium.test.ts`)
 
 ```ts
 test('metal body matches the chosen light brushed chrome', () => {
@@ -123,8 +123,8 @@ test('metal body matches the chosen light brushed chrome', () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npx jest src/theme`. Expected: FAIL.
-- [ ] **Step 3: Add the tokens.** Values from the spec, Phase 1:
+- [x] **Step 2: Run** `npx jest src/theme`. Expected: FAIL.
+- [x] **Step 3: Add the tokens.** Values from the spec, Phase 1:
   - highlight and reflection: white at 0.95
   - `rimDark`: `rgba(0,0,0,0.45)`
   - `rimLight`: `rgba(255,255,255,0.55)`
@@ -132,17 +132,17 @@ test('metal body matches the chosen light brushed chrome', () => {
   - `grainDark`: `#000000`
   - `ink`: `#0c0c0e`
   - `inkShadow`: `rgba(255,255,255,0.55)`
-- [ ] **Step 4: Implement `Metal`** with react-native-svg. Layers, bottom to top:
+- [x] **Step 4: Implement `Metal`** with react-native-svg. Layers, bottom to top:
   1. the body vertical `LinearGradient`
   2. a top-highlight `RadialGradient` (center 40%/14%, radii about 60%×32%)
   3. a bottom-reflection `RadialGradient` (50%/82%, about 55%×30%)
   4. grain `Line`s (full width, `strokeWidth` 0.5, color `grainLight` or `grainDark` by `light`, the line's `opacity`, seed 4)
   5. the rim: a 1 px inset dark stroke, a 1 px top light line, and a soft bottom shade
-- [ ] **Step 5: Swap `Gloss` for `Metal`** in the primary `GlossButton`, the checked `CheckBox` and the active tab pill. Label ink becomes `metal.ink` with a 0/1 `inkShadow` text shadow. `Sheen` stays layered above `Metal`, unchanged. Measure height with `onLayout`, or pass the known fixed height.
-- [ ] **Step 6: Update `DESIGN.md`:** describe the material and the rule "grain only on surfaces ≥ 32 px tall". Keep `Gloss.tsx` only if something still uses it; otherwise delete it.
-- [ ] **Step 7: Run** `npx jest`, `npx tsc --noEmit`, `npx expo lint`. Expected: all clean.
-- [ ] **Step 8: Check by eye** with `npx expo start --web`: Train tab, tab bar and a workout's checkboxes, against `chrome-on-screen.html` (light column).
-- [ ] **Step 9: Commit** `feat: light brushed chrome replaces gloss`.
+- [x] **Step 5: Swap `Gloss` for `Metal`** in the primary `GlossButton`, the checked `CheckBox` and the active tab pill. Label ink becomes `metal.ink` with a 0/1 `inkShadow` text shadow. `Sheen` stays layered above `Metal`, unchanged. Measure height with `onLayout`, or pass the known fixed height.
+- [x] **Step 6: Update `DESIGN.md`:** describe the material and the rule "grain only on surfaces ≥ 32 px tall". Keep `Gloss.tsx` only if something still uses it; otherwise delete it.
+- [x] **Step 7: Run** `npx jest`, `npx tsc --noEmit`, `npx expo lint`. Expected: all clean.
+- [x] **Step 8: Check by eye** with `npx expo start --web`: Train tab, tab bar and a workout's checkboxes, against `chrome-on-screen.html` (light column).
+- [x] **Step 9: Commit** `feat: light brushed chrome replaces gloss`.
 
 ---
 
@@ -157,7 +157,7 @@ test('metal body matches the chosen light brushed chrome', () => {
 **Interfaces:**
 - Produces: `export function isPrMoment(before: Pick<WSet, 'completed' | 'prs'> | null, after: Pick<WSet, 'completed' | 'prs'> | null): boolean` (`WSet` from `src/db/repos/workouts`). True only when `before` was not completed and `after` is completed with `prs.length > 0`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { isPrMoment } from './prMoment';
@@ -183,10 +183,10 @@ test('missing snapshots are not', () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npx jest src/domain/prMoment.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat: isPrMoment rule`.
+- [x] **Step 2: Run** `npx jest src/domain/prMoment.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run.** Expected: PASS.
+- [x] **Step 5: Commit** `feat: isPrMoment rule`.
 
 ### Task 4: Set-row motion and the PR moment
 
@@ -197,23 +197,23 @@ test('missing snapshots are not', () => {
 - Consumes: `isPrMoment` (Task 3), `Sheen`, `LIQUID_*` and the appear keyframes in `src/exercises/motion.ts`.
 - Produces: a new `SetRow` prop, `prMoment?: number`. It's a token: whenever it changes to a value > 0, the row plays the PR moment once. `ExerciseBlock` passes it through per set.
 
-- [ ] **Step 1: Wire the trigger** in `completeSetFlow` (`app/workout.tsx`):
+- [x] **Step 1: Wire the trigger** in `completeSetFlow` (`app/workout.tsx`):
   1. Read the set with `findSet(workout, setId)` before `act()`, and from `useWorkout.getState().workout` after.
   2. If `isPrMoment(before, after)`, store `{ setId, token: n + 1 }` in screen state and fire `Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)` (when `settings.haptics` is on).
   3. Pass the token down to that set's row only.
-- [ ] **Step 2: Row motion in `SetRow`:**
+- [x] **Step 2: Row motion in `SetRow`:**
   - **Done fade:** the background fades between transparent and `rowDone` over 200 ms. Use an animated opacity on a `rowDone` underlay view so colors stay as tokens.
   - **Appear:** a new row rises in with the existing liquid appear (26 px, 1.5 × 0.5 → 0.94 × 1.08 → 1, 300 ms) via a reanimated `entering`.
   - **Remove:** the row's height collapses before unmount (`exiting`, 300 ms, `LIQUID_EASE`).
   - Rows present on first screen render don't animate in. Skip `entering` on the initial mount of the list.
-- [ ] **Step 3: PR moment in `SetRow`** when `prMoment` changes:
+- [x] **Step 3: PR moment in `SetRow`** when `prMoment` changes:
   - a `Sheen` sweeps the whole row (`SHEEN_MS`)
   - the `PR` badge rises in with the liquid appear
   - then a second, smaller `Sheen` passes over the badge, starting at 60% of `LIQUID_MS`
   - Without a moment, the badge renders statically as today.
-- [ ] **Step 4: Run** `npx jest`, `npx tsc --noEmit`, `npx expo lint`. Expected: clean.
-- [ ] **Step 5: Check by eye** on web against `pr-moment.html` variant B. Check four cases: tick a PR set, tick a normal set, untick, and add and remove a set.
-- [ ] **Step 6: Commit** `feat: set row motion and PR moment`.
+- [x] **Step 4: Run** `npx jest`, `npx tsc --noEmit`, `npx expo lint`. Expected: clean.
+- [x] **Step 5: Check by eye** on web against `pr-moment.html` variant B. Check four cases: tick a PR set, tick a normal set, untick, and add and remove a set.
+- [x] **Step 6: Commit** `feat: set row motion and PR moment`.
 
 ---
 
@@ -234,25 +234,25 @@ test('missing snapshots are not', () => {
     - **Remove `expire`.** A rest whose `endsAt <= now` simply *is* done. Nothing marks it.
   - `start`, `skip` and `adjust` are unchanged. `start` replaces a done rest.
 
-- [ ] **Step 1: Write the failing domain tests:**
+- [x] **Step 1: Write the failing domain tests:**
   - `keepRestOnHydrate(1000, 500, true)` is true
   - `keepRestOnHydrate(0, REST_DONE_TTL_MS, true)` is true
   - `keepRestOnHydrate(0, REST_DONE_TTL_MS + 1, true)` is false
   - `keepRestOnHydrate(1000, 500, false)` is false
-- [ ] **Step 2: Write the failing store tests:**
+- [x] **Step 2: Write the failing store tests:**
   - **Done rest kept on hydrate:** `setActiveRest(db, { endsAt: 10_000, totalSec: 60, nextLabel: 'Bench', notificationId: null }, 0)`, then `hydrate(db, 10_000 + 60_000, true)` keeps `endsAt === 10_000`, and `getActiveRest(db)` is still non-null.
   - **Stale done rest cleared on hydrate:** with the same row, `hydrate(db, 10_000 + REST_DONE_TTL_MS + 1, true)` gives `endsAt === null` and `getActiveRest(db) === null`.
   - **No workout clears it:** `hydrate(db, 5_000, false)` on a running row clears it.
   - **Acknowledge clears and persists:** after `start` and then `acknowledge(db)`, `endsAt === null` and `getActiveRest(db) === null`.
   - **Start replaces a done rest:** a done row, then `start(db, 90, now)`, gives `endsAt === now + 90_000`.
   - Delete the old `expire` test, or rewrite it as an acknowledge test.
-- [ ] **Step 3: Run** `npx jest src/domain/restTimer.test.ts src/workout/restStore.test.ts`. Expected: FAIL.
-- [ ] **Step 4: Implement.** In `app/workout.tsx`:
+- [x] **Step 3: Run** `npx jest src/domain/restTimer.test.ts src/workout/restStore.test.ts`. Expected: FAIL.
+- [x] **Step 4: Implement.** In `app/workout.tsx`:
   - pass `workout !== null` to `hydrate`
   - in `toggleSet` and `logDialSet`, call `acknowledge` when the rest is done before any new `start`
   - finish and discard already call `skip`, so keep them
-- [ ] **Step 5: Run.** Expected: PASS. Then run the full `npx jest`, `npx tsc --noEmit` and `npx expo lint`.
-- [ ] **Step 6: Commit** `feat: rest stays done until acknowledged`.
+- [x] **Step 5: Run.** Expected: PASS. Then run the full `npx jest`, `npx tsc --noEmit` and `npx expo lint`.
+- [x] **Step 6: Commit** `feat: rest stays done until acknowledged`.
 
 ### Task 6: Rest bar motion and GO
 
@@ -263,29 +263,29 @@ test('missing snapshots are not', () => {
 - Consumes: `useRest().acknowledge` (Task 5), `Metal` (Task 2), `shouldBuzzOnExpiry`, `Sheen`.
 - Produces: in `RestBarProps`, remove `onExpire` and add `onAcknowledge(): void`. `RestBar` renders the GO face whenever `remainingSec <= 0`.
 
-- [ ] **Step 1: GO face.** When `remainingSec <= 0`, the bar shows:
+- [x] **Step 1: GO face.** When `remainingSec <= 0`, the bar shows:
   - `Metal` as its background
   - **GO** in `font.displayHeavy`, about 30 px, `metal.ink`
   - below it, in mono, `SET {ordinal}/{total} · {TITLE}` from `next`
   - The whole bar is a `Pressable` that calls `onAcknowledge`. GO is static: no loop.
-- [ ] **Step 2: Live pour versus quiet restore.** The pour plays only when `remainingSec` crosses from > 0 to <= 0 while mounted **and** `shouldBuzzOnExpiry(endsAt, now)` is true:
+- [x] **Step 2: Live pour versus quiet restore.** The pour plays only when `remainingSec` crosses from > 0 to <= 0 while mounted **and** `shouldBuzzOnExpiry(endsAt, now)` is true:
   1. the chrome reveals from the bottom center (300 ms, `LIQUID_EASE`)
   2. one squash: 1.03 × 0.9 → 0.99 × 1.03 → 1
   3. one `Sheen`
   4. a heavy haptic, which is the existing rule
   - Otherwise GO appears statically, with no haptic.
-- [ ] **Step 3: Enter and exit.**
+- [x] **Step 3: Enter and exit.**
   - **Enter:** the bar rises in with the liquid appear when a rest starts.
   - **Exit (acknowledge, skip, tick):** the bar sinks: translateY +20 px with 0.94 × 1.08 at 45%, then +110 px with 0.86 × 1.2 and opacity 0 at 300 ms.
   - When a tick starts a new rest during GO, the old bar's sink and the new bar's rise run at the same time (spec answer 3). Key the bar by `endsAt` so they are separate elements.
-- [ ] **Step 4: Expand and collapse.** The height animates between the collapsed and expanded layouts over `LIQUID_MS` with `LIQUID_EASE`. During the move, the glass thins visually (`scaleY` dips to 0.94). This is a transform only, separate from the height animation (spec answer 6).
-- [ ] **Step 5: Needle glide.** Drive the needle angle from a shared value.
+- [x] **Step 4: Expand and collapse.** The height animates between the collapsed and expanded layouts over `LIQUID_MS` with `LIQUID_EASE`. During the move, the glass thins visually (`scaleY` dips to 0.94). This is a transform only, separate from the height animation (spec answer 6).
+- [x] **Step 5: Needle glide.** Drive the needle angle from a shared value.
   - Each second, `withTiming` it to the new angle over 1000 ms with `Easing.linear`.
   - Render the needle `Line` and `Circle` through `Animated.createAnimatedComponent` and `useAnimatedProps`.
   - A `+15S` or `−15S` adjust snaps with `withTiming` 180 ms, `Easing.out`.
-- [ ] **Step 6: Run** `npx jest`, `npx tsc --noEmit`, `npx expo lint`. Expected: clean.
-- [ ] **Step 7: Check by eye** against `rest-end.html` variant C. Check five cases: a short rest reaching zero while collapsed, the same while expanded, tapping GO, ticking during GO, and reloading the page during GO (static GO, no pour).
-- [ ] **Step 8: Commit** `feat: rest bar motion and chrome GO`.
+- [x] **Step 6: Run** `npx jest`, `npx tsc --noEmit`, `npx expo lint`. Expected: clean.
+- [x] **Step 7: Check by eye** against `rest-end.html` variant C. Check five cases: a short rest reaching zero while collapsed, the same while expanded, tapping GO, ticking during GO, and reloading the page during GO (static GO, no pour).
+- [x] **Step 8: Commit** `feat: rest bar motion and chrome GO`.
 
 ---
 
@@ -304,23 +304,23 @@ test('missing snapshots are not', () => {
   - `export function useChartPlay(): number` returns a token that increments when the screen should replay: on tab focus or first open, not on return from a pushed screen. If expo-router can't tell these apart cleanly, increment once per mount.
   - `LineChart` and `BarChart` get the prop `playKey?: number`. A change replays the entrance.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `polylineLength([])` is 0
   - `polylineLength([{x:0,y:0}])` is 0
   - `polylineLength([{x:0,y:0},{x:3,y:4}])` is 5
   - `polylineLength([{x:0,y:0},{x:3,y:4},{x:3,y:10}])` is 11
-- [ ] **Step 2: Run** `npx jest src/components/lineChartLayout.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement `polylineLength`.** Run the tests. Expected: PASS.
-- [ ] **Step 4: Animate.**
+- [x] **Step 2: Run** `npx jest src/components/lineChartLayout.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement `polylineLength`.** Run the tests. Expected: PASS.
+- [x] **Step 4: Animate.**
   - **`BarChart`:** each bar scaleY 0 → 1 from the baseline, 300 ms `LIQUID_EASE`, delay `index * 25` ms.
   - **`LineChart`:**
     - `strokeDasharray = length`, `strokeDashoffset` length → 0 over 300 ms after a 120 ms delay
     - each dot fades in (120 ms) when the line reaches it: delay `120 + (i / n) * 280`
     - the latest point and its glow scale 0 → 1 at a 400 ms delay
   - Use `useAnimatedProps` on SVG elements.
-- [ ] **Step 5: Wire** `useChartPlay()` into both screens.
-- [ ] **Step 6: Run** the checks. **Check by eye** against `charts.html` variant B. Then: tab switch replays it, Back from exercise detail doesn't, and an exercise with one data point works.
-- [ ] **Step 7: Commit** `feat: charts grow and draw`.
+- [x] **Step 5: Wire** `useChartPlay()` into both screens.
+- [x] **Step 6: Run** the checks. **Check by eye** against `charts.html` variant B. Then: tab switch replays it, Back from exercise detail doesn't, and an exercise with one data point works.
+- [x] **Step 7: Commit** `feat: charts grow and draw`.
 
 ### Task 8: History list entrance
 
@@ -332,13 +332,13 @@ test('missing snapshots are not', () => {
 **Interfaces:**
 - Produces: `export function createFirstTimeGate(): () => boolean`. The returned function returns true on its first call and false after that. History keeps one gate at module scope, so it's "first focus this app session".
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - the first call is true, the second and third are false
   - two gates are independent
-- [ ] **Step 2: Run.** Expected: FAIL. **Implement**, then run. Expected: PASS.
-- [ ] **Step 3: Animate.** On History's first focus (gate true), rows with index < 8 rise in with the liquid appear, delay `index * 30` ms. Rows ≥ 8, and every later render, appear plainly.
-- [ ] **Step 4: Run** the checks. **Check by eye:** open History (staggered), switch away and back (plain), and scroll down (plain).
-- [ ] **Step 5: Commit** `feat: history list entrance`.
+- [x] **Step 2: Run.** Expected: FAIL. **Implement**, then run. Expected: PASS.
+- [x] **Step 3: Animate.** On History's first focus (gate true), rows with index < 8 rise in with the liquid appear, delay `index * 30` ms. Rows ≥ 8, and every later render, appear plainly.
+- [x] **Step 4: Run** the checks. **Check by eye:** open History (staggered), switch away and back (plain), and scroll down (plain).
+- [x] **Step 5: Commit** `feat: history list entrance`.
 
 ### Task 9: Settings chip slide and dial expand
 
@@ -351,27 +351,27 @@ test('missing snapshots are not', () => {
 - Produces: `export function ChipGroup<T extends string | number>({ options, value, onChange, testIDPrefix }: { options: { value: T; label: string }[]; value: T; onChange(v: T): void; testIDPrefix: string }): JSX.Element`. Each chip keeps the testID `${testIDPrefix}-${String(value)}`.
   - **Keep the existing testIDs** (`unit-kg`, `unit-lb`, `plate-${step}`, `haptics-on`, `haptics-off`) by choosing prefixes. The haptics group maps `true`/`false` to `'on'`/`'off'`.
 
-- [ ] **Step 1: Build `ChipGroup`.**
+- [x] **Step 1: Build `ChipGroup`.**
   - Measure each chip with `onLayout`.
   - One absolutely positioned pill renders `Metal` and a `Sheen`.
   - On a value change, animate progress 0 → 1 (`LIQUID_MS`, `LIQUID_EASE`) and derive left, width and scaleY with `stretchFrame(from, to, width, t, fromWidth)`.
     - On interrupt, `from` and `fromWidth` are the pill's current values.
     - On first layout, place the pill without animating.
   - Chip text is `metal.ink` on the pill and `textDim` off it.
-- [ ] **Step 2: Replace** the three `FilterChip` groups in Settings with `ChipGroup`.
-- [ ] **Step 3: Dial expand.** The default-rest `Dial` opens and closes with an animated height (`LIQUID_MS`, `LIQUID_EASE`) and doesn't mount or unmount abruptly.
-- [ ] **Step 4: Run** the checks. **Check by eye:** tap each chip, tap KG → LB → KG fast (it ends on KG with no jump), and open and close the dial.
-- [ ] **Step 5: Commit** `feat: settings chip slide and dial expand`.
+- [x] **Step 2: Replace** the three `FilterChip` groups in Settings with `ChipGroup`.
+- [x] **Step 3: Dial expand.** The default-rest `Dial` opens and closes with an animated height (`LIQUID_MS`, `LIQUID_EASE`) and doesn't mount or unmount abruptly.
+- [x] **Step 4: Run** the checks. **Check by eye:** tap each chip, tap KG → LB → KG fast (it ends on KG with no jump), and open and close the dial.
+- [x] **Step 5: Commit** `feat: settings chip slide and dial expand`.
 
 ### Task 10: `DESIGN.md` §5 and the final pass
 
 **Files:**
 - Modify: `DESIGN.md` §5
 
-- [ ] **Step 1: Add rows to the §5 table** for each motion built in Tasks 4–9, with their specs: row done fade, set appear and collapse, PR moment, rest appear and sink, rest expand, needle glide, GO pour, chart grow and draw, list stagger, chip slide, dial expand.
-- [ ] **Step 2: Add the named exceptions:**
+- [x] **Step 1: Add rows to the §5 table** for each motion built in Tasks 4–9, with their specs: row done fade, set appear and collapse, PR moment, rest appear and sink, rest expand, needle glide, GO pour, chart grow and draw, list stagger, chip slide, dial expand.
+- [x] **Step 2: Add the named exceptions:**
   - GO is a static state that waits for acknowledgement
   - staggers may total about 500 ms while each item moves for 300 ms or less
-- [ ] **Step 3: Update the haptics line:** a heavy impact marks a PR and the end of rest.
-- [ ] **Step 4: Run** `npx jest`, `npx tsc --noEmit`, `npx expo lint`. Expected: clean.
-- [ ] **Step 5: Commit** `docs: motion table for chrome and app-wide motion`.
+- [x] **Step 3: Update the haptics line:** a heavy impact marks a PR and the end of rest.
+- [x] **Step 4: Run** `npx jest`, `npx tsc --noEmit`, `npx expo lint`. Expected: clean.
+- [x] **Step 5: Commit** `docs: motion table for chrome and app-wide motion`.

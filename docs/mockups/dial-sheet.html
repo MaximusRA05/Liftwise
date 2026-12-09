@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liftwise: set input sheet options</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0c0c0e; --text:#ededf0; --dim:#8a8a93; --accent:#c9ccd6; --signal:#ff3b30; --ease:cubic-bezier(.3,.7,.2,1); }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#050506; color:var(--text); font-family:Inter, sans-serif; padding:32px 16px; }
+  h1 { font-family:'Barlow Condensed'; font-weight:800; text-transform:uppercase; font-size:36px; text-align:center; }
+  .sub { text-align:center; color:var(--dim); font-size:14px; margin:8px 0 32px; }
+  .row { display:flex; gap:32px; justify-content:center; flex-wrap:wrap; align-items:flex-start; }
+  .card { width:360px; }
+  .card > h2 { font-family:'JetBrains Mono'; font-size:13px; letter-spacing:.14em; text-transform:uppercase; margin-bottom:4px; }
+  .card > p { color:var(--dim); font-size:13px; line-height:1.45; min-height:56px; margin-bottom:12px; }
+
+  .sheet { background:#141417; border-radius:28px; border:1px solid #ffffff1a; padding:12px 16px 20px; position:relative; overflow:hidden; }
+  .sheet::before { content:''; position:absolute; width:240px; height:240px; right:-110px; top:-110px; background:#8fa3c8; opacity:.16; filter:blur(70px); border-radius:50%; pointer-events:none; }
+  .handle { width:40px; height:4px; border-radius:2px; background:#ffffff2a; margin:0 auto 12px; }
+  .mono { font-family:'JetBrains Mono'; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
+  .chrome { background:linear-gradient(135deg,#fff,#c9ccd6 45%,#7c7c86 70%,#e6e6ea); color:var(--bg); }
+
+  .digits { display:flex; font-family:'Barlow Condensed'; font-weight:800; overflow:hidden; }
+  .col { width:.5em; overflow:hidden; }
+  .reel { display:flex; flex-direction:column; transition:transform 300ms var(--ease); }
+  .reel span, .dot { display:block; text-align:center; background:linear-gradient(180deg,#fff 0%,#d4d4da 40%,#7c7c86 62%,#e6e6ea 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .dot { width:.22em; }
+
+  .dial { position:relative; height:150px; margin:4px -16px 0; cursor:grab; touch-action:none; user-select:none; }
+  .dial:active { cursor:grabbing; }
+  svg { display:block; }
+  .platecap { text-align:center; margin-top:4px; min-height:16px; }
+  .platecap b { color:var(--text); font-weight:700; }
+  .platecap .new { display:inline-block; animation:pop 300ms var(--ease); }
+  @keyframes pop { from { transform:translateY(-8px) scale(1.3,.6); opacity:0 } 60% { transform:scale(.94,1.08); opacity:1 } }
+
+  .btn { font-family:'JetBrains Mono'; font-weight:700; font-size:13px; letter-spacing:.12em; border-radius:99px; padding:14px; border:1px solid #ffffff1f; background:#ffffff08; color:var(--text); cursor:pointer; text-transform:uppercase; transition:transform 120ms; }
+  .btn:active { transform:scale(.95); }
+  .btn.chrome { border-color:transparent; background:linear-gradient(135deg,#fff,#c9ccd6 45%,#7c7c86 70%,#e6e6ea); color:var(--bg); }
+
+  /* ---------- 1: Field cards ---------- */
+  .fields { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .field { border-radius:16px; padding:10px 12px; border:1px solid #ffffff14; background:#ffffff06; cursor:pointer; transition:border-color 200ms, background 200ms; position:relative; }
+  .field .v { font-family:'Barlow Condensed'; font-weight:800; font-size:30px; line-height:32px; color:var(--dim); transition:color 200ms; }
+  .field.on { border-color:var(--signal); background:#ffffff0c; }
+  .field.on .v { color:var(--text); }
+  .field .mono { font-size:9px; }
+  .hero1 { display:flex; align-items:flex-end; justify-content:center; gap:8px; margin-top:16px; }
+  .hero1 .digits { font-size:88px; line-height:88px; height:88px; }
+  .hero1 .reel span, .hero1 .dot, .hero1 .col { height:88px; }
+  .hero1 .u { margin-bottom:16px; }
+
+  /* ---------- 2: Instrument ---------- */
+  .top2 { display:flex; justify-content:space-between; align-items:center; }
+  .seg { display:flex; position:relative; background:#ffffff08; border:1px solid #ffffff14; border-radius:99px; padding:3px; }
+  .seg span { position:relative; z-index:1; padding:7px 12px; font-family:'JetBrains Mono'; font-size:11px; letter-spacing:.12em; color:var(--dim); cursor:pointer; transition:color 200ms; }
+  .seg span.on { color:var(--bg); }
+  .seg i { position:absolute; top:3px; bottom:3px; border-radius:99px; transition:left 300ms var(--ease), width 300ms var(--ease), transform 300ms var(--ease); }
+  .seg i.move { animation:thin 300ms var(--ease); }
+  @keyframes thin { 50% { transform:scaleY(.78) } }
+  .hero2 { display:flex; align-items:flex-end; gap:10px; margin-top:16px; }
+  .hero2 .digits { font-size:96px; line-height:96px; height:96px; }
+  .hero2 .reel span, .hero2 .dot, .hero2 .col { height:96px; }
+  .hero2 .side { margin-bottom:14px; display:flex; flex-direction:column; gap:6px; }
+  .tag { font-family:'JetBrains Mono'; font-weight:700; font-size:12px; letter-spacing:.14em; padding:3px 8px; border-radius:6px; align-self:flex-start; }
+  .tag.squash { animation:squash 300ms var(--ease); }
+  @keyframes squash { 35%{transform:scale(1.12,.84)} 70%{transform:scale(.97,1.04)} }
+  .chips { display:flex; gap:8px; margin-top:12px; }
+  .chip { font-family:'JetBrains Mono'; font-size:11px; letter-spacing:.08em; padding:8px 12px; border-radius:99px; border:1px solid #ffffff1f; color:var(--text); background:#ffffff06; cursor:pointer; }
+  .chip:active { transform:scale(.94); }
+  .foot2 { display:grid; grid-template-columns:1fr 1.4fr; gap:8px; margin-top:16px; }
+
+  /* ---------- 3: Ticket ---------- */
+  .ticket { display:flex; border:1px solid #ffffff1a; border-radius:20px; overflow:hidden; }
+  .ticket > div { flex:1; padding:12px 14px; cursor:pointer; position:relative; transition:background 200ms; }
+  .ticket > div + div { border-left:1px dashed #ffffff26; }
+  .ticket .v { font-family:'Barlow Condensed'; font-weight:800; font-size:56px; line-height:56px; color:var(--dim); transition:color 200ms; }
+  .ticket .on { background:#ffffff0a; }
+  .ticket .on .v { color:var(--text); }
+  .ticket .on::after { content:''; position:absolute; left:14px; right:14px; bottom:0; height:2px; background:var(--signal); }
+  .ticket .digits { font-size:56px; line-height:56px; height:56px; }
+  .ticket .reel span, .ticket .dot, .ticket .col { height:56px; }
+  .times { font-family:'Barlow Condensed'; font-weight:600; font-size:28px; color:var(--dim); align-self:center; flex:0 !important; padding:0 4px !important; border:none !important; cursor:default !important; }
+  .slide { display:flex; margin-top:16px; border-radius:99px; background:#ffffff08; border:1px solid #ffffff1a; height:56px; position:relative; overflow:hidden; touch-action:none; user-select:none; }
+  .slide .knob { position:absolute; left:4px; top:4px; width:120px; height:46px; border-radius:99px; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono'; font-weight:700; font-size:12px; letter-spacing:.12em; cursor:grab; }
+  .slide .lbl { margin:auto; padding-left:110px; }
+</style>
+</head>
+<body>
+<h1>Set input sheet</h1>
+<div class="sub">Each uses dial E (plate notches) with the plate text under it. Drag the dials, tap the fields.</div>
+<div class="row">
+
+  <div class="card">
+    <h2>1 · Field cards</h2>
+    <p>All fields of the set are visible at once as cards. Tap one to edit; the edited card gets the red edge. Big number centered above the dial.</p>
+    <div class="sheet" data-v="1">
+      <div class="handle"></div>
+      <div class="fields">
+        <div class="field on" data-f="kg"><div class="mono">KG</div><div class="v" data-out="kg">80</div></div>
+        <div class="field" data-f="reps"><div class="mono">REPS</div><div class="v" data-out="reps">8</div></div>
+        <div class="field" data-f="rpe"><div class="mono">RPE</div><div class="v" data-out="rpe">8</div></div>
+      </div>
+      <div class="hero1"><div class="digits"></div><span class="tag chrome u">KG</span></div>
+      <div class="mono" style="text-align:center">PREV:[80 × 8] · <span data-delta>SAME AS LAST</span></div>
+      <div class="dial"><svg width="360" height="150"></svg></div>
+      <div class="mono platecap"></div>
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:16px"><button class="btn" data-next>REPS →</button><button class="btn chrome">LOG SET</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Instrument</h2>
+    <p>A sliding chrome switch for the field (moves with the liquid stretch). Huge number on the left, unit and change vs last stacked beside it. Quick chips for common jumps.</p>
+    <div class="sheet" data-v="2">
+      <div class="handle"></div>
+      <div class="top2">
+        <div class="seg"><i class="chrome"></i><span class="on" data-f="kg">KG</span><span data-f="reps">REPS</span><span data-f="rpe">RPE</span></div>
+        <span class="mono">SET 3</span>
+      </div>
+      <div class="hero2"><div class="digits"></div><div class="side"><span class="tag chrome u">KG</span><span class="mono" data-delta>±0 VS LAST</span></div></div>
+      <div class="chips"><span class="chip" data-set="prev">LAST · 80</span><span class="chip" data-add="-5">−5</span><span class="chip" data-add="5">+5</span><span class="chip" data-add="10">+10</span></div>
+      <div class="dial"><svg width="360" height="150"></svg></div>
+      <div class="mono platecap"></div>
+      <div class="foot2"><button class="btn" data-next>REPS →</button><button class="btn chrome">LOG SET</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3 · Set ticket</h2>
+    <p>The set reads like one line: <b>80 × 8</b>. Tap a half to edit it; the red underline slides there. Slide the chrome knob to log, so a stray tap never logs a set.</p>
+    <div class="sheet" data-v="3">
+      <div class="handle"></div>
+      <div class="mono" style="display:flex;justify-content:space-between;margin-bottom:8px"><span>SET 3 · BENCH PRESS</span><span data-delta>±0 VS LAST</span></div>
+      <div class="ticket">
+        <div class="on" data-f="kg"><div class="mono">KG</div><div class="v" data-hero></div></div>
+        <div class="times">×</div>
+        <div data-f="reps"><div class="mono">REPS</div><div class="v" data-out="reps">8</div></div>
+      </div>
+      <div class="dial"><svg width="360" height="150"></svg></div>
+      <div class="mono platecap"></div>
+      <div class="slide"><div class="knob chrome">LOG ›</div><span class="mono lbl">SLIDE TO LOG SET</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg', W = 360, CX = W / 2, H = 150, R = 280, CY = 300, PX = 14;
+const BG = '#141417', TX = '#ededf0', RED = '#ff3b30', SIL = '#c9ccd6';
+const FIELDS = { kg: { step: 1.25, min: 0, max: 400, major: 5, label: 5, prev: 80 }, reps: { step: 1, min: 0, max: 50, major: 5, label: 5, prev: 8 }, rpe: { step: .5, min: 5, max: 10, major: 1, label: 1, prev: 8 } };
+const NEXT = { kg: 'reps', reps: 'rpe', rpe: null };
+
+function el(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+const fmt = v => String(Math.round(v * 100) / 100);
+
+function plates(v) {
+  let rest = Math.max(0, (v - 20) / 2); const list = [];
+  for (const k of [25, 20, 15, 10, 5, 2.5, 1.25]) while (rest >= k - 1e-9) { list.push(k); rest -= k; }
+  return list;
+}
+
+function drawDial(svg, raw, F, field) {
+  svg.innerHTML = `<defs><linearGradient id="fl${svg.id}"><stop offset="0" stop-color="${BG}"/><stop offset="1" stop-color="${BG}" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fr${svg.id}"><stop offset="0" stop-color="${BG}" stop-opacity="0"/><stop offset="1" stop-color="${BG}"/></linearGradient></defs>`;
+  const c = Math.round(raw / F.step);
+  for (let i = c - 30; i <= c + 30; i++) {
+    const v = +(i * F.step).toFixed(2); if (v < F.min || v > F.max) continue;
+    const a = ((v - raw) / F.step) * (PX / R); if (Math.abs(a) > 1) continue;
+    const s = Math.sin(a), co = Math.cos(a), near = Math.max(0, 1 - Math.abs(a) / .2);
+    const major = Math.abs(v / F.major - Math.round(v / F.major)) < 1e-6;
+    const len = (major ? 24 : 9) * (1 + near * .35);
+    el('line', { x1: CX + R * s, y1: CY - R * co, x2: CX + (R - len) * s, y2: CY - (R - len) * co, stroke: TX, 'stroke-opacity': (major ? .95 : .3) * (.55 + near * .45), 'stroke-width': major ? 1.8 : 1 }, svg);
+    if (Math.abs(v / F.label - Math.round(v / F.label)) < 1e-6) {
+      const r2 = R - 44, x = CX + r2 * s, y = CY - r2 * co;
+      const t = el('text', { x, y, 'text-anchor': 'middle', 'font-family': 'JetBrains Mono', 'font-weight': near > .5 ? 700 : 500, 'font-size': 10 + near * 7, fill: TX, 'fill-opacity': .4 + near * .6, transform: `rotate(${a * 180 / Math.PI} ${x} ${y})` }, svg);
+      t.textContent = fmt(v);
+    }
+  }
+  svg.insertAdjacentHTML('beforeend', `<rect width="${W * .22}" height="${H}" fill="url(#fl${svg.id})"/><rect x="${W * .78}" width="${W * .22}" height="${H}" fill="url(#fr${svg.id})"/>
+    <path d="M0 14L0 0L14 0M${W - 14} 0L${W} 0L${W} 14M0 ${H - 14}L0 ${H}L14 ${H}M${W - 14} ${H}L${W} ${H}L${W} ${H - 14}" stroke="${SIL}" stroke-opacity=".35" stroke-width="1.5" fill="none"/>
+    <polygon points="${CX - 6},0 ${CX + 6},0 ${CX},12" fill="${RED}"/><line x1="${CX}" y1="12" x2="${CX}" y2="56" stroke="${RED}" stroke-width="1.5"/>`);
+  if (field === 'kg') {
+    const list = plates(Math.round(raw / F.step) * F.step), h = { 25: 40, 20: 36, 15: 30, 10: 26, 5: 20, 2.5: 16, 1.25: 12 }, y = 122;
+    el('rect', { x: CX - 28, y: y - 2, width: 56, height: 4, rx: 2, fill: SIL }, svg);
+    list.forEach((k, i) => { for (const sd of [-1, 1]) el('rect', { x: CX + sd * (32 + i * 9) - (sd < 0 ? 7 : 0), y: y - h[k] / 2, width: 7, height: h[k], rx: 2, fill: SIL, 'fill-opacity': .85 }, svg); });
+  }
+}
+
+function setDigits(box, v, hpx) {
+  const s = fmt(v);
+  while (box.children.length > s.length) box.lastChild.remove();
+  [...s].forEach((ch, k) => {
+    let col = box.children[k]; const dot = ch === '.';
+    if (!col || col.dataset.dot !== String(dot)) {
+      const n = document.createElement('div'); n.className = dot ? 'dot' : 'col'; n.dataset.dot = String(dot);
+      n.innerHTML = dot ? '.' : `<div class="reel">${[...'0123456789'].map(d => `<span>${d}</span>`).join('')}</div>`;
+      col ? box.replaceChild(n, col) : box.appendChild(n); col = n;
+    }
+    if (!dot) col.firstChild.style.transform = `translateY(${-hpx * +ch}px)`;
+  });
+}
+
+document.querySelectorAll('.sheet').forEach((sh, idx) => {
+  const svg = sh.querySelector('svg'); svg.id = 's' + idx;
+  const vals = { kg: 80, reps: 8, rpe: 8 };
+  let field = 'kg', raw = 80, drag = false, sx = 0, sv = 0;
+  const hero = sh.querySelector('[data-hero]') || sh.querySelector('.hero1, .hero2');
+  let digits = hero.querySelector('.digits');
+  if (!digits) { digits = document.createElement('div'); digits.className = 'digits'; hero.appendChild(digits); }
+  const heroH = () => parseFloat(getComputedStyle(digits).height);
+  const tag = sh.querySelector('.u'), cap = sh.querySelector('.platecap'), dial = sh.querySelector('.dial');
+  const F = () => FIELDS[field];
+  const snap = v => Math.min(F().max, Math.max(F().min, Math.round(v / F().step) * F().step));
+
+  function paint() {
+    drawDial(svg, raw, F(), field);
+    sh.querySelectorAll('[data-out]').forEach(o => { if (o.dataset.out !== field || !o.closest('.ticket')) o.textContent = fmt(vals[o.dataset.out]); });
+    const d = vals[field] - F().prev;
+    sh.querySelectorAll('[data-delta]').forEach(o => o.textContent = d === 0 ? 'SAME AS LAST' : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} VS LAST`);
+  }
+  function caption() {
+    if (field !== 'kg') { cap.innerHTML = field === 'reps' ? 'TARGET 6–10 REPS' : 'RPE 8 = 2 REPS LEFT'; return; }
+    const list = plates(vals.kg), prev = cap.dataset.n | 0;
+    cap.innerHTML = list.length ? 'PER SIDE: ' + list.map((k, i) => `<b class="${i >= prev ? 'new' : ''}">${k}</b>`).join(' + ') : 'EMPTY BAR · 20 KG';
+    cap.dataset.n = list.length;
+  }
+  function commit(v) {
+    if (v === vals[field]) return;
+    if (tag && Math.floor(v) !== Math.floor(vals[field])) { tag.classList.remove('squash'); void tag.offsetWidth; tag.classList.add('squash'); }
+    vals[field] = v; setDigits(digits, v, heroH()); caption();
+  }
+  function settle() { const f = raw, t0 = performance.now(); (function s(n) { const t = Math.min(1, (n - t0) / 180); raw = f + (vals[field] - f) * (1 - (1 - t) ** 3); paint(); if (t < 1 && !drag) requestAnimationFrame(s); })(t0); }
+
+  function select(f) {
+    if (!f) return;
+    field = f; raw = vals[f];
+    sh.querySelectorAll('[data-f]').forEach(n => n.classList.toggle('on', n.dataset.f === f));
+    if (tag) tag.textContent = f.toUpperCase();
+    // Ticket: move the hero digits into the selected half
+    if (sh.querySelector('.ticket')) {
+      sh.querySelectorAll('.ticket [data-f]').forEach(n => { const v = n.querySelector('.v'); if (n.dataset.f !== f) { v.removeAttribute('data-hero'); v.innerHTML = fmt(vals[n.dataset.f]); } });
+      const v = sh.querySelector(`.ticket [data-f="${f}"] .v`); v.innerHTML = ''; v.appendChild(digits);
+    }
+    const seg = sh.querySelector('.seg');
+    if (seg) { const on = seg.querySelector('.on'), pill = seg.querySelector('i'); pill.style.left = on.offsetLeft + 'px'; pill.style.width = on.offsetWidth + 'px'; pill.classList.remove('move'); void pill.offsetWidth; pill.classList.add('move'); }
+    const nx = sh.querySelector('[data-next]'); if (nx) nx.textContent = NEXT[f] ? `${NEXT[f].toUpperCase()} →` : 'DONE';
+    cap.dataset.n = 99; setDigits(digits, vals[f], heroH()); caption(); paint();
+  }
+
+  sh.querySelectorAll('[data-f]').forEach(n => n.onclick = () => select(n.dataset.f));
+  const nx = sh.querySelector('[data-next]'); if (nx) nx.onclick = () => select(NEXT[field]);
+  sh.querySelectorAll('[data-add]').forEach(c => c.onclick = () => { commit(snap(vals[field] + +c.dataset.add)); settle(); });
+  sh.querySelectorAll('[data-set]').forEach(c => c.onclick = () => { commit(F().prev); settle(); });
+  dial.onpointerdown = e => { drag = true; sx = e.clientX; sv = vals[field]; dial.setPointerCapture(e.pointerId); };
+  dial.onpointermove = e => { if (!drag) return; raw = Math.min(F().max, Math.max(F().min, sv - ((e.clientX - sx) / PX) * F().step)); commit(snap(raw)); paint(); };
+  dial.onpointerup = dial.onpointercancel = () => { if (drag) { drag = false; settle(); } };
+
+  // Slide-to-log
+  const slide = sh.querySelector('.slide');
+  if (slide) {
+    const knob = slide.querySelector('.knob'); let kx = null;
+    knob.onpointerdown = e => { kx = e.clientX; knob.setPointerCapture(e.pointerId); knob.style.transition = 'none'; };
+    knob.onpointermove = e => { if (kx === null) return; const max = slide.clientWidth - knob.offsetWidth - 8; knob.style.transform = `translateX(${Math.min(max, Math.max(0, e.clientX - kx))}px)`; };
+    knob.onpointerup = e => {
+      const max = slide.clientWidth - knob.offsetWidth - 8, done = e.clientX - kx > max * .85; kx = null;
+      knob.style.transition = 'transform 300ms cubic-bezier(.3,.7,.2,1)';
+      knob.style.transform = done ? `translateX(${max}px)` : 'none';
+      if (done) { knob.textContent = 'LOGGED ✓'; setTimeout(() => { knob.style.transform = 'none'; knob.textContent = 'LOG ›'; }, 900); }
+    };
+  }
+  requestAnimationFrame(() => select('kg'));
+});
+</script>
+</body>
+</html>

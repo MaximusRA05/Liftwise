@@ -1,5 +1,7 @@
 # Exercise picker redesign: muscle tiles + draggable pick tray
 
+> **Status (2026-12-09):** partly superseded by `2026-12-06-exercise-library-media-design.md`. The muscle tiles, the Recent section and the `LAST:[..]` rows were replaced by muscle chips and a 2-column GIF card grid. The pick tray and pick order still apply.
+
 Date: 2026-12-04. Screen: `app/exercises/index.tsx` (library and `mode=pick`). Visual rules: `DESIGN.md`.
 Approved mockup: `.superpowers/brainstorm/7234-1796386747/content/picker-b-tray.html` (open it in a browser to see the interaction).
 

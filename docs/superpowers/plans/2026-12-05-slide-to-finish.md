@@ -50,7 +50,7 @@ The slide finishes the workout with no confirm.
   - `isSlideComplete(x: number, max: number): boolean`
   - `slideFinishLabel(unlogged: number): string`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```ts
 import { isSlideComplete, slideFinishLabel, SLIDE_COMPLETE_AT } from './slideFinish';
@@ -72,10 +72,10 @@ test('label says what drops', () => {
 });
 ```
 
-- [ ] **Step 2: Run the tests.** Run `npx jest src/domain/slideFinish`. They should FAIL with "Cannot find module".
-- [ ] **Step 3: Implement.** Mark `isSlideComplete` `'worklet'` so the gesture can call it on the UI thread.
-- [ ] **Step 4: Run the tests again.** Run `npx jest src/domain/slideFinish`. They should PASS.
-- [ ] **Step 5: Commit.** `feat: slide-to-finish rules`
+- [x] **Step 2: Run the tests.** Run `npx jest src/domain/slideFinish`. They should FAIL with "Cannot find module".
+- [x] **Step 3: Implement.** Mark `isSlideComplete` `'worklet'` so the gesture can call it on the UI thread.
+- [x] **Step 4: Run the tests again.** Run `npx jest src/domain/slideFinish`. They should PASS.
+- [x] **Step 5: Commit.** `feat: slide-to-finish rules`
 
 ### Task 2: SlideToFinish component in the workout header
 
@@ -99,7 +99,7 @@ test('label says what drops', () => {
   })
   ```
 
-- [ ] **Step 1: Build the component.**
+- [x] **Step 1: Build the component.**
   - **Track:** 132 × 36, fully rounded, `overflow: 'hidden'`. Use a dim glass fill and a hairline border from theme colors.
   - **Knob:** 30 × 30 at an inset of 3, with `<Metal height={30} />` and a `›` glyph in `color.metalText` (or the existing on-metal text role).
   - **Travel:** `max = trackWidth - 30 - 6`, taken from `onLayout`.
@@ -112,7 +112,7 @@ test('label says what drops', () => {
       - Otherwise: `x = withTiming(0, { duration: LIQUID_MS, easing: LIQUID_EASE })`.
   - **Chrome fill:** an absolutely positioned view holding a `<Metal height={36} />`. Its width follows `x + 18` while dragging, and it reaches 100% on completion.
   - **Accessibility:** `accessibilityRole="button"`, `accessibilityLabel` set to the label, and `accessibilityActions` plus `onAccessibilityAction` → `onComplete`.
-- [ ] **Step 2: Wire it into `app/workout.tsx`.**
+- [x] **Step 2: Wire it into `app/workout.tsx`.**
   - Replace the header Finish `GlossButton` with:
 
     ```tsx
@@ -121,11 +121,11 @@ test('label says what drops', () => {
 
   - Compute `unlogged` once in the render body.
   - Delete `finish()`. The slide replaces its confirm.
-- [ ] **Step 3: Update DESIGN.md.** Add a motion table row: "Slide to finish | drag; <90% springs back 300 ms liquid ease; ≥90% chrome pours across the track, label DONE | light on grab, success on finish".
-- [ ] **Step 4: Verify.** `npx tsc --noEmit` should be clean. `npx jest` should be all green. `npx expo lint` should report no errors.
-- [ ] **Step 5: Check by eye in the browser** (`npx expo start --web`, `/workout`). Check that:
+- [x] **Step 3: Update DESIGN.md.** Add a motion table row: "Slide to finish | drag; <90% springs back 300 ms liquid ease; ≥90% chrome pours across the track, label DONE | light on grab, success on finish".
+- [x] **Step 4: Verify.** `npx tsc --noEmit` should be clean. `npx jest` should be all green. `npx expo lint` should report no errors.
+- [x] **Step 5: Check by eye in the browser** (`npx expo start --web`, `/workout`). Check that:
   - an early release springs back;
   - a full slide opens the "Workout done" menu;
   - the label shows `N DROP` when sets aren't logged;
   - the list still scrolls when you start a scroll on the pill.
-- [ ] **Step 6: Commit.** `feat: slide to finish in the workout header`
+- [x] **Step 6: Commit.** `feat: slide to finish in the workout header`

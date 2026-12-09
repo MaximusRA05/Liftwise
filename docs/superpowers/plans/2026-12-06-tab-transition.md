@@ -37,23 +37,23 @@
 **Interfaces:**
 - Produces: `tabSceneInterpolator: BottomTabSceneStyleInterpolator` and `tabTransitionSpec: TransitionSpec` from `src/navigation/tabTransition.ts` (types from Expo Router's bottom-tabs; if they are not exported, type the function by its parameters).
 
-- [ ] **Step 1: Create `src/navigation/tabTransition.ts`**
+- [x] **Step 1: Create `src/navigation/tabTransition.ts`**
   - `tabTransitionSpec = { animation: 'timing', config: { duration: LIQUID_MS, easing: Easing.bezier(0.3, 0.7, 0.2, 1) } }`. Use `Easing` from `react-native` (the Animated API), not Reanimated's `LIQUID_EASE`.
   - `tabSceneInterpolator({ current })` returns `sceneStyle` with
     `opacity: progress [-1, -0.5, 0, 0.5, 1] → [0, 0, 1, 0, 0]` and
     `translateX: progress [-1, 0, 1] → [-24, 0, 24]`.
 
-- [ ] **Step 2: Tabs layout.** In `app/(tabs)/_layout.tsx`, wrap `<Tabs>` in `<Backdrop>`. Replace `animation: 'shift'` with `sceneStyleInterpolator: tabSceneInterpolator, transitionSpec: tabTransitionSpec`. Set `sceneStyle: { backgroundColor: 'transparent' }`.
+- [x] **Step 2: Tabs layout.** In `app/(tabs)/_layout.tsx`, wrap `<Tabs>` in `<Backdrop>`. Replace `animation: 'shift'` with `sceneStyleInterpolator: tabSceneInterpolator, transitionSpec: tabTransitionSpec`. Set `sceneStyle: { backgroundColor: 'transparent' }`.
 
-- [ ] **Step 3: Tab screens.** In the four tab screens, replace the root `<Backdrop>` with a plain `<View style={{ flex: 1 }}>` (or drop the wrapper when the child already fills the screen) and remove the unused import. Leave every other `Backdrop` user alone.
+- [x] **Step 3: Tab screens.** In the four tab screens, replace the root `<Backdrop>` with a plain `<View style={{ flex: 1 }}>` (or drop the wrapper when the child already fills the screen) and remove the unused import. Leave every other `Backdrop` user alone.
 
-- [ ] **Step 4: Dark navigation theme.** In `app/_layout.tsx`, wrap the root navigator in Expo Router's `ThemeProvider` (import it as `NavThemeProvider` to avoid the clash with ours). Pass `DarkTheme` with `colors.background` and `colors.card` set to `color.bg` from `useTheme()`. The theme must sit inside our `ThemeProvider`.
+- [x] **Step 4: Dark navigation theme.** In `app/_layout.tsx`, wrap the root navigator in Expo Router's `ThemeProvider` (import it as `NavThemeProvider` to avoid the clash with ours). Pass `DarkTheme` with `colors.background` and `colors.card` set to `color.bg` from `useTheme()`. The theme must sit inside our `ThemeProvider`.
 
-- [ ] **Step 5: DESIGN.md.** Change the §5 "Screen change" row to: tabs share one still `Backdrop`; the content fades and glides 24 px, `LIQUID_MS` on the liquid curve; the outgoing page is gone before the incoming one shows; `fullScreenModal` for the live workout.
+- [x] **Step 5: DESIGN.md.** Change the §5 "Screen change" row to: tabs share one still `Backdrop`; the content fades and glides 24 px, `LIQUID_MS` on the liquid curve; the outgoing page is gone before the incoming one shows; `fullScreenModal` for the live workout.
 
-- [ ] **Step 6: Check.** Run `npx tsc --noEmit` and `npx expo lint`. Expected: no errors.
+- [x] **Step 6: Check.** Run `npx tsc --noEmit` and `npx expo lint`. Expected: no errors.
 
-- [ ] **Step 7: Commit** `feat(nav): shared tab backdrop and liquid content glide`
+- [x] **Step 7: Commit** `feat(nav): shared tab backdrop and liquid content glide`
 
 ### Task 2: Chrome pill that stretches whole, plus the tab haptic
 
@@ -63,18 +63,18 @@
 **Interfaces:**
 - Consumes: `Metal` (`src/ui/Metal.tsx`), `stretchFrame` (unchanged).
 
-- [ ] **Step 1: Pill chrome.** Inside the animated pill, draw `Metal` in a child view whose width does not animate: absolute, width = the row's measured width (`barWidth`), centred on the pill with an animated `translateX = (pillWidth - barWidth) / 2` from the same `stretchFrame` result. The pill keeps `overflow: 'hidden'` and its radius, so it only shows the window. Keep the rim with an absolute-fill overlay view on the pill: `borderRadius: radius.pill`, `borderWidth: 1`, `borderColor: metal.rimDark`. Keep `<Sheen>` as is.
+- [x] **Step 1: Pill chrome.** Inside the animated pill, draw `Metal` in a child view whose width does not animate: absolute, width = the row's measured width (`barWidth`), centred on the pill with an animated `translateX = (pillWidth - barWidth) / 2` from the same `stretchFrame` result. The pill keeps `overflow: 'hidden'` and its radius, so it only shows the window. Keep the rim with an absolute-fill overlay view on the pill: `borderRadius: radius.pill`, `borderWidth: 1`, `borderColor: metal.rimDark`. Keep `<Sheen>` as is.
 
-- [ ] **Step 2: Haptic.** Implement `tabHaptic(alreadyFocused, enabled)`: return when `alreadyFocused` or `!enabled`; otherwise `Haptics.selectionAsync().catch(() => undefined)`. Delete the `TODO(human)` line.
+- [x] **Step 2: Haptic.** Implement `tabHaptic(alreadyFocused, enabled)`: return when `alreadyFocused` or `!enabled`; otherwise `Haptics.selectionAsync().catch(() => undefined)`. Delete the `TODO(human)` line.
 
-- [ ] **Step 3: Check.** Run `npx tsc --noEmit` and `npx expo lint`. Expected: no errors.
+- [x] **Step 3: Check.** Run `npx tsc --noEmit` and `npx expo lint`. Expected: no errors.
 
-- [ ] **Step 4: Commit** `fix(nav): tab pill chrome covers the stretch; selection haptic on tab change`
+- [x] **Step 4: Commit** `fix(nav): tab pill chrome covers the stretch; selection haptic on tab change`
 
 ### Task 3: Check on the phone and ship
 
-- [ ] **Step 1:** With Metro running and `adb reverse tcp:8081 tcp:8081`, reload the app. Record `adb shell screenrecord --time-limit 6 /sdcard/lw_nav.mp4` while tapping Train → History → Progress → Settings → Train, then once again with two quick taps. Pull it and step through the frames.
+- [x] **Step 1:** With Metro running and `adb reverse tcp:8081 tcp:8081`, reload the app. Record `adb shell screenrecord --time-limit 6 /sdcard/lw_nav.mp4` while tapping Train → History → Progress → Settings → Train, then once again with two quick taps. Pull it and step through the frames.
   Expected: no grey block in the pill, no light band, no frame with text from two pages, the resting pill unchanged, and a tick on each tab change.
-- [ ] **Step 2:** Open History → a workout → Back, and Progress → an exercise → Back. Expected: no light flash, and pushed screens look as before.
-- [ ] **Step 3:** `npx jest` (existing tests stay green), `npx tsc --noEmit`, `npx expo lint`.
-- [ ] **Step 4:** Merge the branch into `main`, push `main`, and delete the branch (`git branch -d`).
+- [x] **Step 2:** Open History → a workout → Back, and Progress → an exercise → Back. Expected: no light flash, and pushed screens look as before.
+- [x] **Step 3:** `npx jest` (existing tests stay green), `npx tsc --noEmit`, `npx expo lint`.
+- [x] **Step 4:** Merge the branch into `main`, push `main`, and delete the branch (`git branch -d`).

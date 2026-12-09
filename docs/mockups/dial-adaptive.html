@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Dial — adaptive scale variants</title>
+<style>
+:root{--bg:#0d0f11;--card:#16191c;--text:#e8eaec;--dim:#7d848b;--accent:#9aa3ab;--signal:#ff3b30}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:24px}
+h1{font-size:18px;margin:0 0 4px}p.sub{color:var(--dim);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:20px}
+.card{background:var(--card);border-radius:14px;padding:16px;border:1px solid #23272b}
+.card h2{font-size:14px;margin:0 0 2px}.card .why{color:var(--dim);font-size:12px;margin:0 0 12px;min-height:34px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1;background:#1e2226;color:var(--dim);border:1px solid #2a2f34;border-radius:8px;padding:6px;font:inherit;font-size:12px;cursor:pointer}
+.tabs button.on{color:var(--text);border-color:var(--signal)}
+.val{font-size:44px;font-weight:700;text-align:center;letter-spacing:1px;height:56px}
+.val small{font-size:14px;color:var(--dim);margin-left:6px}
+canvas{width:100%;height:150px;display:block;touch-action:none;cursor:ew-resize}
+.hint{color:var(--dim);font-size:11px;text-align:center;margin-top:6px;height:14px}
+</style></head><body>
+<h1>Radial dial — fixed numbers &amp; adaptive scale</h1>
+<p class="sub">Drag each dial (fast and slow). Switch WEIGHT / REPS / TIME to see how the scale handles the change.</p>
+<div class="grid" id="grid"></div>
+<script>
+const FIELDS={
+  weight:{label:'WEIGHT',unit:'kg',min:0,max:300,step:2.5,v:80,dec:1},
+  reps:{label:'REPS',unit:'',min:0,max:50,step:1,v:8,dec:0},
+  time:{label:'TIME',unit:'s',min:0,max:600,step:5,v:90,dec:0},
+};
+const fmt=(f,v)=>f===FIELDS.time?`${Math.floor(v/60)}:${String(Math.round(v%60)).padStart(2,'0')}`:(+v.toFixed(f.dec)).toString();
+const R=300,CY=330,W=380,H=150;
+const VARIANTS=[
+ {id:'A',name:'A · Fixed number slots',why:'Numbers sit in 5 fixed places and roll like an odometer. Only ticks move, so text never slides or rescales.'},
+ {id:'B',name:'B · Same feel for every field',why:'Each field gets its own px-per-step so a thumb swipe covers a similar share of its range. Switching fields morphs the scale instead of jumping.'},
+ {id:'C',name:'C · Speed-adaptive zoom',why:'Slow drag = fine steps. Fast flick zooms the scale out (coarser steps, fewer labels) and zooms back in when you slow down.'},
+ {id:'D',name:'D · Labels only on round numbers',why:'Labels show only on "nice" values (every 10 kg, 5 reps, 1 min) and fade in/out by distance — fewer numbers, so fast changes stay calm.'},
+];
+const grid=document.getElementById('grid');
+VARIANTS.forEach(mk);
+function mk(V){
+  const c=document.createElement('div');c.className='card';
+  c.innerHTML=`<h2>${V.name}</h2><p class="why">${V.why}</p><div class="tabs">${Object.entries(FIELDS).map(([k,f])=>`<button data-k="${k}">${f.label}</button>`).join('')}</div><div class="val"></div><canvas width="${W*2}" height="${H*2}"></canvas><div class="hint"></div>`;
+  grid.appendChild(c);
+  const cv=c.querySelector('canvas'),g=cv.getContext('2d'),valEl=c.querySelector('.val'),hint=c.querySelector('.hint');
+  g.scale(2,2);
+  const st={k:'weight',vals:Object.fromEntries(Object.entries(FIELDS).map(([k,f])=>[k,f.v])),raw:80,ppx:14,ppxT:14,zoom:1,zoomT:1,morph:1,vel:0,drag:null,lastX:0,lastT:0};
+  const field=()=>FIELDS[st.k];
+  const basePx=f=>V.id==='B'?Math.max(6,Math.min(26,(W*0.9)/((f.max-f.min)/f.step)*12)):14;
+  function setField(k){st.k=k;const f=field();st.raw=st.vals[k];st.ppxT=basePx(f);if(V.id!=='B')st.ppx=st.ppxT;st.morph=0;
+    c.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));}
+  c.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setField(b.dataset.k));
+  setField('weight');
+  const snap=v=>{const f=field();const s=f.step*(V.id==='C'?stepMul():1);return Math.min(f.max,Math.max(f.min,Math.round(v/s)*s));};
+  const stepMul=()=>st.zoom>3?10:st.zoom>1.6?4:1;
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);st.drag={x:e.clientX,v:st.raw};st.lastX=e.clientX;st.lastT=performance.now();};
+  cv.onpointermove=e=>{if(!st.drag)return;const f=field(),now=performance.now();
+    const dx=e.clientX-st.lastX,dt=Math.max(1,now-st.lastT);st.vel=0.7*st.vel+0.3*Math.abs(dx/dt);st.lastX=e.clientX;st.lastT=now;
+    if(V.id==='C')st.zoomT=1+Math.min(6,st.vel*4);
+    st.raw=Math.min(f.max,Math.max(f.min,st.raw-dx/(st.ppx/st.zoom)*f.step));
+    st.vals[st.k]=snap(st.raw);};
+  cv.onpointerup=()=>{st.drag=null;st.zoomT=1;st.vel=0;};
+  function draw(){
+    const f=field();
+    st.ppx+= (st.ppxT-st.ppx)*0.15; st.zoom+=(st.zoomT-st.zoom)*0.12; st.morph=Math.min(1,st.morph+0.06);
+    if(!st.drag)st.raw+=(st.vals[st.k]-st.raw)*0.25;
+    const ppx=st.ppx/st.zoom, cx=W/2;
+    g.clearRect(0,0,W,H);
+    const ease=1-Math.pow(1-st.morph,3);
+    const angOf=v=>((v-st.raw)/f.step)*(ppx/R)*(V.id==='B'?(0.4+0.6*ease):1);
+    // ticks
+    const span=Math.ceil(40*st.zoom);const c0=Math.round(st.raw/f.step);
+    const major=f===FIELDS.weight?10:f===FIELDS.reps?5:60, mid=major/2;
+    const coarse=V.id==='C'?stepMul():1;
+    for(let i=c0-span;i<=c0+span;i++){const v=i*f.step;if(v<f.min||v>f.max)continue;
+      if(coarse>1&&Math.abs((v/(f.step*coarse))-Math.round(v/(f.step*coarse)))>1e-6)continue;
+      const a=angOf(v);if(Math.abs(a)>0.75)continue;
+      const isM=Math.abs(v/major-Math.round(v/major))<1e-6,isMid=!isM&&Math.abs(v/mid-Math.round(v/mid))<1e-6;
+      const near=Math.max(0,1-Math.abs(a)/0.33);
+      const len=(isM?26:isMid?17:9)*(1+0.35*near*near);
+      g.strokeStyle=`rgba(232,234,236,${(isM?.95:isMid?.6:.3)*(V.id==='B'?ease:1)})`;g.lineWidth=isM?1.6:1;
+      const s=Math.sin(a),co=Math.cos(a);g.beginPath();g.moveTo(cx+R*s,CY-R*co);g.lineTo(cx+(R-len)*s,CY-(R-len)*co);g.stroke();
+      // labels
+      if(V.id!=='A'){
+        const show=V.id==='D'?isM:(coarse>1?isM:(isM||isMid&&f!==FIELDS.time));
+        if(show){const lr=R-48;let alpha=V.id==='D'?Math.max(0,1-Math.abs(a)/0.6):0.45+0.55*near;
+          if(V.id==='C'&&st.zoom>1.6&&!isM)alpha=0;
+          g.fillStyle=`rgba(232,234,236,${alpha*(V.id==='B'?ease:1)})`;g.font='700 14px ui-monospace,Consolas';g.textAlign='center';
+          g.save();g.translate(cx+lr*s,CY-lr*co);g.rotate(a);g.fillText(fmt(f,v),0,5);g.restore();}
+      }
+    }
+    // A: fixed slots
+    if(V.id==='A'){
+      const centre=st.vals[st.k], slots=[-2,-1,0,1,2], gap=f===FIELDS.weight?5:f===FIELDS.reps?1:15;
+      slots.forEach((k,idx)=>{const x=cx+k*68,y=108;const v=Math.round(centre/gap)*gap+k*gap;
+        if(v<f.min||v>f.max)return;
+        const on=k===0;g.fillStyle=on?'#e8eaec':'rgba(232,234,236,.4)';
+        g.font=`700 ${on?16:13}px ui-monospace,Consolas`;g.textAlign='center';g.fillText(fmt(f,v),x,y);
+        g.fillStyle='rgba(154,163,171,.35)';g.fillRect(x-1,y+8,2,4);});
+    }
+    // fades
+    const fl=g.createLinearGradient(0,0,W*.22,0);fl.addColorStop(0,'#16191c');fl.addColorStop(1,'rgba(22,25,28,0)');g.fillStyle=fl;g.fillRect(0,0,W*.22,H);
+    const fr=g.createLinearGradient(W*.78,0,W,0);fr.addColorStop(0,'rgba(22,25,28,0)');fr.addColorStop(1,'#16191c');g.fillStyle=fr;g.fillRect(W*.78,0,W*.22,H);
+    // needle
+    g.fillStyle='#ff3b30';g.beginPath();g.moveTo(cx-6,0);g.lineTo(cx+6,0);g.lineTo(cx,12);g.fill();
+    g.strokeStyle='#ff3b30';g.lineWidth=1.5;g.beginPath();g.moveTo(cx,12);g.lineTo(cx,70);g.stroke();
+    valEl.innerHTML=`${fmt(f,st.vals[st.k])}<small>${f.unit}</small>`;
+    hint.textContent=V.id==='C'?(stepMul()>1?`step ×${stepMul()} (${+(f.step*stepMul()).toFixed(1)} ${f.unit})`:`step ${f.step} ${f.unit}`):V.id==='B'?`${st.ppx.toFixed(0)} px per step`:'';
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+</script></body></html>
