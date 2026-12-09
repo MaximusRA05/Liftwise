@@ -17,6 +17,7 @@ import {
   recomputePrs,
   removeExercise,
   removeSet,
+  restoreSet,
   setSuperset,
   startWorkout,
   uncompleteSet,
@@ -285,6 +286,64 @@ describe('workout repository', () => {
 
     uncompleteSet(db, first);
     expect(getWorkout(db, w.id)!.exercises[0].sets[1].prs).toContain('heaviest');
+  });
+
+  test('restoreSet puts the set back at its position with its id and renumbers the rest', () => {
+    const db = freshDb();
+    const w = startWorkout(db, {}, 1);
+    const we = addExercise(db, w.id, BENCH);
+    addSet(db, we.id);
+    addSet(db, we.id);
+    const ids = getWorkout(db, w.id)!.exercises[0].sets.map((s) => s.id);
+    updateSet(db, ids[1], { kg: 77, reps: 6, setType: 'drop' });
+    const snap = removeSet(db, ids[1]);
+    expect(getWorkout(db, w.id)!.exercises[0].sets.map((s) => s.id)).toEqual([ids[0], ids[2]]);
+
+    restoreSet(db, snap);
+    const sets = getWorkout(db, w.id)!.exercises[0].sets;
+    expect(sets.map((s) => s.id)).toEqual(ids);
+    expect(sets.map((s) => s.position)).toEqual([0, 1, 2]);
+    expect(sets[1]).toMatchObject({ kg: 77, reps: 6, setType: 'drop', completed: false });
+  });
+
+  test('restoreSet recomputes PRs: a later set loses the PR the restored set holds', () => {
+    const db = freshDb();
+    doneBench(db, 1000, 100, 5, 2000);
+    const w = startWorkout(db, {}, 3000);
+    const we = addExercise(db, w.id, BENCH);
+    const first = we.sets[0].id;
+    updateSet(db, first, { kg: 110, reps: 5 });
+    completeSet(db, first, 4000);
+    const second = addSet(db, we.id).id;
+    completeSet(db, second, 5000);
+    expect(getWorkout(db, w.id)!.exercises[0].sets[1].prs).toEqual([]);
+
+    const snap = removeSet(db, first);
+    expect(getWorkout(db, w.id)!.exercises[0].sets[0].prs).toContain('heaviest');
+
+    restoreSet(db, snap);
+    const sets = getWorkout(db, w.id)!.exercises[0].sets;
+    expect(sets.map((s) => s.id)).toEqual([first, second]);
+    expect(sets[0].prs).toContain('heaviest');
+    expect(sets[0].completedAt).toBe(4000);
+    expect(sets[1].prs).toEqual([]);
+  });
+
+  test('restoreSet restores an uncompleted set, ignores a set that exists and throws once the workout is gone', () => {
+    const db = freshDb();
+    const w = startWorkout(db, {}, 1);
+    const we = addExercise(db, w.id, BENCH);
+    const snap = removeSet(db, we.sets[0].id);
+    expect(getWorkout(db, w.id)!.exercises[0].sets).toHaveLength(0);
+    restoreSet(db, snap);
+    restoreSet(db, snap);
+    const sets = getWorkout(db, w.id)!.exercises[0].sets;
+    expect(sets).toHaveLength(1);
+    expect(sets[0]).toMatchObject({ id: snap.id, completed: false, completedAt: null });
+
+    const gone = removeSet(db, snap.id);
+    discardWorkout(db, w.id);
+    expect(() => restoreSet(db, gone)).toThrow();
   });
 
   test('recomputePrs gives warm-ups no PRs, even when stale PRs are stored', () => {
