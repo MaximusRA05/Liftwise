@@ -24,7 +24,7 @@ import {
   type WSet,
   type Workout,
 } from '../src/db/repos/workouts';
-import { routineFromWorkout } from '../src/db/repos/routines';
+import { routineDraft, saveRoutine, type Routine } from '../src/db/repos/routines';
 import { requestCoachNote } from '../src/ai/coachNote';
 import { localDay } from '../src/ai/agent';
 import { serverTransport } from '../src/ai/useCoach';
@@ -90,8 +90,8 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
   const [restBarHeight, setRestBarHeight] = useState(0);
   // Bumped when a set starts a rest, so the new rest gets its own bar (the old one sinks as the new one rises).
   const [restKey, setRestKey] = useState(0);
-  // Set when a workout is finished and still has logged sets: the summary offers to save it as a routine.
-  const [summary, setSummary] = useState<{ workoutId: string; name: string } | null>(null);
+  // Set when a workout is finished: the summary offers to save its plan (taken before finish) as a routine.
+  const [summary, setSummary] = useState<{ draft: Omit<Routine, 'id' | 'position'> } | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   // The coach's comment on the finished session. Stays null offline, signed out or on any failure.
@@ -141,7 +141,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
       savingRef.current = true;
       summaryResolved.current = true;
       try {
-        routineFromWorkout(db, summary.workoutId, summary.name.trim() || 'Routine');
+        saveRoutine(db, summary.draft);
       } catch (e) {
         // Stay on screen with the error. The Back button below leaves.
         savingRef.current = false;
@@ -315,22 +315,35 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
 
   const doFinish = () => {
     const id = workout.id;
+    // Taken before finish drops unlogged sets, so "Save as routine" keeps the whole plan.
+    const draft = routineDraft(workout, workout.name);
     act(db, (d) => finishWorkout(d, id, Date.now()));
     useRest.getState().skip(db);
     setFocus(null);
-    // finishWorkout deletes a workout with nothing completed, so only a kept one gets the summary.
+    // finishWorkout deletes a workout with nothing completed. Its plan can still be saved.
     const finished = getWorkout(db, id);
-    if (!finished) {
+    if (!finished && draft.exercises.length === 0) {
       goBack();
       return;
     }
-    void useAccount.getState().syncNow(db);
-    setSummary({ workoutId: id, name: finished.name });
+    if (finished) void useAccount.getState().syncNow(db);
+    setSummary({ draft });
     setSummaryOpen(true);
+    if (!finished) return;
     // Fire and forget: closing the summary never waits for the coach.
     if (useAccount.getState().status === 'signedIn') {
       void requestCoachNote(db, id, serverTransport, localDay(Date.now())).then(setCoachNote);
     }
+  };
+
+  const saveAsRoutineNow = () => {
+    try {
+      saveRoutine(db, routineDraft(workout, workout.name));
+    } catch (e) {
+      setMenu({ title: 'COULD NOT SAVE', message: e instanceof Error ? e.message : 'unknown error', actions: [] });
+      return;
+    }
+    setMenu({ title: 'ROUTINE SAVED', message: `"${workout.name.trim() || 'Routine'}" is in your routines.`, cancelLabel: 'OK', actions: [] });
   };
 
   const discard = () => {
@@ -415,6 +428,7 @@ export function WorkoutScreen({ onPressField, onSetCompleted }: WorkoutScreenPro
             onPress={() => router.push('/exercises?mode=pick&target=workout')}
             testID="add-exercise"
           />
+          <GlossButton label="Save as routine" variant="ghost" onPress={saveAsRoutineNow} testID="workout-save-routine" />
           <GlossButton label="Discard" variant="ghost" onPress={discard} testID="workout-discard" />
         </View>
       </ScrollView>

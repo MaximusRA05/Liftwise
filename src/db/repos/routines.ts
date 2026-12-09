@@ -4,6 +4,7 @@ import type { SetType, SetValues } from '../../domain/types';
 import type { Db } from '../client';
 import { routineExercises, routines, routineSets, workoutExercises, workouts, workoutSets } from '../schema';
 import { getExercise, type Exercise } from './exercises';
+import type { Workout } from './workouts';
 
 export interface RoutineExercise {
   id: string;
@@ -226,4 +227,30 @@ export function routineFromWorkout(db: Db, workoutId: string, name: string): Rou
       }),
     });
   });
+}
+
+/**
+ * A routine draft from a workout as it stands (pure, nothing written). Every exercise and every
+ * set is kept, logged or not, so it captures the plan. Taken before finishWorkout drops unlogged
+ * sets, and saved with saveRoutine.
+ */
+export function routineDraft(w: Workout, name: string): Omit<Routine, 'id' | 'position'> {
+  return {
+    name: name.trim() || 'Routine',
+    exercises: w.exercises.map((we) => ({
+      id: we.id,
+      exercise: we.exercise,
+      position: we.position,
+      supersetGroup: we.supersetGroup,
+      restSec: we.restSec,
+      targets: we.sets.map((s) => ({
+        setType: s.setType,
+        kg: s.kg,
+        reps: s.reps,
+        rpe: null,
+        durationSec: s.durationSec,
+        distanceM: s.distanceM,
+      })),
+    })),
+  };
 }
