@@ -10,6 +10,7 @@ import {
   getRoutine,
   listRoutines,
   reorderRoutines,
+  routineDraft,
   routineFromWorkout,
   saveRoutine,
   type Routine,
@@ -17,6 +18,7 @@ import {
 } from './routines';
 import {
   addExercise,
+  addSet,
   completeSet,
   finishWorkout,
   getActiveWorkout,
@@ -154,6 +156,28 @@ describe('routine repository', () => {
     const routine = routineFromWorkout(db, w.id, 'Grouped');
     expect(routine.exercises[0]).toMatchObject({ supersetGroup: 'A', restSec: 75 });
     expect(routine.exercises[1]).toMatchObject({ supersetGroup: 'A', restSec: null });
+  });
+
+  test('routineDraft keeps every exercise and set, logged or not, and saves as a routine', () => {
+    const db = freshDb();
+    const w = startWorkout(db, { name: 'Plan' }, 1000);
+    const bench = addExercise(db, w.id, BENCH);
+    updateSet(db, bench.sets[0].id, { kg: 80, reps: 8 });
+    addSet(db, bench.id);
+    const dip = addExercise(db, w.id, DIP);
+    removeSet(db, dip.sets[0].id);
+
+    // Taken before finish; finishing with nothing logged deletes the workout.
+    const draft = routineDraft(getActiveWorkout(db)!, '  ');
+    finishWorkout(db, w.id, 2000);
+    expect(getWorkout(db, w.id)).toBeNull();
+
+    const saved = getRoutine(db, saveRoutine(db, draft).id)!;
+    expect(saved.name).toBe('Routine');
+    expect(saved.exercises.map((e) => e.exercise.id)).toEqual([BENCH, DIP]);
+    expect(saved.exercises[0].targets).toHaveLength(2);
+    expect(saved.exercises[0].targets[0]).toMatchObject({ kg: 80, reps: 8 });
+    expect(saved.exercises[1].targets).toEqual([]);
   });
 
   test('list is in position order and reorder changes it', () => {
