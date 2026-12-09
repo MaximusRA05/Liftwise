@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Liftwise · delete sets and routines</title>
+<style>
+:root{--bg:#0c0c0e;--text:#ededf0;--dim:rgba(237,237,240,.5);--glass:rgba(255,255,255,.05);--gb:rgba(255,255,255,.10);
+  --done:rgba(255,255,255,.04);--line:rgba(255,255,255,.22);--sheet:rgba(18,18,22,.92);--ink:#0c0c0e;
+  --metal:linear-gradient(180deg,#f2f2f4 0%,#c4c4ca 35%,#8e8e96 52%,#9c9ca3 60%,#c9c9ce 80%,#e4e4e8 100%);
+  --ease:cubic-bezier(.3,.7,.2,1);--ms:300ms}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none}
+body{margin:0;background:var(--bg);color:var(--text);font:12.5px/1.45 Inter,system-ui,sans-serif;padding:28px;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:24px 24px}
+h1{font:800 44px/.86 "Barlow Condensed","Arial Narrow",Impact,sans-serif;text-transform:uppercase;margin:0 0 10px;
+  background:linear-gradient(180deg,#fff,#d4d4da 45%,#7c7c86 60%,#e6e6ea);-webkit-background-clip:text;color:transparent}
+h2.sec{font:700 20px "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;margin:34px 0 6px;letter-spacing:.5px}
+.sub{color:var(--dim);max-width:880px;margin:0 0 6px}
+.mono{font:500 10px ui-monospace,"JetBrains Mono",Consolas,monospace;letter-spacing:.5px;text-transform:uppercase;color:var(--dim)}
+.row{display:flex;gap:24px;flex-wrap:wrap;margin-top:14px}
+.phone{width:340px;border:1px solid var(--gb);border-radius:28px;padding:16px 16px 20px;position:relative;overflow:hidden;
+  background:radial-gradient(circle at 100% 0,rgba(143,163,200,.16),transparent 55%),#0e0e11}
+.phone h3{font:700 16px "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;margin:0 0 2px;letter-spacing:.5px}
+.why{color:var(--dim);font-size:11.5px;margin:0 0 12px;min-height:52px}
+.reset{position:absolute;right:14px;top:14px;cursor:pointer}
+.glass{background:var(--glass);border:1px solid var(--gb);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);border-radius:18px}
+.ex{padding:12px}
+.exname{font:700 18px "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.edit{font:500 10px ui-monospace,Consolas,monospace;letter-spacing:.5px;color:var(--dim);cursor:pointer;border:1px solid var(--gb);border-radius:999px;padding:3px 10px}
+.edit.on{background:var(--metal);color:var(--ink);border-color:transparent}
+/* set rows */
+.wrap{position:relative;overflow:hidden;border-radius:12px;margin-bottom:6px;transition:height var(--ms) var(--ease),margin var(--ms) var(--ease),opacity var(--ms) var(--ease)}
+.set{position:relative;display:grid;grid-template-columns:24px 1fr 1fr 22px;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;
+  background:#141418;border:1px solid var(--gb);touch-action:pan-y;cursor:grab;will-change:transform;z-index:1}
+.set.done{background:linear-gradient(var(--done),var(--done)),#141418}
+.set .n{font:500 11px ui-monospace,Consolas,monospace;color:var(--dim)}
+.set b{font-variant-numeric:tabular-nums;font-weight:600}
+.chk{width:22px;height:22px;border-radius:7px;border:1px solid var(--line)}
+.done .chk{background:var(--metal);border:0}
+.under{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:center;padding-right:14px;border-radius:12px;
+  background:var(--glass);border:1px solid var(--gb)}
+.delpill{font:600 11px ui-monospace,Consolas,monospace;letter-spacing:.5px;padding:6px 12px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--line);color:var(--text);transition:transform 150ms var(--ease),background 150ms}
+.delpill.armed{background:var(--metal);color:var(--ink);border-color:transparent;transform:scale(1.06)}
+.minus{position:absolute;left:-30px;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:50%;border:1px solid var(--line);
+  display:grid;place-items:center;cursor:pointer;transition:left var(--ms) var(--ease);z-index:2;font:600 14px/1 Inter,sans-serif}
+.editing .minus{left:10px}
+.editing .set{transform:translateX(30px);transition:transform var(--ms) var(--ease)}
+.collapse{height:0!important;margin-bottom:0!important;opacity:0}
+.thin .set{transform:translateX(-110%) scaleY(.6)!important;transition:transform 240ms var(--ease)!important}
+/* toast */
+.toast{position:absolute;left:16px;right:16px;bottom:16px;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;
+  border-radius:999px;background:var(--sheet);border:1px solid var(--gb);transform:translateY(80px) scale(1.06,.6);opacity:0;
+  transition:transform var(--ms) var(--ease),opacity var(--ms) var(--ease);z-index:5}
+.toast.on{transform:none;opacity:1}
+.toast .undo{font:600 11px ui-monospace,Consolas,monospace;color:var(--text);cursor:pointer;letter-spacing:.5px}
+.toast .bar{position:absolute;left:18px;right:18px;bottom:3px;height:1px;background:var(--line);transform-origin:left}
+/* routines */
+.card{padding:14px;margin-bottom:10px;position:relative;z-index:1;touch-action:pan-y;cursor:grab;will-change:transform;background:#141418}
+.card .t{font:700 22px "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}
+.card .m{color:var(--dim);font-size:11.5px}
+.cwrap{position:relative;border-radius:18px;margin-bottom:10px;transition:height var(--ms) var(--ease),margin var(--ms) var(--ease),opacity var(--ms) var(--ease)}
+.cwrap .card{margin:0}
+.cwrap .under{border-radius:18px}
+.lift{transform:scale(1.03)!important;transition:transform 200ms var(--ease)!important;border-color:var(--line)}
+/* sheet */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity var(--ms) var(--ease);z-index:6}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;padding:10px 16px 18px;border-radius:28px 28px 0 0;background:var(--sheet);border-top:1px solid var(--gb);
+  transform:translateY(105%);transition:transform var(--ms) var(--ease);z-index:7}
+.sheet.on{transform:none}
+.handle{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.sheet .title{font:700 18px "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;margin-bottom:4px}
+.sheet .msg{color:var(--dim);margin-bottom:12px}
+.act{display:block;width:100%;text-align:left;padding:12px 14px;margin-bottom:6px;border-radius:14px;background:var(--glass);border:1px solid var(--gb);color:var(--text);font:500 13px Inter,sans-serif;cursor:pointer}
+.act.primary{background:var(--metal);color:var(--ink);border:0;text-align:center;font-weight:700}
+.act.ghost{background:none;text-align:center;color:var(--dim)}
+.hint{text-align:center;margin-top:10px}
+</style></head><body>
+<h1>Delete</h1>
+<p class="sub">Three ways each to delete a set and a routine. Everything is interactive: drag with the mouse, tap the controls, and use ↺ to reset a phone. There's no red anywhere: deleting uses dim text, chrome to arm it, and a confirm or undo step. Motion uses the liquid curve, 300 ms or less, with no bounce.</p>
+
+<h2 class="sec">Sets · live workout and routine editor</h2>
+<div class="row" id="sets"></div>
+
+<h2 class="sec">Routines · Train tab</h2>
+<div class="row" id="routines"></div>
+
+<script>
+const SETS=[{kg:60,r:10,d:1},{kg:80,r:8,d:1},{kg:100,r:5,d:0},{kg:100,r:5,d:0}];
+const ROUTINES=[{t:'Push A',m:'5 exercises · 18 sets'},{t:'Pull A',m:'6 exercises · 20 sets'},{t:'Legs',m:'5 exercises · 17 sets'}];
+const SET_V=[
+ {id:'reveal',name:'A · Swipe to reveal',why:'Swipe a row left and a glass DELETE pill shows underneath. Tap the pill to delete. A short swipe snaps back. Two steps, so it is never an accident.'},
+ {id:'full',name:'B · Full swipe + undo',why:'Swipe a row past half its width and the pill arms in chrome. Let go and the row thins, slides off and collapses, then UNDO shows for 4 s. Fastest between sets.'},
+ {id:'edit',name:'C · Edit mode',why:'Tap EDIT on the exercise and a − appears beside each set. Tap one to delete. No hidden gestures. Tap DONE to leave edit mode.'},
+];
+const R_V=[
+ {id:'reveal',name:'A · Swipe + confirm',why:'Swipe a card left to show DELETE. Tapping it opens the same confirm sheet the editor uses, then the card collapses and the cards below glide up.'},
+ {id:'press',name:'B · Long-press menu',why:'Hold a card: it lifts slightly and a sheet offers Edit, Duplicate and Delete. Delete asks for confirmation. Matches the long-press menus in the live workout.'},
+ {id:'full',name:'C · Full swipe + undo',why:'Swipe past half and let go: the card slides off, the others glide up, and an UNDO pill holds the routine for 5 s. No confirm sheet.'},
+];
+const $=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild};
+
+function phone(v,host,build){
+  const p=$(`<div class="phone"><span class="reset mono" title="reset">↺ RESET</span><h3>${v.name}</h3><p class="why">${v.why}</p><div class="body"></div></div>`);
+  host.appendChild(p);
+  const run=()=>{p.querySelector('.body').innerHTML='';p.querySelectorAll('.toast,.scrim,.sheet').forEach(e=>e.remove());build(p,p.querySelector('.body'),v.id)};
+  p.querySelector('.reset').onclick=run;run();
+}
+function collapse(w,after){
+  w.style.height=w.offsetHeight+'px';w.offsetHeight;w.classList.add('collapse');
+  setTimeout(()=>{after&&after();},300);
+}
+function toast(p,label,onUndo,ms){
+  p.querySelectorAll('.toast').forEach(e=>e.remove());
+  const t=$(`<div class="toast"><span class="mono" style="color:var(--text)">${label}</span><span class="undo">UNDO</span><div class="bar"></div></div>`);
+  p.appendChild(t);requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('on')));
+  const bar=t.querySelector('.bar');bar.animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:ms,easing:'linear',fill:'forwards'});
+  const close=()=>{t.classList.remove('on');setTimeout(()=>t.remove(),300)};
+  const timer=setTimeout(close,ms);
+  t.querySelector('.undo').onclick=()=>{clearTimeout(timer);close();onUndo()};
+}
+// generic horizontal drag on el; returns cleanup
+function swipe(el,{max,onMove,onEnd}){
+  let x0=null,dx=0;
+  el.addEventListener('pointerdown',e=>{x0=e.clientX;dx=0;el.setPointerCapture(e.pointerId);el.style.transition='none'});
+  el.addEventListener('pointermove',e=>{if(x0===null)return;dx=Math.min(0,e.clientX-x0);if(max)dx=Math.max(-max*1.25,dx);el.style.transform=`translateX(${dx}px)`;onMove&&onMove(dx)});
+  const up=()=>{if(x0===null)return;x0=null;el.style.transition=`transform var(--ms) var(--ease)`;onEnd(dx)};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+}
+
+function buildSets(p,body,kind){
+  const ex=$(`<div class="glass ex"><div class="exname">Bench press ${kind==='edit'?'<span class="edit">EDIT</span>':''}</div><div class="list"></div><div class="mono hint">${kind==='edit'?'TAP EDIT':'DRAG A ROW LEFT'}</div></div>`);
+  body.appendChild(ex);const list=ex.querySelector('.list');
+  const render=(items)=>{list.innerHTML='';items.forEach((s,i)=>list.appendChild(row(s,i)))};
+  let items=SETS.map(s=>({...s}));
+  function row(s,i){
+    const w=$(`<div class="wrap"><div class="under"><span class="delpill">DELETE</span></div><span class="minus">−</span>
+      <div class="set ${s.d?'done':''}"><span class="n">${i+1}</span><span><b>${s.kg}</b> <span class="mono">KG</span></span><span><b>${s.r}</b> <span class="mono">REPS</span></span><span class="chk"></span></div></div>`);
+    const set=w.querySelector('.set'),pill=w.querySelector('.delpill');
+    const remove=(fx)=>{
+      const idx=items.indexOf(s);
+      if(fx==='thin'){w.classList.add('thin');setTimeout(()=>collapse(w,()=>{items.splice(items.indexOf(s),1);render(items)}),220)}
+      else collapse(w,()=>{items.splice(items.indexOf(s),1);render(items)});
+      if(kind==='full')toast(p,`SET ${idx+1} DELETED`,()=>{items.splice(idx,0,s);render(items);const nw=list.children[idx];nw.animate([{transform:'translateY(26px) scale(1.5,.5)',opacity:0},{transform:'scale(.94,1.08)',offset:.6},{transform:'none',opacity:1}],{duration:300,easing:'cubic-bezier(.3,.7,.2,1)'})},4000);
+    };
+    if(kind==='reveal'){
+      w.querySelector('.minus').remove();
+      swipe(set,{max:96,onEnd:(dx)=>{set.style.transform=dx<-48?'translateX(-96px)':'none'}});
+      pill.onclick=()=>remove();
+    }else if(kind==='full'){
+      w.querySelector('.minus').remove();
+      swipe(set,{onMove:(dx)=>pill.classList.toggle('armed',dx<-w.offsetWidth*.5),onEnd:(dx)=>{if(dx<-w.offsetWidth*.5)remove('thin');else set.style.transform='none'}});
+    }else{
+      w.querySelector('.under').remove();set.style.cursor='default';
+      w.querySelector('.minus').onclick=()=>remove();
+    }
+    return w;
+  }
+  render(items);
+  if(kind==='edit'){const b=ex.querySelector('.edit');b.onclick=()=>{const on=ex.classList.toggle('editing');b.classList.toggle('on',on);b.textContent=on?'DONE':'EDIT'}}
+}
+
+function buildRoutines(p,body,kind){
+  body.insertAdjacentHTML('beforeend','<div class="mono" style="margin:0 2px 8px">ROUTINES</div><div class="list"></div><div class="mono hint">'+(kind==='press'?'HOLD A CARD':'DRAG A CARD LEFT')+'</div>');
+  const list=body.querySelector('.list');let items=ROUTINES.map(r=>({...r}));
+  const scrim=$('<div class="scrim"></div>'),sheet=$('<div class="sheet"><div class="handle"></div><div class="content"></div></div>');
+  p.append(scrim,sheet);
+  const openSheet=(html,wire)=>{sheet.querySelector('.content').innerHTML=html;wire(sheet);scrim.classList.add('on');sheet.classList.add('on')};
+  const closeSheet=()=>{scrim.classList.remove('on');sheet.classList.remove('on');list.querySelectorAll('.lift').forEach(c=>c.classList.remove('lift'))};
+  scrim.onclick=closeSheet;
+  const render=()=>{list.innerHTML='';items.forEach(r=>list.appendChild(card(r)))};
+  function confirm(r,w,card){
+    openSheet(`<div class="title">Delete ${r.t}?</div><div class="msg">The routine is removed from Train. Workouts started from it keep their sets.</div>
+      <button class="act primary" data-a="del">Delete</button><button class="act ghost" data-a="keep">Keep</button>`,
+      s=>{s.querySelector('[data-a=del]').onclick=()=>{closeSheet();collapse(w,()=>{items.splice(items.indexOf(r),1);render()})};
+          s.querySelector('[data-a=keep]').onclick=()=>{closeSheet();card.style.transform='none'}});
+  }
+  function card(r){
+    const w=$(`<div class="cwrap"><div class="under"><span class="delpill">DELETE</span></div><div class="glass card"><div class="t">${r.t}</div><div class="m">${r.m}</div></div></div>`);
+    const c=w.querySelector('.card'),pill=w.querySelector('.delpill');
+    if(kind==='reveal'){
+      swipe(c,{max:100,onEnd:dx=>{c.style.transform=dx<-50?'translateX(-100px)':'none'}});
+      pill.onclick=()=>confirm(r,w,c);
+    }else if(kind==='full'){
+      swipe(c,{onMove:dx=>pill.classList.toggle('armed',dx<-w.offsetWidth*.5),onEnd:dx=>{
+        if(dx<-w.offsetWidth*.5){const idx=items.indexOf(r);w.classList.add('thin');c.style.transform='translateX(-110%) scaleY(.6)';
+          setTimeout(()=>collapse(w,()=>{items.splice(items.indexOf(r),1);render()}),220);
+          toast(p,`${r.t.toUpperCase()} DELETED`,()=>{items.splice(idx,0,r);render();list.children[idx].animate([{transform:'translateY(26px) scale(1.5,.5)',opacity:0},{transform:'scale(.94,1.08)',offset:.6},{transform:'none',opacity:1}],{duration:300,easing:'cubic-bezier(.3,.7,.2,1)'})},5000)}
+        else c.style.transform='none'}});
+    }else{
+      w.querySelector('.under').remove();let t;
+      c.addEventListener('pointerdown',()=>{t=setTimeout(()=>{c.classList.add('lift');
+        openSheet(`<div class="title">${r.t}</div><button class="act">Edit</button><button class="act">Duplicate</button><button class="act" data-a="del">Delete</button>`,
+          s=>{s.querySelectorAll('.act:not([data-a])').forEach(b=>b.onclick=closeSheet);
+              s.querySelector('[data-a=del]').onclick=()=>{sheet.classList.remove('on');setTimeout(()=>confirm(r,w,c),200)}})},450)});
+      ['pointerup','pointerleave','pointercancel'].forEach(ev=>c.addEventListener(ev,()=>clearTimeout(t)));
+    }
+    return w;
+  }
+  render();
+}
+SET_V.forEach(v=>phone(v,document.getElementById('sets'),buildSets));
+R_V.forEach(v=>phone(v,document.getElementById('routines'),buildRoutines));
+</script>
+</body></html>

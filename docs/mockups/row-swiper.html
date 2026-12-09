@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>In-row vertical swipers</title>
+<style>
+:root{--bg:#0b0c0e;--card:#141619;--line:#262a2f;--text:#eceef0;--dim:#6f767d;--signal:#ff3b30;--ok:#c9d1d8}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:24px}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--dim);margin:0 0 22px;max-width:900px}
+.row{display:flex;gap:26px;flex-wrap:wrap}
+.phone{width:380px;background:#0f1113;border:1px solid var(--line);border-radius:28px;padding:16px 14px 22px}
+.phone h2{font-size:13px;margin:0 0 2px}.why{color:var(--dim);font-size:11px;margin:0 0 14px;min-height:44px}
+.ex{border:1px solid var(--line);border-radius:20px;padding:14px 12px 12px;background:var(--card)}
+.ex h3{font:800 20px/1 "Arial Narrow",Impact,sans-serif;margin:0 4px 12px;letter-spacing:.3px}
+.cols,.set{display:grid;grid-template-columns:34px 70px 1fr 1fr 34px;align-items:center;gap:4px}
+.cols{font-size:10px;letter-spacing:2px;color:var(--dim);padding:0 8px 6px}
+.cols span:nth-child(3),.cols span:nth-child(4){text-align:center}
+.set{border:1px solid var(--line);border-radius:14px;padding:0 8px;height:52px;margin-bottom:6px;position:relative;transition:background .3s}
+.set.done{background:#1a1d20}
+.set .n{color:var(--dim)}.set .prev{color:var(--dim);font-size:11px}
+.chk{width:26px;height:26px;border:1px solid #3a4047;border-radius:8px;display:grid;place-items:center;cursor:pointer;justify-self:end}
+.set.done .chk{background:var(--ok);border-color:var(--ok);color:#111}
+.val{text-align:center;font-size:17px;font-weight:600}
+.set.done .val{color:var(--ok)}
+.cell{position:relative;height:52px;overflow:visible;touch-action:none;cursor:ns-resize;display:flex;align-items:center;justify-content:center}
+.cell .hintArrow{position:absolute;right:4px;font-size:8px;color:var(--dim);line-height:9px;opacity:.7}
+/* A wheel */
+.wheel{position:absolute;inset:0;perspective:260px}
+.wheel .it{position:absolute;left:0;right:0;top:50%;height:26px;margin-top:-13px;text-align:center;font-size:17px;font-weight:600;line-height:26px;will-change:transform,opacity}
+.cell.live{z-index:5}
+.cell.live::before{content:"";position:absolute;left:2px;right:2px;top:-30px;bottom:-30px;border-radius:12px;background:#1c2024;border:1px solid #3a4047;box-shadow:0 10px 30px #000a}
+.cell::after{content:"";position:absolute;left:12px;right:12px;bottom:9px;height:2px;border-radius:2px;background:var(--signal);transform:scaleX(0);transition:transform .25s}
+.cell.edit::after{transform:scaleX(1)}
+/* B odometer */
+.odo{display:flex;height:26px;overflow:hidden;font-size:17px;font-weight:600}
+.odo .col{display:flex;flex-direction:column;transition:transform .35s cubic-bezier(.2,1.3,.4,1)}
+.odo .col span{height:26px;line-height:26px;text-align:center}
+.odo .dot{width:5px;text-align:center;line-height:26px}
+.ghost{position:absolute;left:0;right:0;text-align:center;font-size:12px;color:var(--dim);transition:opacity .2s,transform .2s;opacity:0}
+.cell.live .ghost{opacity:.8}
+.ghost.up{top:-6px;transform:translateY(-6px)}.ghost.dn{bottom:-6px;transform:translateY(6px)}
+.cell.live .ghost.up{transform:translateY(0)}.cell.live .ghost.dn{transform:translateY(0)}
+/* C ruler */
+.ruler{position:absolute;left:50%;width:76px;margin-left:-38px;top:-80px;height:212px;border-radius:14px;background:#1c2024;border:1px solid #3a4047;overflow:hidden;opacity:0;transform:scaleY(.25);transition:opacity .18s,transform .28s cubic-bezier(.2,1.3,.4,1);pointer-events:none;box-shadow:0 14px 40px #000c}
+.cell.live .ruler{opacity:1;transform:scaleY(1)}
+.ruler canvas{width:76px;height:212px;display:block}
+.toast{height:16px;color:var(--dim);font-size:10px;letter-spacing:2px;text-align:center;margin-top:8px}
+</style></head><body>
+<h1>Next-set swipers in the workout row</h1>
+<p class="sub">Tick set 1 ✓. Then <b>swipe up / down on KG or REPS of the next set</b> right in the list (no sheet). Fast swipes move more. Up = heavier / more.</p>
+<div class="row" id="row"></div>
+<script>
+const V=[
+ {id:'wheel',name:'A · Picker wheel',why:'Touching the cell lifts a small 3D wheel out of the row: neighbours curve away above and below, the value snaps with a click.'},
+ {id:'odo',name:'B · Rolling digits',why:'The cell stays flat. Each digit rolls like an odometer with a little overshoot; faint next/previous values peek above and below while you drag.'},
+ {id:'ruler',name:'C · Pop-out ruler',why:'Pressing the cell springs a vertical mini ruler out of it. Ticks slide under a red line; release and it tucks back into the cell.'},
+];
+V.forEach(build);
+function build(v){
+  const el=document.createElement('div');el.className='phone';
+  el.innerHTML=`<h2>${v.name}</h2><p class="why">${v.why}</p><div class="ex"><h3>BARBELL BENCH PRESS</h3>
+  <div class="cols"><span>SET</span><span>PREV</span><span>KG</span><span>REPS</span><span></span></div><div class="sets"></div></div><div class="toast"></div>`;
+  document.getElementById('row').appendChild(el);
+  const sets=[{kg:100,reps:8,done:false,prev:'100×8'},{kg:100,reps:8,done:false,prev:'102.5×6'},{kg:100,reps:8,done:false,prev:'102.5×5'}];
+  const box=el.querySelector('.sets'),toast=el.querySelector('.toast');
+  const F={kg:{step:2.5,dec:1},reps:{step:1,dec:0}};
+  const fmt=(f,x)=>(+x.toFixed(2)).toString();
+  function render(){
+    box.innerHTML='';
+    sets.forEach((s,i)=>{
+      const r=document.createElement('div');r.className='set'+(s.done?' done':'');
+      const editable=!s.done&&(i===0||sets[i-1].done);
+      r.innerHTML=`<span class="n">${i+1}</span><span class="prev">${s.prev}</span>`;
+      ['kg','reps'].forEach(k=>{
+        if(editable)r.appendChild(mkCell(s,k));
+        else{const d=document.createElement('div');d.className='val';d.textContent=fmt(F[k],s[k]);r.appendChild(d);}
+      });
+      const c=document.createElement('div');c.className='chk';c.textContent=s.done?'✓':'';
+      c.onclick=()=>{s.done=!s.done;if(s.done&&sets[i+1]&&!sets[i+1].done){sets[i+1].kg=s.kg;sets[i+1].reps=s.reps;}
+        toast.textContent=s.done&&sets[i+1]?`SET ${i+2} READY · SWIPE KG / REPS`:'';render();};
+      r.appendChild(c);box.appendChild(r);
+    });
+  }
+  function mkCell(s,k){
+    const f=F[k],c=document.createElement('div');c.className='cell edit';
+    let base=s[k],drag=null,offset=0,vel=0,lastY=0,lastT=0;
+    const ar=document.createElement('div');ar.className='hintArrow';ar.innerHTML='▲<br>▼';
+    if(v.id==='wheel'){
+      const w=document.createElement('div');w.className='wheel';c.appendChild(w);
+      const items=[];for(let j=-3;j<=3;j++){const it=document.createElement('div');it.className='it';w.appendChild(it);items.push(it);}
+      c._paint=()=>{const cur=s[k];const frac=offset;
+        items.forEach((it,j0)=>{const j=j0-3;const val=cur+j*f.step;const d=j+frac;
+          const a=d*-28;it.textContent=val<0?'':fmt(f,val);
+          it.style.transform=`rotateX(${a}deg) translateZ(40px) translateY(${0}px)`;it.style.transformOrigin='50% 50% -40px';
+          const vis=c.classList.contains('live')?Math.max(0,1-Math.abs(d)*.32):(j===0?1:0);
+          it.style.opacity=vis;it.style.color=Math.abs(d)<.5?'var(--text)':'var(--dim)';});};
+    }else if(v.id==='odo'){
+      const g1=document.createElement('div');g1.className='ghost up';const g2=document.createElement('div');g2.className='ghost dn';
+      const o=document.createElement('div');o.className='odo';c.append(g1,o,g2);
+      c._paint=()=>{const t=fmt(f,s[k]);if(o.dataset.len!=t.length){o.innerHTML='';[...t].forEach(ch=>{if(ch==='.'){const d=document.createElement('span');d.className='dot';d.textContent='.';o.appendChild(d);}else{const col=document.createElement('div');col.className='col';col.innerHTML=[...'0123456789'].map(n=>`<span>${n}</span>`).join('');o.appendChild(col);}});o.dataset.len=t.length;}
+        let ci=0;[...t].forEach(ch=>{const node=o.children[ci++];if(ch!=='.')node.style.transform=`translateY(${-26*+ch}px)`;});
+        g1.textContent=fmt(f,s[k]+f.step);g2.textContent=s[k]-f.step>=0?fmt(f,s[k]-f.step):'';};
+    }else{
+      const lab=document.createElement('div');lab.className='val';const rl=document.createElement('div');rl.className='ruler';const cv=document.createElement('canvas');cv.width=152;cv.height=424;rl.appendChild(cv);c.append(rl,lab);
+      const g=cv.getContext('2d');g.scale(2,2);
+      c._paint=()=>{lab.textContent=fmt(f,s[k]);g.clearRect(0,0,76,212);const cy=106,px=12;
+        for(let j=-12;j<=12;j++){const val=s[k]+j*f.step;if(val<0)continue;const y=cy-(j+offset)*px;const maj=Math.abs(val/(f.step*4)-Math.round(val/(f.step*4)))<1e-6;
+          g.strokeStyle=`rgba(236,238,240,${maj?.9:.35})`;g.lineWidth=maj?1.5:1;g.beginPath();g.moveTo(maj?8:16,y);g.lineTo(28,y);g.stroke();
+          if(maj){g.fillStyle=`rgba(236,238,240,${Math.max(.15,1-Math.abs(j+offset)/7)})`;g.font='600 11px ui-monospace';g.fillText(fmt(f,val),34,y+4);}}
+        g.strokeStyle='#ff3b30';g.lineWidth=2;g.beginPath();g.moveTo(4,cy);g.lineTo(72,cy);g.stroke();
+        const gr=g.createLinearGradient(0,0,0,212);gr.addColorStop(0,'#1c2024');gr.addColorStop(.25,'rgba(28,32,36,0)');gr.addColorStop(.75,'rgba(28,32,36,0)');gr.addColorStop(1,'#1c2024');g.fillStyle=gr;g.fillRect(0,0,76,212);};
+    }
+    c.appendChild(ar);
+    const PX=v.id==='ruler'?12:26;
+    c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);drag={y:e.clientY,v:s[k]};lastY=e.clientY;lastT=performance.now();vel=0;c.classList.add('live');c._paint();};
+    c.onpointermove=e=>{if(!drag)return;const now=performance.now();vel=(e.clientY-lastY)/Math.max(1,now-lastT);lastY=e.clientY;lastT=now;
+      const accel=1+Math.min(3,Math.abs(vel)*2); const dy=(drag.y-e.clientY);
+      const steps=dy/PX*accel;const n=Math.max(0,drag.v+Math.trunc(steps)*f.step);
+      if(n!==s[k]){s[k]=+n.toFixed(2);if(navigator.vibrate)navigator.vibrate(4);}
+      offset=-(steps-Math.trunc(steps))*.9;c._paint();};
+    const end=()=>{if(!drag)return;drag=null;const anim=()=>{offset*=.7;c._paint();if(Math.abs(offset)>.01)requestAnimationFrame(anim);else{offset=0;c.classList.remove('live');c._paint();}};anim();};
+    c.onpointerup=end;c.onpointercancel=end;
+    c._paint();return c;
+  }
+  render();
+}
+</script></body></html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liftwise dial: kg readout + motion</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0c0c0e; --text:#ededf0; --dim:#8a8a93; --accent:#c9ccd6; --glow:#8fa3c8; --signal:#ff3b30; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#050506; color:var(--text); font-family:Inter, sans-serif; display:flex; gap:32px; justify-content:center; align-items:flex-start; padding:32px 16px; flex-wrap:wrap; }
+  .notes { max-width:320px; font-size:14px; line-height:1.5; color:var(--dim); }
+  .notes h2 { font-family:'Barlow Condensed'; font-weight:800; text-transform:uppercase; color:var(--text); font-size:28px; margin-bottom:12px; }
+  .notes li { margin:0 0 8px 16px; }
+  .notes b { color:var(--text); }
+
+  .phone { width:390px; height:760px; border-radius:44px; background:var(--bg); position:relative; overflow:hidden; box-shadow:0 0 0 10px #1a1a1e, 0 30px 80px #000; }
+  .glow { position:absolute; width:340px; height:340px; right:-120px; top:-120px; background:var(--glow); opacity:.22; filter:blur(90px); border-radius:50%; }
+  .grid { position:absolute; inset:0; background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px); background-size:24px 24px; mask-image:linear-gradient(#000,transparent 45%); }
+
+  .sheet { position:absolute; left:0; right:0; bottom:0; padding:24px 16px 32px; border-radius:28px 28px 0 0; background:#ffffff0d; border-top:1px solid #ffffff1f; backdrop-filter:blur(20px); }
+  .hud { font-family:'JetBrains Mono'; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); display:flex; justify-content:space-between; }
+  .hud .rec { color:var(--text); }
+  .title { font-family:'Barlow Condensed'; font-weight:800; font-size:34px; text-transform:uppercase; margin:8px 0 4px; letter-spacing:.01em; }
+  .tabs { display:flex; gap:8px; margin:12px 0 16px; }
+  .tab { font-family:'JetBrains Mono'; font-size:11px; letter-spacing:.12em; padding:8px 14px; border-radius:99px; border:1px solid #ffffff1f; color:var(--dim); }
+  .tab.on { background:linear-gradient(135deg,#fff,#c9ccd6 45%,#7c7c86 70%,#e6e6ea); color:var(--bg); border-color:transparent; }
+
+  /* Big readout: rolling digits + unit chip */
+  .readout { display:flex; align-items:flex-end; gap:12px; height:84px; }
+  .digits { display:flex; font-family:'Barlow Condensed'; font-weight:800; font-size:84px; line-height:84px; height:84px; overflow:hidden; color:#e6e6ea; }
+  .digits span, .dot { background:linear-gradient(180deg,#fff 0%,#d4d4da 40%,#7c7c86 62%,#e6e6ea 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .col { width:.5em; height:84px; overflow:hidden; position:relative; }
+  .col .reel { display:flex; flex-direction:column; transition:transform 300ms cubic-bezier(.3,.7,.2,1); }
+  .col .reel span { height:84px; display:block; text-align:center; }
+  .dot { width:16px; height:84px; text-align:center; }
+  .unit { font-family:'JetBrains Mono'; font-weight:700; font-size:14px; letter-spacing:.16em; color:var(--bg); background:var(--accent); padding:4px 8px; border-radius:6px; margin-bottom:16px; transform-origin:left bottom; }
+  .unit.squash { animation:squash 300ms cubic-bezier(.3,.7,.2,1); }
+  @keyframes squash { 0%{transform:scale(1)} 35%{transform:scale(1.12,.84)} 70%{transform:scale(.97,1.04)} 100%{transform:scale(1)} }
+  .delta { font-family:'JetBrains Mono'; font-size:12px; letter-spacing:.1em; color:var(--dim); margin-bottom:20px; opacity:0; transition:opacity 200ms; }
+  .delta.show { opacity:1; }
+
+  /* Dial */
+  .dialwrap { position:relative; height:200px; margin:8px -16px 0; cursor:grab; touch-action:none; user-select:none; }
+  .dialwrap:active { cursor:grabbing; }
+  svg { display:block; }
+  .lens { position:absolute; left:50%; top:30px; transform:translateX(-50%) scale(.9); opacity:0;
+          font-family:'JetBrains Mono'; font-weight:700; font-size:15px; letter-spacing:.06em; color:var(--text);
+          padding:6px 12px; border-radius:99px; background:#ffffff14; border:1px solid #ffffff33; backdrop-filter:blur(10px);
+          transition:opacity 150ms, transform 300ms cubic-bezier(.3,.7,.2,1); pointer-events:none; white-space:nowrap; }
+  .lens.on { opacity:1; transform:translateX(-50%) scale(1); }
+  .lens small { color:var(--dim); font-size:10px; margin-left:4px; }
+
+  .plates { display:flex; gap:4px; justify-content:center; align-items:center; height:44px; margin-top:4px; }
+  .plates .bar { width:60px; height:6px; border-radius:3px; background:linear-gradient(#e6e6ea,#7c7c86); }
+  .plate { width:10px; border-radius:3px; background:linear-gradient(90deg,#7c7c86,#e6e6ea 50%,#7c7c86); animation:plateIn 300ms cubic-bezier(.3,.7,.2,1); }
+  @keyframes plateIn { from { transform:translateY(-26px) scale(1.5,.5); opacity:0 } 60% { transform:scale(.94,1.08); opacity:1 } to { transform:none } }
+  .platecap { text-align:center; font-family:'JetBrains Mono'; font-size:10px; letter-spacing:.14em; color:var(--dim); margin-top:4px; }
+
+  .steps { display:flex; gap:8px; margin-top:16px; }
+  .steps button { flex:1; font-family:'JetBrains Mono'; font-size:13px; padding:12px; border-radius:99px; border:1px solid #ffffff1f; background:#ffffff08; color:var(--text); cursor:pointer; transition:transform 120ms; }
+  .steps button:active { transform:scale(.94); }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="glow"></div><div class="grid"></div>
+  <div class="sheet">
+    <div class="hud"><span><span style="color:var(--signal)">●</span> <span class="rec">REC 42:17</span></span><span>SET 3 · PREV:[80 × 8]</span></div>
+    <div class="title">Bench press</div>
+    <div class="tabs"><span class="tab on">[KG]</span><span class="tab">[REPS]</span><span class="tab">[RPE]</span></div>
+
+    <div class="readout">
+      <div class="digits" id="digits"></div>
+      <span class="unit" id="unit">KG</span>
+    </div>
+    <div class="delta" id="delta">+0.0 KG VS LAST</div>
+
+    <div class="dialwrap" id="dial">
+      <svg id="svg" width="390" height="200"></svg>
+      <div class="lens" id="lens"></div>
+    </div>
+
+    <div class="plates" id="plates"></div>
+    <div class="platecap" id="platecap"></div>
+
+    <div class="steps"><button data-d="-2.5">−2.5</button><button data-d="-1.25">−1.25</button><button data-d="1.25">+1.25</button><button data-d="2.5">+2.5</button></div>
+  </div>
+</div>
+
+<div class="notes">
+  <h2>What changed</h2>
+  <ul>
+    <li><b>Kg on every major tick</b>: labels say <code>80 KG</code> in larger mono, and grow and brighten as they pass the needle (a lens effect), so the scale reads at a glance.</li>
+    <li><b>Value bubble on the needle</b> while dragging: the exact weight sits right where your thumb looks.</li>
+    <li><b>Rolling digits</b>: each digit rolls like a counter to its new value, with the liquid ease.</li>
+    <li><b>KG chip squashes</b> on each whole-kg crossing; <b>delta vs last session</b> fades in.</li>
+    <li><b>Plates load live</b> under the dial (20 kg bar), each new plate drops in with the liquid appear.</li>
+    <li>Ticks near the needle are taller and brighter; ticks fade toward the edges.</li>
+  </ul>
+  <p style="margin-top:12px">Drag the dial sideways or use the step buttons.</p>
+</div>
+
+<script>
+const R = 300, CY = 330, PX = 14, STEP = 1.25, MIN = 0, MAX = 400, W = 390, CX = W / 2, PREV = 80;
+let value = 80, raw = 80, dragging = false, startX = 0, startVal = 0, lastWhole = 80;
+const svg = document.getElementById('svg'), lens = document.getElementById('lens');
+const NS = 'http://www.w3.org/2000/svg';
+const snap = v => Math.min(MAX, Math.max(MIN, Math.round(v / STEP) * STEP));
+const fmt = v => (Math.round(v * 100) / 100).toString();
+
+function drawDial() {
+  svg.innerHTML = `<defs>
+    <linearGradient id="fl"><stop offset="0" stop-color="#0c0c0e"/><stop offset="1" stop-color="#0c0c0e" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fr"><stop offset="0" stop-color="#0c0c0e" stop-opacity="0"/><stop offset="1" stop-color="#0c0c0e"/></linearGradient></defs>`;
+  const c = Math.round(raw / STEP);
+  for (let i = c - 40; i <= c + 40; i++) {
+    const v = i * STEP; if (v < MIN || v > MAX) continue;
+    const a = ((v - raw) / STEP) * (PX / R), s = Math.sin(a), co = Math.cos(a);
+    const near = Math.max(0, 1 - Math.abs(a) / 0.18);           // 1 at the needle, 0 further out
+    const major = v % 10 === 0, mid = v % 5 === 0;
+    const len = (major ? 26 : mid ? 17 : 9) * (1 + near * 0.35);
+    const op = (major ? .95 : mid ? .6 : .3) * (0.55 + near * 0.45);
+    const l = document.createElementNS(NS, 'line');
+    l.setAttribute('x1', CX + R * s); l.setAttribute('y1', CY - R * co);
+    l.setAttribute('x2', CX + (R - len) * s); l.setAttribute('y2', CY - (R - len) * co);
+    l.setAttribute('stroke', '#ededf0'); l.setAttribute('stroke-opacity', op); l.setAttribute('stroke-width', major ? 1.8 : 1);
+    svg.appendChild(l);
+    if (major) {
+      const r2 = R - 46, t = document.createElementNS(NS, 'text');
+      const size = 11 + near * 7;
+      t.setAttribute('x', CX + r2 * s); t.setAttribute('y', CY - r2 * co);
+      t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-family', 'JetBrains Mono');
+      t.setAttribute('font-weight', near > .5 ? 700 : 500); t.setAttribute('font-size', size);
+      t.setAttribute('fill', '#ededf0'); t.setAttribute('fill-opacity', 0.45 + near * 0.55);
+      t.setAttribute('transform', `rotate(${a * 180 / Math.PI} ${CX + r2 * s} ${CY - r2 * co})`);
+      t.innerHTML = `${v}<tspan font-size="${size * 0.6}" fill-opacity=".7"> KG</tspan>`;
+      svg.appendChild(t);
+    }
+  }
+  svg.insertAdjacentHTML('beforeend', `
+    <rect x="0" y="0" width="${W * .22}" height="200" fill="url(#fl)"/>
+    <rect x="${W - W * .22}" y="0" width="${W * .22}" height="200" fill="url(#fr)"/>
+    <path d="M0 16L0 0L16 0M${W - 16} 0L${W} 0L${W} 16M0 184L0 200L16 200M${W - 16} 200L${W} 200L${W} 184" stroke="#c9ccd6" stroke-opacity=".4" stroke-width="1.5" fill="none"/>
+    <polygon points="${CX - 6},0 ${CX + 6},0 ${CX},12" fill="#ff3b30"/>
+    <line x1="${CX}" y1="12" x2="${CX}" y2="70" stroke="#ff3b30" stroke-width="1.5"/>`);
+}
+
+// Rolling digits
+const digitsEl = document.getElementById('digits');
+function setDigits(v) {
+  const s = v.toFixed(2).replace(/0$/, '').replace(/\.0$/, '');
+  while (digitsEl.children.length > s.length) digitsEl.lastChild.remove();
+  [...s].forEach((ch, k) => {
+    let col = digitsEl.children[k];
+    const isDot = ch === '.';
+    if (!col || col.dataset.dot !== String(isDot)) {
+      const n = document.createElement('div');
+      n.className = isDot ? 'dot' : 'col'; n.dataset.dot = String(isDot);
+      n.innerHTML = isDot ? '.' : `<div class="reel">${'0123456789'.split('').map(d => `<span>${d}</span>`).join('')}</div>`;
+      col ? digitsEl.replaceChild(n, col) : digitsEl.appendChild(n); col = n;
+    }
+    if (!isDot) col.firstChild.style.transform = `translateY(${-84 * Number(ch)}px)`;
+  });
+}
+
+function setPlates(v) {
+  const per = Math.max(0, (v - 20) / 2), kinds = [25, 20, 15, 10, 5, 2.5, 1.25], h = { 25: 44, 20: 40, 15: 34, 10: 28, 5: 22, 2.5: 18, 1.25: 14 };
+  let rest = per; const list = [];
+  for (const k of kinds) while (rest >= k - 1e-9) { list.push(k); rest -= k; }
+  const el = document.getElementById('plates'), key = list.join(',');
+  if (el.dataset.key === key) return;
+  const old = (el.dataset.key || '').split(',').filter(Boolean);
+  el.dataset.key = key;
+  const side = list.map((k, i) => `<div class="plate" style="height:${h[k]}px;${old[i] == k ? 'animation:none' : ''}"></div>`);
+  el.innerHTML = [...side].reverse().join('') + '<div class="bar"></div>' + side.join('');
+  document.getElementById('platecap').textContent = list.length ? `PER SIDE: ${list.join(' + ')}` : 'EMPTY BAR';
+}
+
+function commit(v) {
+  if (v === value) return;
+  value = v; setDigits(v); setPlates(v);
+  const d = v - PREV, dl = document.getElementById('delta');
+  dl.textContent = `${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))} KG VS LAST`; dl.classList.add('show');
+  if (Math.floor(v) !== Math.floor(lastWhole)) {
+    const u = document.getElementById('unit'); u.classList.remove('squash'); void u.offsetWidth; u.classList.add('squash');
+  }
+  lastWhole = v;
+}
+
+function animateTo(target) {
+  const from = raw, t0 = performance.now();
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  (function f(now) {
+    const t = Math.min(1, (now - t0) / 180);
+    raw = from + (target - from) * ease(t); drawDial();
+    if (t < 1 && !dragging) requestAnimationFrame(f);
+  })(t0);
+}
+
+const dial = document.getElementById('dial');
+dial.addEventListener('pointerdown', e => { dragging = true; startX = e.clientX; startVal = value; dial.setPointerCapture(e.pointerId); lens.classList.add('on'); });
+dial.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const dx = e.clientX - startX;
+  raw = Math.min(MAX, Math.max(MIN, startVal - (dx / PX) * STEP));
+  const v = snap(raw); commit(v);
+  lens.innerHTML = `${fmt(v)}<small>KG</small>`;
+  drawDial();
+});
+const end = () => { if (!dragging) return; dragging = false; lens.classList.remove('on'); animateTo(value); };
+dial.addEventListener('pointerup', end); dial.addEventListener('pointercancel', end);
+document.querySelectorAll('.steps button').forEach(b => b.onclick = () => { commit(snap(value + Number(b.dataset.d))); animateTo(value); });
+
+setDigits(value); setPlates(value); drawDial();
+</script>
+</body>
+</html>

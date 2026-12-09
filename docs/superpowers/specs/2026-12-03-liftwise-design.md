@@ -82,6 +82,8 @@ All colors, fonts, radii, the glow and the glass/gloss treatments come from one 
 
 ## 6. The radial dial
 
+> **Status (2026-12-09):** partly superseded. Values are edited with the in-row ruler (`src/components/RulerCell.tsx`). The previous session shows in the row (`formatPrev`). The `PREV`/`STEP` readouts, the change since last time (`+2.5`) and the `REPS →` / `LOG SET` sheet actions below were dropped. The rest of this section is kept as background.
+
 The signature control. Reference: the camera-viewfinder HUD image (arc of ticks, red needle at top center, mono bracket labels). The working prototype is in `titanium-dial.html`.
 
 **As the value input (weight / reps / RPE)**

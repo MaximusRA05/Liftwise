@@ -75,11 +75,11 @@ Tests sit next to the code as `*.test.ts(x)`.
 **Interfaces:**
 - Produces: `npm test` (runs jest), `npm run typecheck` (`tsc --noEmit`), `npx expo start` boots to a blank tabs screen.
 
-- [ ] **Step 1:** Run `npx create-expo-app@latest liftwise-tmp --template default`, move its contents into `C:\projects\Liftwise`, and delete the template's example screens and components. Set `app.json` `name: "Liftwise"`, `slug: "liftwise"`, `scheme: "liftwise"`, `userInterfaceStyle: "dark"`, `android.package: "site.liftwise.app"`, `ios.bundleIdentifier: "site.liftwise.app"`.
-- [ ] **Step 2:** `npx expo install` every runtime package from Tech Stack. `npm i -D jest jest-expo @testing-library/react-native @types/jest better-sqlite3 @types/better-sqlite3 drizzle-kit`. Jest preset `jest-expo`, with `testPathIgnorePatterns` for `/node_modules/` and `/.superpowers/`.
-- [ ] **Step 3:** Write `src/smoke.test.ts` asserting `expect(1 + 1).toBe(2)`. Run `npm test` → PASS.
-- [ ] **Step 4:** Run `npm run typecheck` → no errors. Run `npx expo start --android` (or `--web` as a quick check) → app opens.
-- [ ] **Step 5:** `git init`, then commit `chore: scaffold Liftwise Expo app` (including `docs/`).
+- [x] **Step 1:** Run `npx create-expo-app@latest liftwise-tmp --template default`, move its contents into `C:\projects\Liftwise`, and delete the template's example screens and components. Set `app.json` `name: "Liftwise"`, `slug: "liftwise"`, `scheme: "liftwise"`, `userInterfaceStyle: "dark"`, `android.package: "site.liftwise.app"`, `ios.bundleIdentifier: "site.liftwise.app"`.
+- [x] **Step 2:** `npx expo install` every runtime package from Tech Stack. `npm i -D jest jest-expo @testing-library/react-native @types/jest better-sqlite3 @types/better-sqlite3 drizzle-kit`. Jest preset `jest-expo`, with `testPathIgnorePatterns` for `/node_modules/` and `/.superpowers/`.
+- [x] **Step 3:** Write `src/smoke.test.ts` asserting `expect(1 + 1).toBe(2)`. Run `npm test` → PASS.
+- [x] **Step 4:** Run `npm run typecheck` → no errors. Run `npx expo start --android` (or `--web` as a quick check) → app opens.
+- [x] **Step 5:** `git init`, then commit `chore: scaffold Liftwise Expo app` (including `docs/`).
 
 ---
 
@@ -105,7 +105,7 @@ Tests sit next to the code as `*.test.ts(x)`.
 - Produces (`exerciseTypes.ts`): `TYPE_CONFIG: Record<ExerciseType, { fields: SetField[]; dialTabs: SetField[]; tabLabels: Partial<Record<SetField, string>>; hasVolume: boolean }>`. Tabs exactly as in spec §7: weight_reps `[kg,reps,rpe]` labels `KG/REPS/RPE`; bodyweight `[reps,rpe]`; weighted `[kg,reps,rpe]` with kg label `+KG`; assisted `[kg,reps,rpe]` with kg label `−KG`; duration fields `[durationSec,kg]` with tabs `[durationSec]` labelled `TIME`; distance_time `[distanceM,durationSec]` labelled `DIST/TIME`. `hasVolume` true for weight_reps and weighted_bodyweight only.
 - Produces (`metrics.ts`): `e1rm(kg: number, reps: number): number`, `setVolumeKg(type: ExerciseType, s: SetValues): number` (kg×reps when `hasVolume`, else 0), `pace(s: SetValues): number | null` (sec per meter).
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('lb round-trip is exact for display', () => {
     expect(formatWeight(toKg(225, 'lb'), 'lb')).toBe('225');
@@ -118,10 +118,10 @@ Tests sit next to the code as `*.test.ts(x)`.
   test('no volume for bodyweight', () => expect(setVolumeKg('bodyweight_reps', { ...EMPTY_SET, reps: 10 })).toBe(0));
   test('volume', () => expect(setVolumeKg('weight_reps', { ...EMPTY_SET, kg: 80, reps: 8 })).toBe(640));
   ```
-- [ ] **Step 2:** `npx jest src/domain` → FAIL (modules missing).
-- [ ] **Step 3:** Implement the signatures above.
-- [ ] **Step 4:** `npx jest src/domain` → PASS.
-- [ ] **Step 5:** Commit `feat(domain): types, units, exercise type config, metrics`.
+- [x] **Step 2:** `npx jest src/domain` → FAIL (modules missing).
+- [x] **Step 3:** Implement the signatures above.
+- [x] **Step 4:** `npx jest src/domain` → PASS.
+- [x] **Step 5:** Commit `feat(domain): types, units, exercise type config, metrics`.
 
 ---
 
@@ -145,7 +145,7 @@ Tests sit next to the code as `*.test.ts(x)`.
   Map keys in `repsAtKg` / `leastAssistAtReps` are the value rounded to 3 decimals, as a string. Comparisons use an epsilon of `1e-6` kg, so lb conversion noise never creates a PR. The first ever completed set of an exercise is **not** a PR (bests start empty → return `[]`, but still update bests). Only `normal`, `drop` and `failure` sets count; the caller filters out warm-ups.
   Kinds per type: weight_reps → heaviest, e1rm, repsAtWeight; bodyweight → mostReps; weighted → heaviest, mostReps; assisted → leastAssist (at the same reps), mostReps; duration → longestTime; distance_time → longestDistance, fastestPace.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   const s = (kg: number, reps: number) => ({ ...EMPTY_SET, kg, reps });
   test('first set is not a PR', () => expect(detectPrs('weight_reps', s(80, 8), EMPTY_BESTS)).toEqual([]));
@@ -167,10 +167,10 @@ Tests sit next to the code as `*.test.ts(x)`.
   });
   test('history recompute', () => expect(computePrsForHistory('weight_reps', [s(80, 8), s(85, 8), s(82.5, 8)])[1]).toContain('heaviest'));
   ```
-- [ ] **Step 2:** `npx jest src/domain/records` → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `npx jest src/domain/records` → PASS.
-- [ ] **Step 5:** Commit `feat(domain): PR detection`.
+- [x] **Step 2:** `npx jest src/domain/records` → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `npx jest src/domain/records` → PASS.
+- [x] **Step 5:** Commit `feat(domain): PR detection`.
 
 ---
 
@@ -194,7 +194,7 @@ Tests sit next to the code as `*.test.ts(x)`.
   ```
   Within a group, `nextFocus` moves to the next exercise in the group (by array order) that still has an incomplete set, wrapping round by round. It skips exercises whose sets are all done. Outside a group it moves to the next incomplete set of the same exercise, then the first incomplete set of the next exercise. `shouldStartRest` is true for ungrouped exercises, and for grouped ones only when no other exercise in the group has an incomplete set in the current round (round = position index).
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('last session wins over routine target', () =>
     expect(prefillSet(1, [v(60,10), v(80,8)], [v(70,8), v(70,8)], null)).toMatchObject({ kg: 80, reps: 8 }));
@@ -212,10 +212,10 @@ Tests sit next to the code as `*.test.ts(x)`.
     expect(shouldStartRest(ssRound3, { exerciseId: 'B', setId: 'b2' })).toBe(true);
   });
   ```
-- [ ] **Step 2:** `npx jest src/domain/prefill src/domain/supersetFlow` → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Same command → PASS.
-- [ ] **Step 5:** Commit `feat(domain): set pre-fill and superset flow`.
+- [x] **Step 2:** `npx jest src/domain/prefill src/domain/supersetFlow` → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Same command → PASS.
+- [x] **Step 5:** Commit `feat(domain): set pre-fill and superset flow`.
 
 ---
 
@@ -240,7 +240,7 @@ Tests sit next to the code as `*.test.ts(x)`.
   ```
   Scales: kg → step `plateStepKg ?? 0.5`, mid 2.5, major 5, labels 10, 0–500; lb → step 1, mid 5, major 10, labels 20, 0–1100; reps → 1/5/10/10, 0–100; rpe → 0.5/1/1/1, 6–10; durationSec → 5/15/30/60, 0–7200; distanceM shown in km or mi → 0.1/0.5/1/1, 0–100.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('kg scale', () => expect(dialScale('kg', 'kg')).toMatchObject({ step: 0.5, mid: 2.5, major: 5, labelEvery: 10 }));
   test('lb scale', () => expect(dialScale('kg', 'lb')).toMatchObject({ step: 1, mid: 5, major: 10, labelEvery: 20 }));
@@ -249,10 +249,10 @@ Tests sit next to the code as `*.test.ts(x)`.
   test('ticks crossed', () => expect(ticksBetween(80, 82.5, dialScale('kg', 'kg'))).toBe(5));
   test('rest +15 / -15 floor', () => { expect(adjustRest(100_000, 90_000, 15)).toBe(115_000); expect(restRemaining(adjustRest(100_000, 90_000, -15), 90_000)).toBe(0); });
   ```
-- [ ] **Step 2:** `npx jest src/domain/dialScale src/domain/restTimer` → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Same command → PASS.
-- [ ] **Step 5:** Commit `feat(domain): dial scale and rest timer math`.
+- [x] **Step 2:** `npx jest src/domain/dialScale src/domain/restTimer` → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Same command → PASS.
+- [x] **Step 5:** Commit `feat(domain): dial scale and rest timer math`.
 
 ---
 
@@ -278,7 +278,7 @@ Tests sit next to the code as `*.test.ts(x)`.
   UI: `<Glass style? fallback?>` (BlurView, or a View with `glassFallback` on Android / when `fallback` is true), `<ChromeText size>` (react-native-svg text with a linear gradient from `theme.chrome`), `<GlossButton label onPress variant="primary"|"ghost">`, `<Mono>` (JetBrains Mono text), `<Backdrop>` (bg + one blurred glow circle top-right at `glowOpacity` + grid fading out by 60% height), `<CheckBox checked onPress>`.
   The chrome gradient copies the mockup: `['#ffffff','#d4d4da','#7c7c86','#e6e6ea']`.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('signal red only in signal token', () => {
     const reds = Object.entries(titanium.color).filter(([, v]) => v.toLowerCase().includes('ff3b30'));
@@ -290,10 +290,10 @@ Tests sit next to the code as `*.test.ts(x)`.
     expect(StyleSheet.flatten(getByTestId('g').props.style).backgroundColor).toBe('rgba(22,22,26,.85)');
   });
   ```
-- [ ] **Step 2:** `npx jest src/theme src/ui` → FAIL.
-- [ ] **Step 3:** Implement. Android uses the fallback unless `Platform.OS === 'ios'`.
-- [ ] **Step 4:** `npx jest src/theme src/ui` → PASS. Put a temporary "PUSH DAY" ChromeText + Glass + GlossButton on the home screen, run the app, and compare it to `titanium-dial.html` by eye. Then remove the temporary screen.
-- [ ] **Step 5:** Commit `feat(theme): Titanium theme and UI primitives`.
+- [x] **Step 2:** `npx jest src/theme src/ui` → FAIL.
+- [x] **Step 3:** Implement. Android uses the fallback unless `Platform.OS === 'ios'`.
+- [x] **Step 4:** `npx jest src/theme src/ui` → PASS. Put a temporary "PUSH DAY" ChromeText + Glass + GlossButton on the home screen, run the app, and compare it to `titanium-dial.html` by eye. Then remove the temporary screen.
+- [x] **Step 5:** Commit `feat(theme): Titanium theme and UI primitives`.
 
 ---
 
@@ -317,15 +317,15 @@ Tests sit next to the code as `*.test.ts(x)`.
 - Produces: `type Db = BaseSQLiteDatabase<'sync', any, typeof schema>`; `openDb(): Db` (expo-sqlite, `PRAGMA foreign_keys=ON`); `createTestDb(): Db` (better-sqlite3 `:memory:` + `migrate` from `drizzle/`); `useDb(): Db`.
 - Produces (`settings.ts`): `interface Settings { unit: Unit; defaultRestSec: number; plateStepKg: number; haptics: boolean }`, `DEFAULT_SETTINGS = { unit: 'kg', defaultRestSec: 120, plateStepKg: 0.5, haptics: true }`, `getSettings(db): Settings`, `updateSettings(db, patch: Partial<Settings>): Settings`.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('defaults', () => expect(getSettings(createTestDb())).toEqual(DEFAULT_SETTINGS));
   test('update persists', () => { const db = createTestDb(); updateSettings(db, { unit: 'lb' }); expect(getSettings(db).unit).toBe('lb'); });
   ```
-- [ ] **Step 2:** `npx jest src/db` → FAIL.
-- [ ] **Step 3:** Write the schema, then `npx drizzle-kit generate` (dialect sqlite, driver expo). Implement the client, test DB and settings repo.
-- [ ] **Step 4:** `npx jest src/db` → PASS. Run the app → it starts with no migration errors.
-- [ ] **Step 5:** Commit `feat(db): schema, migrations, settings`.
+- [x] **Step 2:** `npx jest src/db` → FAIL.
+- [x] **Step 3:** Write the schema, then `npx drizzle-kit generate` (dialect sqlite, driver expo). Implement the client, test DB and settings repo.
+- [x] **Step 4:** `npx jest src/db` → PASS. Run the app → it starts with no migration errors.
+- [x] **Step 5:** Commit `feat(db): schema, migrations, settings`.
 
 ---
 
@@ -349,7 +349,7 @@ Tests sit next to the code as `*.test.ts(x)`.
   Seed: about 200 common exercises covering all six types. At least 10 each of bodyweight and assisted/weighted variants, plus planks/holds and cardio (run, row, bike, ski erg). Muscles: chest, back, shoulders, biceps, triceps, legs, glutes, core, full body, cardio. Equipment: barbell, dumbbell, machine, cable, bodyweight, kettlebell, band, other.
   Screens: a search field plus muscle and equipment filter chips; rows show the name in Inter and the muscle in Mono. `mode=pick` allows multi-select and returns ids through `router.back()` with params. "New exercise" has name, type, equipment and muscle.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('seed is idempotent', () => { const db = createTestDb(); seedExercises(db); seedExercises(db); expect(listExercises(db).length).toBeGreaterThanOrEqual(150); });
   test('every type is seeded', () => { const db = createTestDb(); seedExercises(db);
@@ -358,10 +358,10 @@ Tests sit next to the code as `*.test.ts(x)`.
   test('deleted custom stays readable for history', () => { const e = createExercise(db, {...}); deleteExercise(db, e.id);
     expect(listExercises(db).find(x => x.id === e.id)).toBeUndefined(); expect(getExercise(db, e.id)?.name).toBe(e.name); });
   ```
-- [ ] **Step 2:** `npx jest src/db/repos/exercises` → FAIL.
-- [ ] **Step 3:** Implement the repo and seed. Call `seedExercises` after migrations in `_layout.tsx`. Build both screens.
-- [ ] **Step 4:** Tests PASS. In the app: search "squat", filter Legs, create a custom exercise, and see it listed.
-- [ ] **Step 5:** Commit `feat: exercise library`.
+- [x] **Step 2:** `npx jest src/db/repos/exercises` → FAIL.
+- [x] **Step 3:** Implement the repo and seed. Call `seedExercises` after migrations in `_layout.tsx`. Build both screens.
+- [x] **Step 4:** Tests PASS. In the app: search "squat", filter Legs, create a custom exercise, and see it listed.
+- [x] **Step 5:** Commit `feat: exercise library`.
 
 ---
 
@@ -399,7 +399,7 @@ Tests sit next to the code as `*.test.ts(x)`.
   ```
 - Produces (`store.ts`, zustand): `useWorkout` with `{ workout: Workout | null; load(db): void; start(db, from): void; act<K>(db, fn: (db) => void): void /* run a repo call then reload */ ; focus: Focus | null; setFocus(f: Focus | null): void }`. The store keeps no state of its own that isn't in SQLite.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('addExercise pre-fills from last session', ...);   // finish one workout with 80×8, start again, add bench → set 1 = 80×8
   test('completeSet flags PR against earlier workouts only', ...);
@@ -416,10 +416,10 @@ Tests sit next to the code as `*.test.ts(x)`.
   });
   test('stats', ...);                                                 // 80×8 + 82.5×8 completed → volume 1300, sets 2
   ```
-- [ ] **Step 2:** `npx jest src/db/repos/workouts src/workout` → FAIL.
-- [ ] **Step 3:** Implement. Do every multi-row write in `db.transaction`.
-- [ ] **Step 4:** Same command → PASS.
-- [ ] **Step 5:** Commit `feat: workout repository and live workout store`.
+- [x] **Step 2:** `npx jest src/db/repos/workouts src/workout` → FAIL.
+- [x] **Step 3:** Implement. Do every multi-row write in `db.transaction`.
+- [x] **Step 4:** Same command → PASS.
+- [x] **Step 5:** Commit `feat: workout repository and live workout store`.
 
 ---
 
@@ -434,11 +434,11 @@ Tests sit next to the code as `*.test.ts(x)`.
 - Produces: `<SetRow set exerciseType unit prev onPressField(field) onToggle onLongPress />` (the long-press menu changes set type W/D/F or deletes). `<ExerciseBlock wex unit onPressField(setId, field) ...>`. The workout screen exposes `onPressField` for Task 11 and `onSetCompleted(focus)` for Task 11/12.
   Layout follows `titanium-dial.html` (left phone): header with `REC mm:ss` (red dot, Mono) and FINISH (GlossButton); ChromeText workout name; three glass stat tiles (volume, sets, PRs); per exercise a Glass card with the Barlow name, Mono column headers derived from `TYPE_CONFIG[type].fields`, rows, `+ ADD SET`. Superset groups get a shared left bracket and `SUPERSET:[A]`. The PR badge on a set is a small outlined accent tag `PR`. The ✓ logs pre-filled values in one tap (`completeSet`). The PREV column shows `lastSessionSets` at the same position. "Add exercise" opens `exercises?mode=pick&target=workout`. Discard asks for confirmation.
 
-- [ ] **Step 1: Write failing test** — `SetRow` for `duration` renders columns `TIME` and `+KG` and no `REPS`; pressing ✓ calls `onToggle`; a completed set with `prs: ['heaviest']` shows `PR`.
-- [ ] **Step 2:** `npx jest src/components/SetRow` → FAIL.
-- [ ] **Step 3:** Implement the components and the screen.
-- [ ] **Step 4:** Test PASS. In the app: start an empty workout, add bench press and plank, log sets with ✓, force-quit the app, reopen → resume banner → same state. Finish → appears nowhere active.
-- [ ] **Step 5:** Commit `feat: live workout screen`.
+- [x] **Step 1: Write failing test** — `SetRow` for `duration` renders columns `TIME` and `+KG` and no `REPS`; pressing ✓ calls `onToggle`; a completed set with `prs: ['heaviest']` shows `PR`.
+- [x] **Step 2:** `npx jest src/components/SetRow` → FAIL.
+- [x] **Step 3:** Implement the components and the screen.
+- [x] **Step 4:** Test PASS. In the app: start an empty workout, add bench press and plank, log sets with ✓, force-quit the app, reopen → resume banner → same state. Finish → appears nowhere active.
+- [x] **Step 5:** Commit `feat: live workout screen`.
 
 ---
 
@@ -458,17 +458,17 @@ Tests sit next to the code as `*.test.ts(x)`.
   Dial: react-native-svg arc (radius about 300, center below the view), ticks drawn only within ±(visible range) of the value, needle and triangle fixed at the top center in `theme.color.signal`, horizontal fade mask at the edges, four corner brackets. Pan gesture with Reanimated on the UI thread, using `valueFromDrag` with about 14 px per step. On release, snap with a ~180 ms ease-out. Call `Haptics.selectionAsync()` once per tick crossed (throttled to 1 per 16 ms) when haptics are on. Tapping the big ChromeText readout opens a numeric `TextInput` (keyboard fallback). Has an accessibility role of adjustable with increment/decrement actions of one step.
   Sheet: Glass bottom sheet with a handle; Mono tabs from `TYPE_CONFIG[type].dialTabs` / `tabLabels`, active one in brackets `[KG]`; meta row `PREV:[80 × 8]` `STEP:[0.5]` and the delta versus prev (`+2.5`); actions `REPS →` (next tab; on the last tab it reads `DONE`) and `LOG SET`. The edited field in the row is outlined in signal red while the sheet is open.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('tabs follow exercise type', () => { render(<DialSheet exerciseType="assisted_bodyweight" .../>); expect(screen.getByText('[−KG]')).toBeTruthy(); expect(screen.getByText('REPS')).toBeTruthy(); });
   test('keyboard fallback sets exact value', () => { /* tap readout, type 83.75, submit */ expect(onChange).toHaveBeenCalledWith({ kg: 83.75 }); });
   test('accessibility increment adds one step', () => { fireEvent(screen.getByTestId('dial'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } }); expect(onChange).toHaveBeenCalledWith(83); });
   test('lb display converts back to kg', ...);   // unit lb, keyboard 225 → onChange({ kg: toKg(225,'lb') })
   ```
-- [ ] **Step 2:** `npx jest src/dial` → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Tests PASS. On a real Android phone: dragging is smooth with no frame drops visible, haptics tick, `LOG SET` moves focus correctly in a superset.
-- [ ] **Step 5:** Commit `feat: radial dial input`.
+- [x] **Step 2:** `npx jest src/dial` → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Tests PASS. On a real Android phone: dragging is smooth with no frame drops visible, haptics tick, `LOG SET` moves focus correctly in a superset.
+- [x] **Step 5:** Commit `feat: radial dial input`.
 
 ---
 
@@ -483,11 +483,11 @@ Tests sit next to the code as `*.test.ts(x)`.
 - Produces: zustand `useRest` with `{ endsAt: number | null; totalSec: number; start(sec, now): void; adjust(delta, now): void; skip(): void }`. The rest length is `wex.restSec ?? exercise.restSec ?? settings.defaultRestSec`. It is persisted in the settings table under key `activeRest`, so it survives a kill. `scheduleRestDone(endsAt): Promise<string>` / `cancelRestDone(id)` use expo-notifications ("Rest over — next: Bench Press 82.5 kg × 8").
   RestDial follows `titanium-dial.html` (right phone): 240° arc, a tick every 2 s, major ticks every 30 s with Mono `m:ss` labels, remaining ticks bright and elapsed ticks at 12% opacity, signal-red needle at the remaining position, big ChromeText `1:24`, `REST:[ON]`, `−15S · · · +15S` (drag left/right adjusts by 15 s), SKIP, and a glass "NEXT:[SET 3 / 4]" card. Shown as a compact glass bar at the bottom of the workout screen; tap to expand. Heavy haptic when it ends.
 
-- [ ] **Step 1: Write failing tests** — start(120, 0) → remaining at 30_000 = 90; adjust(+15) → 105; skip → endsAt null; state survives `useRest` re-creation from the settings row.
-- [ ] **Step 2:** `npx jest src/workout/restStore` → FAIL.
-- [ ] **Step 3:** Implement. After `completeSet`, if `shouldStartRest` is true, call `useRest.start`.
-- [ ] **Step 4:** Tests PASS. On the phone: log a set, the timer runs, background the app, and the notification fires at 0.
-- [ ] **Step 5:** Commit `feat: rest timer`.
+- [x] **Step 1: Write failing tests** — start(120, 0) → remaining at 30_000 = 90; adjust(+15) → 105; skip → endsAt null; state survives `useRest` re-creation from the settings row.
+- [x] **Step 2:** `npx jest src/workout/restStore` → FAIL.
+- [x] **Step 3:** Implement. After `completeSet`, if `shouldStartRest` is true, call `useRest.start`.
+- [x] **Step 4:** Tests PASS. On the phone: log a set, the timer runs, background the app, and the notification fires at 0.
+- [x] **Step 5:** Commit `feat: rest timer`.
 
 ---
 
@@ -512,11 +512,11 @@ Tests sit next to the code as `*.test.ts(x)`.
   export function startWorkoutFromRoutine(db: Db, routineId: string, now: number): Workout; // in workouts.ts: copies exercises, groups, rest and set count; values via prefillSet(position, lastSessionSets, targets, previous)
   Editor: ChromeText name field, exercises as glass cards with target sets (weight/reps/time/distance per type; optional), rest per exercise, reorder, select 2+ → "Superset" groups them (letters A, B, C… assigned in order).
 
-- [ ] **Step 1: Write failing tests** — save then get round-trips groups and targets; saving again with fewer exercises removes the old children; `routineFromWorkout` copies completed sets as targets; starting a workout from a routine with no history pre-fills from the targets.
-- [ ] **Step 2:** `npx jest src/db/repos/routines` → FAIL.
-- [ ] **Step 3:** Implement the repo and screens. Add "Save as routine" to the finish summary.
-- [ ] **Step 4:** Tests PASS. In the app: create "Push Day" with a bench + dips superset, start it, and the superset flow works.
-- [ ] **Step 5:** Commit `feat: routines with supersets`.
+- [x] **Step 1: Write failing tests** — save then get round-trips groups and targets; saving again with fewer exercises removes the old children; `routineFromWorkout` copies completed sets as targets; starting a workout from a routine with no history pre-fills from the targets.
+- [x] **Step 2:** `npx jest src/db/repos/routines` → FAIL.
+- [x] **Step 3:** Implement the repo and screens. Add "Save as routine" to the finish summary.
+- [x] **Step 4:** Tests PASS. In the app: create "Push Day" with a bench + dips superset, start it, and the superset flow works.
+- [x] **Step 5:** Commit `feat: routines with supersets`.
 
 ---
 
@@ -531,17 +531,17 @@ Tests sit next to the code as `*.test.ts(x)`.
 - Produces: `editFinishedSet(db, setId, patch): void` and `deleteWorkout` both call `recomputePrs` for every affected exercise.
   History list: infinite scroll by `before`; each card shows the date (Mono), name (Barlow), duration, volume, sets, PR count, and exercise names. Detail: the same blocks as the live screen, read-only until "Edit"; Delete with confirm.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('recomputes PRs after a past set is edited', () => {
     // W1: 80×8 ; W2: 85×8 (PR heaviest) ; edit W1 to 90×8 → W2 set loses 'heaviest', W1 set has no PR (first ever)
   });
   test('deleting a workout restores PRs to later sets', ...); // W1 90, W2 85, W3 88 → delete W1 → W2 not PR (first), W3 'heaviest'
   ```
-- [ ] **Step 2:** `npx jest src/db/repos/workouts.history` → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Tests PASS. In the app: edit an old set, and the PR badges update.
-- [ ] **Step 5:** Commit `feat: history with edit and PR recompute`.
+- [x] **Step 2:** `npx jest src/db/repos/workouts.history` → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Tests PASS. In the app: edit an old set, and the PR badges update.
+- [x] **Step 5:** Commit `feat: history with edit and PR recompute`.
 
 ---
 
@@ -562,11 +562,11 @@ Tests sit next to the code as `*.test.ts(x)`.
   ```
   Progress tab: weekly bars (workouts per week and volume, last 12 weeks) and a list of exercises the user has done. Detail: metric chips and the chart, plus records (best values with dates).
 
-- [ ] **Step 1: Write failing tests** — e1rm series picks the best set per workout; weeklySummary returns 12 entries with zero-filled weeks; assisted `best` is the minimum assistance.
-- [ ] **Step 2:** `npx jest src/db/repos/progress` → FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Tests PASS. The charts render in the app with seeded sample workouts.
-- [ ] **Step 5:** Commit `feat: progress charts`.
+- [x] **Step 1: Write failing tests** — e1rm series picks the best set per workout; weeklySummary returns 12 entries with zero-filled weeks; assisted `best` is the minimum assistance.
+- [x] **Step 2:** `npx jest src/db/repos/progress` → FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Tests PASS. The charts render in the app with seeded sample workouts.
+- [x] **Step 5:** Commit `feat: progress charts`.
 
 ---
 
@@ -588,7 +588,7 @@ Tests sit next to the code as `*.test.ts(x)`.
   ```
   Settings screen: unit kg/lb, default rest (dial, TIME scale), plate step (0.5 / 1 / 1.25 / 2.5 kg), haptics toggle, "Export backup (.json)", "Export CSV" (expo-file-system + expo-sharing), "Restore from backup" (expo-document-picker → parse → confirm "This replaces all data on this phone" → restore → reload the store).
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   ```ts
   test('round-trip', () => { /* seed + one workout → buildBackup → restore into fresh db → buildBackup equal except exportedAt */ });
   test('rejects unknown version without touching data', () => {
@@ -599,16 +599,16 @@ Tests sit next to the code as `*.test.ts(x)`.
   test('rejects dangling foreign key', ...);
   test('csv has header and kg→lb conversion', () => expect(workoutsCsv(db, 'lb').split('\n')[1]).toContain(',225,'));
   ```
-- [ ] **Step 2:** `npx jest src/backup` → FAIL.
-- [ ] **Step 3:** Implement. Restore is refused while a workout is active.
-- [ ] **Step 4:** Tests PASS. On the phone: export, wipe app data, restore, and history is back.
-- [ ] **Step 5:** Commit `feat: settings, backup and restore`.
+- [x] **Step 2:** `npx jest src/backup` → FAIL.
+- [x] **Step 3:** Implement. Restore is refused while a workout is active.
+- [x] **Step 4:** Tests PASS. On the phone: export, wipe app data, restore, and history is back.
+- [x] **Step 5:** Commit `feat: settings, backup and restore`.
 
 ---
 
 ### Task 17: Final pass
 
-- [ ] **Step 1:** `npm test` → all PASS; `npm run typecheck` → clean; `npx expo lint` → clean.
-- [ ] **Step 2:** On an Android device, walk through every spec §7 feature, timing a set log from the ✓ (one tap). Check: no hard-coded colors (`grep -rn "#[0-9a-fA-F]\{6\}" app src --include=*.tsx` → only `src/theme`).
-- [ ] **Step 3:** Build an APK with `npx expo run:android --variant release` (or EAS preview) → it installs and runs.
-- [ ] **Step 4:** Commit `chore: phase 1 complete`.
+- [x] **Step 1:** `npm test` → all PASS; `npm run typecheck` → clean; `npx expo lint` → clean.
+- [x] **Step 2:** On an Android device, walk through every spec §7 feature, timing a set log from the ✓ (one tap). Check: no hard-coded colors (`grep -rn "#[0-9a-fA-F]\{6\}" app src --include=*.tsx` → only `src/theme`).
+- [x] **Step 3:** Build an APK with `npx expo run:android --variant release` (or EAS preview) → it installs and runs.
+- [x] **Step 4:** Commit `chore: phase 1 complete`.

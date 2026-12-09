@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liftwise dial: design options</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0c0c0e; --text:#ededf0; --dim:#8a8a93; --accent:#c9ccd6; --signal:#ff3b30; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#050506; color:var(--text); font-family:Inter, sans-serif; padding:32px 16px; }
+  h1 { font-family:'Barlow Condensed'; font-weight:800; text-transform:uppercase; font-size:36px; text-align:center; margin-bottom:8px; }
+  .sub { text-align:center; color:var(--dim); font-size:14px; margin-bottom:32px; }
+  .row { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; }
+  .card { width:360px; }
+  .card h2 { font-family:'JetBrains Mono'; font-size:13px; letter-spacing:.14em; text-transform:uppercase; margin-bottom:4px; }
+  .card p { color:var(--dim); font-size:13px; line-height:1.45; min-height:56px; margin-bottom:12px; }
+  .panel { background:var(--bg); border-radius:28px; padding:24px 0 20px; border:1px solid #ffffff14; position:relative; overflow:hidden; }
+  .panel::before { content:''; position:absolute; width:240px; height:240px; right:-100px; top:-100px; background:#8fa3c8; opacity:.18; filter:blur(70px); border-radius:50%; }
+
+  .readout { display:flex; align-items:flex-end; gap:12px; padding:0 20px; height:76px; }
+  .digits { display:flex; font-family:'Barlow Condensed'; font-weight:800; font-size:76px; line-height:76px; height:76px; overflow:hidden; }
+  .col { width:.5em; height:76px; overflow:hidden; }
+  .reel { display:flex; flex-direction:column; transition:transform 300ms cubic-bezier(.3,.7,.2,1); }
+  .reel span, .dot { height:76px; display:block; text-align:center; background:linear-gradient(180deg,#fff 0%,#d4d4da 40%,#7c7c86 62%,#e6e6ea 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .dot { width:14px; }
+  .unit { font-family:'JetBrains Mono'; font-weight:700; font-size:13px; letter-spacing:.16em; color:var(--bg); background:var(--accent); padding:4px 8px; border-radius:6px; margin-bottom:14px; }
+  .unit.squash { animation:squash 300ms cubic-bezier(.3,.7,.2,1); }
+  @keyframes squash { 35%{transform:scale(1.12,.84)} 70%{transform:scale(.97,1.04)} }
+
+  .dial { position:relative; height:180px; margin-top:12px; cursor:grab; touch-action:none; user-select:none; }
+  .dial:active { cursor:grabbing; }
+  svg { display:block; }
+  .hint { font-family:'JetBrains Mono'; font-size:10px; letter-spacing:.14em; color:var(--dim); text-align:center; margin-top:8px; }
+  .steps { display:flex; gap:8px; padding:12px 20px 0; }
+  .steps button { flex:1; font-family:'JetBrains Mono'; font-size:12px; padding:10px; border-radius:99px; border:1px solid #ffffff1f; background:#ffffff08; color:var(--text); cursor:pointer; }
+  .steps button:active { transform:scale(.94); }
+</style>
+</head>
+<body>
+<h1>Dial options</h1>
+<div class="sub">Drag any dial sideways. Same rolling chrome number above each one; only the scale changes.</div>
+<div class="row" id="row"></div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg', W = 360, CX = W / 2, H = 180, STEP = 1.25, MIN = 0, MAX = 400;
+const BG = '#0c0c0e', TX = '#ededf0', RED = '#ff3b30', SIL = '#c9ccd6';
+const snap = v => Math.min(MAX, Math.max(MIN, Math.round(v / STEP) * STEP));
+
+const VARIANTS = [
+  { id: 'a', name: 'A · Labelled arc', px: 14,
+    text: 'Today’s arc, but every 10 kg tick carries its number, and labels near the needle grow and brighten like a lens.',
+    draw: drawArc({ labelEvery: 10, lens: true }) },
+  { id: 'b', name: 'B · Dense numbers', px: 16,
+    text: 'Numbers every 5 kg, in a band above the ticks. The one under the needle turns full white and bold. Readable without the big number.',
+    draw: drawArc({ labelEvery: 5, lens: false, dense: true }) },
+  { id: 'c', name: 'C · Flat tape', px: 12,
+    text: 'A straight measuring tape instead of an arc, like a camera’s focus scale. Ticks are evenly spaced, so it is easier to read at the edges.',
+    draw: drawTape },
+  { id: 'd', name: 'D · Loupe window', px: 14,
+    text: 'A glass window around the needle magnifies the ticks inside it 1.6× and dims everything outside. Your eye goes straight to the value.',
+    draw: drawLoupe },
+  { id: 'e', name: 'E · Plate notches', px: 14,
+    text: 'Major ticks at plate jumps you actually load (every 2.5 kg per side = 5 kg). Under the dial, the plates per side build up as you drag.',
+    draw: drawArc({ labelEvery: 5, lens: true, plates: true }) },
+];
+
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
+function frame(svg, needleLen = 56) {
+  svg.insertAdjacentHTML('beforeend', `
+    <rect width="${W * .22}" height="${H}" fill="url(#fl)"/><rect x="${W * .78}" width="${W * .22}" height="${H}" fill="url(#fr)"/>
+    <path d="M0 16L0 0L16 0M${W - 16} 0L${W} 0L${W} 16M0 ${H - 16}L0 ${H}L16 ${H}M${W - 16} ${H}L${W} ${H}L${W} ${H - 16}" stroke="${SIL}" stroke-opacity=".4" stroke-width="1.5" fill="none"/>
+    <polygon points="${CX - 6},0 ${CX + 6},0 ${CX},12" fill="${RED}"/>
+    <line x1="${CX}" y1="12" x2="${CX}" y2="${needleLen}" stroke="${RED}" stroke-width="1.5"/>`);
+}
+const DEFS = `<defs><linearGradient id="fl"><stop offset="0" stop-color="${BG}"/><stop offset="1" stop-color="${BG}" stop-opacity="0"/></linearGradient>
+  <linearGradient id="fr"><stop offset="0" stop-color="${BG}" stop-opacity="0"/><stop offset="1" stop-color="${BG}"/></linearGradient></defs>`;
+
+function drawArc(o) {
+  const R = 280, CY = 310;
+  return (svg, raw, px) => {
+    svg.innerHTML = DEFS;
+    const c = Math.round(raw / STEP);
+    for (let i = c - 40; i <= c + 40; i++) {
+      const v = i * STEP; if (v < MIN || v > MAX) continue;
+      const a = ((v - raw) / STEP) * (px / R), s = Math.sin(a), co = Math.cos(a);
+      const near = o.lens ? Math.max(0, 1 - Math.abs(a) / 0.2) : 0;
+      const major = v % (o.plates ? 5 : 10) === 0, mid = !o.plates && v % 5 === 0;
+      const len = (major ? 24 : mid ? 15 : 8) * (1 + near * .35);
+      el('line', { x1: CX + R * s, y1: CY - R * co, x2: CX + (R - len) * s, y2: CY - (R - len) * co, stroke: TX,
+        'stroke-opacity': (major ? .95 : mid ? .6 : .3) * (.55 + near * .45), 'stroke-width': major ? 1.8 : 1 }, svg);
+      if (v % o.labelEvery === 0) {
+        const r2 = o.dense ? R + 0 : R - 44, x = CX + r2 * s, y = CY - r2 * co - (o.dense ? 10 : 0);
+        const atNeedle = Math.abs(v - raw) < o.labelEvery / 2;
+        const size = o.dense ? (atNeedle ? 18 : 12) : 11 + near * 8;
+        const t = el('text', { x, y, 'text-anchor': 'middle', 'font-family': o.dense ? 'Barlow Condensed' : 'JetBrains Mono',
+          'font-weight': o.dense ? 800 : (near > .5 ? 700 : 500), 'font-size': size, fill: TX,
+          'fill-opacity': o.dense ? (atNeedle ? 1 : .4) : .45 + near * .55,
+          transform: `rotate(${a * 180 / Math.PI} ${x} ${y})` }, svg);
+        t.textContent = v;
+      }
+    }
+    frame(svg, o.dense ? 30 : 56);
+    if (o.plates) drawPlates(svg, snap(raw));
+  };
+}
+
+function drawTape(svg, raw, px) {
+  svg.innerHTML = DEFS;
+  const c = Math.round(raw / STEP), base = 120;
+  el('line', { x1: 0, y1: base, x2: W, y2: base, stroke: TX, 'stroke-opacity': .25 }, svg);
+  for (let i = c - 20; i <= c + 20; i++) {
+    const v = i * STEP; if (v < MIN || v > MAX) continue;
+    const x = CX + ((v - raw) / STEP) * px, major = v % 10 === 0, mid = v % 5 === 0;
+    const len = major ? 40 : mid ? 24 : 12;
+    el('line', { x1: x, y1: base, x2: x, y2: base - len, stroke: TX, 'stroke-opacity': major ? .95 : mid ? .6 : .3, 'stroke-width': major ? 2 : 1 }, svg);
+    if (mid) {
+      const t = el('text', { x, y: base + 24, 'text-anchor': 'middle', 'font-family': 'JetBrains Mono', 'font-weight': major ? 700 : 500,
+        'font-size': major ? 14 : 10, fill: TX, 'fill-opacity': major ? .9 : .45 }, svg);
+      t.textContent = v;
+    }
+  }
+  frame(svg, 0);
+  el('line', { x1: CX, y1: 12, x2: CX, y2: base + 6, stroke: RED, 'stroke-width': 2 }, svg);
+}
+
+function drawLoupe(svg, raw, px) {
+  svg.innerHTML = DEFS;
+  const R = 280, CY = 310;
+  const ticks = (g, mag, op) => {
+    const c = Math.round(raw / STEP);
+    for (let i = c - 40; i <= c + 40; i++) {
+      const v = i * STEP; if (v < MIN || v > MAX) continue;
+      const a = ((v - raw) / STEP) * (px * mag / R), s = Math.sin(a), co = Math.cos(a);
+      const major = v % 10 === 0, mid = v % 5 === 0, len = (major ? 24 : mid ? 15 : 8) * mag;
+      if (mag > 1 && (Math.abs(R * s) > 48 || co < 0.9)) continue;
+      el('line', { x1: CX + R * s, y1: CY - R * co, x2: CX + (R - len) * s, y2: CY - (R - len) * co, stroke: TX,
+        'stroke-opacity': (major ? .95 : mid ? .6 : .3) * op, 'stroke-width': (major ? 1.8 : 1) * mag }, g);
+      if (mid) {
+        const r2 = R - 30 - 30 * mag, x = CX + r2 * s, y = CY - r2 * co;
+        const t = el('text', { x, y, 'text-anchor': 'middle', 'font-family': 'JetBrains Mono', 'font-weight': 700,
+          'font-size': (major ? 11 : 9) * mag, fill: TX, 'fill-opacity': (major ? .8 : .45) * op, transform: `rotate(${a * 180 / Math.PI} ${x} ${y})` }, g);
+        t.textContent = v;
+      }
+    }
+  };
+  ticks(el('g', {}, svg), 1, .35);
+  el('rect', { x: CX - 52, y: 20, width: 104, height: 110, rx: 16, fill: BG }, svg);
+  ticks(el('g', {}, svg), 1.6, 1);
+  el('rect', { x: CX - 52, y: 20, width: 104, height: 110, rx: 16, fill: '#ffffff0a', stroke: '#ffffff40' }, svg);
+  el('rect', { x: CX - 48, y: 22, width: 96, height: 18, rx: 9, fill: '#ffffff12' }, svg); // glass highlight
+  frame(svg, 128);
+}
+
+function drawPlates(svg, v) {
+  let rest = Math.max(0, (v - 20) / 2); const kinds = [25, 20, 15, 10, 5, 2.5, 1.25], h = { 25: 40, 20: 36, 15: 30, 10: 26, 5: 20, 2.5: 16, 1.25: 12 }, list = [];
+  for (const k of kinds) while (rest >= k - 1e-9) { list.push(k); rest -= k; }
+  const y = 150, g = el('g', {}, svg);
+  el('rect', { x: CX - 26, y: y - 2, width: 52, height: 4, rx: 2, fill: SIL }, g);
+  list.forEach((k, i) => {
+    for (const side of [-1, 1]) el('rect', { x: CX + side * (30 + i * 9) - (side < 0 ? 7 : 0), y: y - h[k] / 2, width: 7, height: h[k], rx: 2, fill: SIL, 'fill-opacity': .85 }, g);
+  });
+}
+
+// Build cards
+const row = document.getElementById('row');
+VARIANTS.forEach(V => {
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `<h2>${V.name}</h2><p>${V.text}</p><div class="panel">
+    <div class="readout"><div class="digits"></div><span class="unit">KG</span></div>
+    <div class="dial"><svg width="${W}" height="${H}"></svg></div>
+    <div class="steps"><button data-d="-2.5">−2.5</button><button data-d="-1.25">−1.25</button><button data-d="1.25">+1.25</button><button data-d="2.5">+2.5</button></div></div>`;
+  row.appendChild(card);
+  const svg = card.querySelector('svg'), dial = card.querySelector('.dial'), digits = card.querySelector('.digits'), unit = card.querySelector('.unit');
+  let value = 80, raw = 80, drag = false, sx = 0, sv = 0;
+  const render = () => V.draw(svg, raw, V.px);
+  const commit = v => {
+    if (v === value) return;
+    if (Math.floor(v) !== Math.floor(value)) { unit.classList.remove('squash'); void unit.offsetWidth; unit.classList.add('squash'); }
+    value = v; setDigits(digits, v);
+  };
+  const settle = () => { const f = raw, t0 = performance.now(); (function s(n) { const t = Math.min(1, (n - t0) / 180); raw = f + (value - f) * (1 - (1 - t) ** 3); render(); if (t < 1 && !drag) requestAnimationFrame(s); })(t0); };
+  dial.onpointerdown = e => { drag = true; sx = e.clientX; sv = value; dial.setPointerCapture(e.pointerId); };
+  dial.onpointermove = e => { if (!drag) return; raw = Math.min(MAX, Math.max(MIN, sv - ((e.clientX - sx) / V.px) * STEP)); commit(snap(raw)); render(); };
+  dial.onpointerup = dial.onpointercancel = () => { if (drag) { drag = false; settle(); } };
+  card.querySelectorAll('button').forEach(b => b.onclick = () => { commit(snap(value + +b.dataset.d)); settle(); });
+  setDigits(digits, value); render();
+});
+
+function setDigits(box, v) {
+  const s = v.toFixed(2).replace(/0$/, '').replace(/\.0$/, '');
+  while (box.children.length > s.length) box.lastChild.remove();
+  [...s].forEach((ch, k) => {
+    let col = box.children[k]; const dot = ch === '.';
+    if (!col || col.dataset.dot !== String(dot)) {
+      const n = document.createElement('div'); n.className = dot ? 'dot' : 'col'; n.dataset.dot = String(dot);
+      n.innerHTML = dot ? '.' : `<div class="reel">${[...'0123456789'].map(d => `<span>${d}</span>`).join('')}</div>`;
+      col ? box.replaceChild(n, col) : box.appendChild(n); col = n;
+    }
+    if (!dot) col.firstChild.style.transform = `translateY(${-76 * +ch}px)`;
+  });
+}
+</script>
+</body>
+</html>
