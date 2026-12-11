@@ -47,19 +47,23 @@ export type ParseResult = { ok: true; data: BackupV1 } | { ok: false; error: str
  * because a backup is taken between sessions. Settings are the user settings only (no internal keys).
  */
 export function buildBackup(db: Db, now: number): BackupV1 {
-  const workoutRows = db.select().from(workouts).all().filter((w) => w.finishedAt !== null);
-  const finishedIds = new Set(workoutRows.map((w) => w.id));
+  const workoutRows = db
+    .select()
+    .from(workouts)
+    .all()
+    .filter((workout) => workout.finishedAt !== null);
+  const finishedWorkoutIds = new Set(workoutRows.map((workout) => workout.id));
   const workoutExerciseRows = db
     .select()
     .from(workoutExercises)
     .all()
-    .filter((r) => finishedIds.has(r.workoutId));
-  const workoutExerciseIds = new Set(workoutExerciseRows.map((r) => r.id));
+    .filter((workoutExercise) => finishedWorkoutIds.has(workoutExercise.workoutId));
+  const workoutExerciseIds = new Set(workoutExerciseRows.map((workoutExercise) => workoutExercise.id));
   const workoutSetRows = db
     .select()
     .from(workoutSets)
     .all()
-    .filter((r) => workoutExerciseIds.has(r.workoutExerciseId));
+    .filter((workoutSet) => workoutExerciseIds.has(workoutSet.workoutExerciseId));
 
   return {
     app: 'liftwise',
@@ -76,57 +80,128 @@ export function buildBackup(db: Db, now: number): BackupV1 {
   };
 }
 
-function isFiniteNum(value: unknown): value is number {
+function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
 type FieldKind =
   | 'text'
-  | 'textN'
-  | 'num'
-  | 'numN'
-  | 'bool'
+  | 'nullableText'
+  | 'number'
+  | 'nullableNumber'
+  | 'boolean'
   /** A string that must be one of the listed values. */
   | { enum: readonly string[] }
   /** An array whose every entry must be one of the listed values. */
-  | { enumArr: readonly string[] };
+  | { enumArray: readonly string[] };
 type TableKey = (typeof TABLE_KEYS)[number];
+type TableMap = Record<TableKey, Row[]>;
 
 /** Column kinds per table, from src/db/schema.ts. Every column is listed. */
 const ROW_SHAPES: Record<TableKey, Record<string, FieldKind>> = {
-  exercises: { name: 'text', type: { enum: EXERCISE_TYPES }, equipment: 'text', muscle: 'text', isCustom: 'bool', restSec: 'numN', createdAt: 'num', updatedAt: 'num', deletedAt: 'numN' },
-  routines: { name: 'text', position: 'num', createdAt: 'num', updatedAt: 'num', deletedAt: 'numN' },
-  routineExercises: { routineId: 'text', exerciseId: 'text', position: 'num', supersetGroup: 'textN', restSec: 'numN', createdAt: 'num', updatedAt: 'num' },
-  routineSets: { routineExerciseId: 'text', position: 'num', setType: { enum: SET_TYPES }, kg: 'numN', reps: 'numN', durationSec: 'numN', distanceM: 'numN', createdAt: 'num', updatedAt: 'num' },
-  workouts: { routineId: 'textN', name: 'text', startedAt: 'num', finishedAt: 'num', note: 'text', createdAt: 'num', updatedAt: 'num' },
-  workoutExercises: { workoutId: 'text', exerciseId: 'text', position: 'num', supersetGroup: 'textN', restSec: 'numN', createdAt: 'num', updatedAt: 'num' },
-  workoutSets: { workoutExerciseId: 'text', position: 'num', setType: { enum: SET_TYPES }, kg: 'numN', reps: 'numN', rpe: 'numN', durationSec: 'numN', distanceM: 'numN', completed: 'bool', completedAt: 'numN', prs: { enumArr: PR_KINDS }, createdAt: 'num', updatedAt: 'num' },
+  exercises: {
+    name: 'text',
+    type: { enum: EXERCISE_TYPES },
+    equipment: 'text',
+    muscle: 'text',
+    isCustom: 'boolean',
+    restSec: 'nullableNumber',
+    createdAt: 'number',
+    updatedAt: 'number',
+    deletedAt: 'nullableNumber',
+  },
+  routines: {
+    name: 'text',
+    position: 'number',
+    createdAt: 'number',
+    updatedAt: 'number',
+    deletedAt: 'nullableNumber',
+  },
+  routineExercises: {
+    routineId: 'text',
+    exerciseId: 'text',
+    position: 'number',
+    supersetGroup: 'nullableText',
+    restSec: 'nullableNumber',
+    createdAt: 'number',
+    updatedAt: 'number',
+  },
+  routineSets: {
+    routineExerciseId: 'text',
+    position: 'number',
+    setType: { enum: SET_TYPES },
+    kg: 'nullableNumber',
+    reps: 'nullableNumber',
+    durationSec: 'nullableNumber',
+    distanceM: 'nullableNumber',
+    createdAt: 'number',
+    updatedAt: 'number',
+  },
+  workouts: {
+    routineId: 'nullableText',
+    name: 'text',
+    startedAt: 'number',
+    finishedAt: 'number',
+    note: 'text',
+    createdAt: 'number',
+    updatedAt: 'number',
+  },
+  workoutExercises: {
+    workoutId: 'text',
+    exerciseId: 'text',
+    position: 'number',
+    supersetGroup: 'nullableText',
+    restSec: 'nullableNumber',
+    createdAt: 'number',
+    updatedAt: 'number',
+  },
+  workoutSets: {
+    workoutExerciseId: 'text',
+    position: 'number',
+    setType: { enum: SET_TYPES },
+    kg: 'nullableNumber',
+    reps: 'nullableNumber',
+    rpe: 'nullableNumber',
+    durationSec: 'nullableNumber',
+    distanceM: 'nullableNumber',
+    completed: 'boolean',
+    completedAt: 'nullableNumber',
+    prs: { enumArray: PR_KINDS },
+    createdAt: 'number',
+    updatedAt: 'number',
+  },
 };
 
-function kindOk(kind: FieldKind, v: unknown): boolean {
+function isValidFieldValue(kind: FieldKind, value: unknown): boolean {
   if (typeof kind === 'object') {
-    if ('enum' in kind) return typeof v === 'string' && kind.enum.includes(v);
-    return Array.isArray(v) && v.every((item) => typeof item === 'string' && kind.enumArr.includes(item));
+    if ('enum' in kind) {
+      return typeof value === 'string' && kind.enum.includes(value);
+    }
+    return Array.isArray(value) && value.every((item) => typeof item === 'string' && kind.enumArray.includes(item));
   }
   switch (kind) {
     case 'text':
-      return typeof v === 'string';
-    case 'textN':
-      return v === null || typeof v === 'string';
-    case 'num':
-      return isFiniteNum(v);
-    case 'numN':
-      return v === null || isFiniteNum(v);
-    case 'bool':
-      return typeof v === 'boolean';
+      return typeof value === 'string';
+    case 'nullableText':
+      return value === null || typeof value === 'string';
+    case 'number':
+      return isFiniteNumber(value);
+    case 'nullableNumber':
+      return value === null || isFiniteNumber(value);
+    case 'boolean':
+      return typeof value === 'boolean';
   }
 }
 
 /** First problem with a row, or null. A backup holds finished workouts only: buildBackup never writes an unfinished one. */
-function checkRow(key: TableKey, row: Row): string | null {
-  if (key === 'workouts' && row.finishedAt === null) return 'Backup contains an unfinished workout.';
-  for (const [field, kind] of Object.entries(ROW_SHAPES[key])) {
-    if (!kindOk(kind, row[field])) return `Backup ${key} row ${row.id} has an invalid ${field}.`;
+function validateRow(tableKey: TableKey, row: Row): string | null {
+  if (tableKey === 'workouts' && row.finishedAt === null) {
+    return 'Backup contains an unfinished workout.';
+  }
+  for (const [field, kind] of Object.entries(ROW_SHAPES[tableKey])) {
+    if (!isValidFieldValue(kind, row[field])) {
+      return `Backup ${tableKey} row ${row.id} has an invalid ${field}.`;
+    }
   }
   return null;
 }
@@ -140,26 +215,113 @@ function fail(error: string): { ok: false; error: string } {
 }
 
 /** Accepts only the user setting keys. Missing keys take the default; present keys must have the right type. */
-function parseSettings(value: unknown): Settings | string {
-  if (!isObject(value)) return 'Backup settings are missing.';
-  const out: Settings = { ...DEFAULT_SETTINGS };
+function parseSettings(value: unknown): { ok: true; settings: Settings } | { ok: false; error: string } {
+  if (!isObject(value)) return fail('Backup settings are missing.');
+  const parsed: Settings = { ...DEFAULT_SETTINGS };
   if (value.unit !== undefined) {
-    if (value.unit !== 'kg' && value.unit !== 'lb') return 'Backup has an invalid unit.';
-    out.unit = value.unit;
+    if (value.unit !== 'kg' && value.unit !== 'lb') return fail('Backup has an invalid unit.');
+    parsed.unit = value.unit;
   }
   if (value.defaultRestSec !== undefined) {
-    if (!isFiniteNum(value.defaultRestSec) || value.defaultRestSec <= 0) return 'Backup has an invalid rest time.';
-    out.defaultRestSec = value.defaultRestSec;
+    if (!isFiniteNumber(value.defaultRestSec) || value.defaultRestSec <= 0) {
+      return fail('Backup has an invalid rest time.');
+    }
+    parsed.defaultRestSec = value.defaultRestSec;
   }
   if (value.plateStepKg !== undefined) {
-    if (!isFiniteNum(value.plateStepKg) || value.plateStepKg <= 0) return 'Backup has an invalid plate step.';
-    out.plateStepKg = value.plateStepKg;
+    if (!isFiniteNumber(value.plateStepKg) || value.plateStepKg <= 0) {
+      return fail('Backup has an invalid plate step.');
+    }
+    parsed.plateStepKg = value.plateStepKg;
   }
   if (value.haptics !== undefined) {
-    if (typeof value.haptics !== 'boolean') return 'Backup has an invalid haptics setting.';
-    out.haptics = value.haptics;
+    if (typeof value.haptics !== 'boolean') return fail('Backup has an invalid haptics setting.');
+    parsed.haptics = value.haptics;
   }
-  return out;
+  return { ok: true, settings: parsed };
+}
+
+function collectIds(rows: Row[]): Set<string> {
+  return new Set(rows.map((row) => row.id));
+}
+
+function parseTables(raw: Record<string, unknown>): { ok: true; tables: TableMap } | { ok: false; error: string } {
+  const tables = {} as TableMap;
+  for (const tableKey of TABLE_KEYS) {
+    const rawRows = raw[tableKey];
+    if (!Array.isArray(rawRows)) return fail(`Backup is missing ${tableKey}.`);
+
+    for (const rawRow of rawRows) {
+      if (!isObject(rawRow) || typeof rawRow.id !== 'string') {
+        return fail(`Backup ${tableKey} has a row without an id.`);
+      }
+      const error = validateRow(tableKey, rawRow as Row);
+      if (error) return fail(error);
+    }
+
+    const rows = rawRows as Row[];
+    if (collectIds(rows).size !== rows.length) {
+      return fail(`Backup ${tableKey} has duplicate ids.`);
+    }
+    tables[tableKey] = rows;
+  }
+  return { ok: true, tables };
+}
+
+interface ForeignKeyCheck {
+  table: TableKey;
+  field: string;
+  targetTable: 'exercises' | 'routines' | 'routineExercises' | 'workouts' | 'workoutExercises';
+  nullable?: boolean;
+}
+
+const FOREIGN_KEY_CHECKS: readonly ForeignKeyCheck[] = [
+  { table: 'routineExercises', field: 'routineId', targetTable: 'routines' },
+  { table: 'routineExercises', field: 'exerciseId', targetTable: 'exercises' },
+  { table: 'routineSets', field: 'routineExerciseId', targetTable: 'routineExercises' },
+  { table: 'workouts', field: 'routineId', targetTable: 'routines', nullable: true },
+  { table: 'workoutExercises', field: 'workoutId', targetTable: 'workouts' },
+  { table: 'workoutExercises', field: 'exerciseId', targetTable: 'exercises' },
+  { table: 'workoutSets', field: 'workoutExerciseId', targetTable: 'workoutExercises' },
+];
+
+function findDanglingReference(
+  rows: Row[],
+  field: string,
+  targetIds: Set<string>,
+  tableName: TableKey,
+  nullable = false,
+): string | null {
+  for (const row of rows) {
+    const referenceId = row[field];
+    if (nullable && (referenceId === null || referenceId === undefined)) continue;
+    if (typeof referenceId !== 'string' || !targetIds.has(referenceId)) {
+      return `Backup ${tableName} row ${row.id} points at a missing ${field}.`;
+    }
+  }
+  return null;
+}
+
+function validateForeignKeys(tables: TableMap): string | null {
+  const targetIdsByTable = {
+    exercises: collectIds(tables.exercises),
+    routines: collectIds(tables.routines),
+    routineExercises: collectIds(tables.routineExercises),
+    workouts: collectIds(tables.workouts),
+    workoutExercises: collectIds(tables.workoutExercises),
+  };
+
+  for (const check of FOREIGN_KEY_CHECKS) {
+    const error = findDanglingReference(
+      tables[check.table],
+      check.field,
+      targetIdsByTable[check.targetTable],
+      check.table,
+      check.nullable,
+    );
+    if (error) return error;
+  }
+  return null;
 }
 
 /**
@@ -173,56 +335,24 @@ export function parseBackup(text: string): ParseResult {
   } catch {
     return fail('This file is not valid JSON.');
   }
-  if (!isObject(raw) || raw.app !== 'liftwise') return fail('This is not a Liftwise backup file.');
+  if (!isObject(raw) || raw.app !== 'liftwise') {
+    return fail('This is not a Liftwise backup file.');
+  }
   if (raw.version !== BACKUP_VERSION) {
     return fail(`Unsupported backup version ${String(raw.version)}. This app reads version ${BACKUP_VERSION}.`);
   }
-  if (!isFiniteNum(raw.exportedAt)) return fail('Backup is missing exportedAt.');
-
-  const settingsOrError = parseSettings(raw.settings);
-  if (typeof settingsOrError === 'string') return fail(settingsOrError);
-
-  const tables: Record<string, Row[]> = {};
-  for (const key of TABLE_KEYS) {
-    const rows = raw[key];
-    if (!Array.isArray(rows)) return fail(`Backup is missing ${key}.`);
-    for (const row of rows) {
-      if (!isObject(row) || typeof row.id !== 'string') return fail(`Backup ${key} has a row without an id.`);
-      const problem = checkRow(key, row as Row);
-      if (problem) return fail(problem);
-    }
-    const ids = new Set((rows as Row[]).map((r) => r.id));
-    if (ids.size !== rows.length) return fail(`Backup ${key} has duplicate ids.`);
-    tables[key] = rows as Row[];
+  if (!isFiniteNumber(raw.exportedAt)) {
+    return fail('Backup is missing exportedAt.');
   }
 
-  const ref = (rows: Row[]) => new Set(rows.map((r) => r.id));
-  const exerciseIds = ref(tables.exercises);
-  const routineIds = ref(tables.routines);
-  const routineExerciseIds = ref(tables.routineExercises);
-  const workoutIds = ref(tables.workouts);
-  const workoutExerciseIds = ref(tables.workoutExercises);
+  const settingsResult = parseSettings(raw.settings);
+  if (!settingsResult.ok) return settingsResult;
 
-  const dangling = (rows: Row[], field: string, target: Set<string>, name: string, nullable = false): string | null => {
-    for (const row of rows) {
-      const v = row[field];
-      if (nullable && (v === null || v === undefined)) continue;
-      if (typeof v !== 'string' || !target.has(v)) return `Backup ${name} row ${row.id} points at a missing ${field}.`;
-    }
-    return null;
-  };
+  const tablesResult = parseTables(raw);
+  if (!tablesResult.ok) return tablesResult;
 
-  const problems = [
-    dangling(tables.routineExercises, 'routineId', routineIds, 'routineExercises'),
-    dangling(tables.routineExercises, 'exerciseId', exerciseIds, 'routineExercises'),
-    dangling(tables.routineSets, 'routineExerciseId', routineExerciseIds, 'routineSets'),
-    dangling(tables.workouts, 'routineId', routineIds, 'workouts', true),
-    dangling(tables.workoutExercises, 'workoutId', workoutIds, 'workoutExercises'),
-    dangling(tables.workoutExercises, 'exerciseId', exerciseIds, 'workoutExercises'),
-    dangling(tables.workoutSets, 'workoutExerciseId', workoutExerciseIds, 'workoutSets'),
-  ];
-  const problem = problems.find((p) => p !== null);
-  if (problem) return fail(problem);
+  const foreignKeyError = validateForeignKeys(tablesResult.tables);
+  if (foreignKeyError) return fail(foreignKeyError);
 
   return {
     ok: true,
@@ -230,14 +360,8 @@ export function parseBackup(text: string): ParseResult {
       app: 'liftwise',
       version: BACKUP_VERSION,
       exportedAt: raw.exportedAt,
-      settings: settingsOrError,
-      exercises: tables.exercises,
-      routines: tables.routines,
-      routineExercises: tables.routineExercises,
-      routineSets: tables.routineSets,
-      workouts: tables.workouts,
-      workoutExercises: tables.workoutExercises,
-      workoutSets: tables.workoutSets,
+      settings: settingsResult.settings,
+      ...tablesResult.tables,
     },
   };
 }

@@ -6,17 +6,51 @@ import type { Unit } from '../domain/types';
 
 export const CSV_HEADER = 'date,workout,exercise,set,type,weight,reps,rpe,duration,distance';
 
-function cell(value: string | number | null): string {
+interface CsvSetRow {
+  startedAt: number;
+  workout: string;
+  exercise: string;
+  position: number;
+  setType: string;
+  kg: number | null;
+  reps: number | null;
+  rpe: number | null;
+  durationSec: number | null;
+  distanceM: number | null;
+}
+
+function formatCsvCell(value: string | number | null): string {
   if (value === null) return '';
   const text = String(value);
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 /** Local calendar date as YYYY-MM-DD. */
-function localDate(ms: number): string {
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function formatLocalDate(timestampMs: number): string {
+  const date = new Date(timestampMs);
+  const padTwo = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${padTwo(date.getMonth() + 1)}-${padTwo(date.getDate())}`;
+}
+
+function formatDistance(distanceM: number | null, unit: Unit): string {
+  if (distanceM === null) return '';
+  return String(Math.round(distanceFromM(distanceM, unit) * 100) / 100);
+}
+
+function formatCsvRow(row: CsvSetRow, unit: Unit): string {
+  const weight = row.kg === null ? '' : formatWeight(row.kg, unit);
+  return [
+    formatLocalDate(row.startedAt),
+    formatCsvCell(row.workout),
+    formatCsvCell(row.exercise),
+    row.position + 1,
+    row.setType,
+    weight,
+    formatCsvCell(row.reps),
+    formatCsvCell(row.rpe),
+    formatCsvCell(row.durationSec),
+    formatDistance(row.distanceM, unit),
+  ].join(',');
 }
 
 /** One row per completed set of a finished workout. Weights and distances are converted to the unit given. */
@@ -42,22 +76,6 @@ export function workoutsCsv(db: Db, unit: Unit): string {
     .orderBy(asc(workouts.startedAt), asc(workoutExercises.position), asc(workoutSets.position))
     .all();
 
-  const lines = [CSV_HEADER];
-  for (const r of rows) {
-    lines.push(
-      [
-        localDate(r.startedAt),
-        cell(r.workout),
-        cell(r.exercise),
-        r.position + 1,
-        r.setType,
-        r.kg === null ? '' : formatWeight(r.kg, unit),
-        cell(r.reps),
-        cell(r.rpe),
-        cell(r.durationSec),
-        r.distanceM === null ? '' : String(Math.round(distanceFromM(r.distanceM, unit) * 100) / 100),
-      ].join(','),
-    );
-  }
-  return lines.join('\n') + '\n';
+  const lines = [CSV_HEADER, ...rows.map((row) => formatCsvRow(row, unit))];
+  return `${lines.join('\n')}\n`;
 }

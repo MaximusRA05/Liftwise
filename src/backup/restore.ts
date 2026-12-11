@@ -17,9 +17,23 @@ import { USER_SETTING_KEYS, type BackupV1, type Row } from './format';
 export const ACTIVE_WORKOUT_RESTORE_MESSAGE =
   'Finish or discard the workout in progress before restoring a backup.';
 
-function insertAll(tx: Db, table: Parameters<Db['insert']>[0], rows: Row[], now: number): void {
+const BACKUP_TABLES = [
+  { key: 'exercises', table: exercises },
+  { key: 'routines', table: routines },
+  { key: 'routineExercises', table: routineExercises },
+  { key: 'routineSets', table: routineSets },
+  { key: 'workouts', table: workouts },
+  { key: 'workoutExercises', table: workoutExercises },
+  { key: 'workoutSets', table: workoutSets },
+] as const;
+
+type BackupTable = Parameters<Db['insert']>[0];
+
+function insertAll(tx: Db, table: BackupTable, rows: Row[], now: number): void {
   // A restore is deliberate and must win over the server's copy, so every row is stamped as just edited.
-  for (const row of rows) tx.insert(table).values({ ...row, updatedAt: now } as never).run();
+  for (const row of rows) {
+    tx.insert(table).values({ ...row, updatedAt: now } as never).run();
+  }
 }
 
 /**
@@ -33,26 +47,17 @@ export function restoreBackup(db: Db, data: BackupV1): void {
 
   db.transaction((tx) => {
     // Children first, so no foreign key is ever left dangling.
-    tx.delete(workoutSets).run();
-    tx.delete(workoutExercises).run();
-    tx.delete(workouts).run();
-    tx.delete(routineSets).run();
-    tx.delete(routineExercises).run();
-    tx.delete(routines).run();
-    tx.delete(exercises).run();
+    for (const { table } of [...BACKUP_TABLES].reverse()) {
+      tx.delete(table as Parameters<Db['delete']>[0]).run();
+    }
     tx.delete(settings).where(inArray(settings.key, USER_SETTING_KEYS)).run();
 
     for (const [key, value] of Object.entries(data.settings)) {
-      const json = JSON.stringify(value);
-      tx.insert(settings).values({ key, value: json, updatedAt: now }).run();
+      tx.insert(settings).values({ key, value: JSON.stringify(value), updatedAt: now }).run();
     }
-    insertAll(tx, exercises, data.exercises, now);
-    insertAll(tx, routines, data.routines, now);
-    insertAll(tx, routineExercises, data.routineExercises, now);
-    insertAll(tx, routineSets, data.routineSets, now);
-    insertAll(tx, workouts, data.workouts, now);
-    insertAll(tx, workoutExercises, data.workoutExercises, now);
-    insertAll(tx, workoutSets, data.workoutSets, now);
+    for (const { key, table } of BACKUP_TABLES) {
+      insertAll(tx, table, data[key], now);
+    }
     // Push everything again.
     resetPushed(tx);
   });
