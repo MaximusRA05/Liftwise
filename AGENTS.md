@@ -73,11 +73,21 @@ Local-first workout logger (Expo SDK 58, Expo Router, TypeScript). Spec: `docs/s
 
 **Running:** `npx expo start --web` (browser), `npx expo run:android` (device; needs JDK 17 via `JAVA_HOME`), `npx jest`, `npx tsc --noEmit`. `npx expo lint` regenerates `eslint.config.js` when it is missing (run it again to actually lint).
 
+## Code Readability & Scalability
+
+- Use clear, descriptive variable and parameter names (`workoutExercise`, `database`, `state`, `error`, `prev`). Avoid cryptic 1–2 letter abbreviations (`wex`, `d`, `s`, `u`, `m`, `k`, `x`) outside trivial math or loop indices.
+- Keep screen files in `app/` focused on layout and wiring. Extract distinct sub-views (e.g., `WorkoutSummary`) into `src/components/`, and pure or feature helpers into `src/domain/` or the feature module (`src/workout/helpers.ts`, etc.).
+- Avoid duplicating timers, hooks, or state logic across components — extract a shared hook or helper instead.
+
+## Visual & Design Proposals
+
+- When proposing UI/UX changes, new screens, or interactive components, always offer 2–3 concrete design options (layout, motion, haptics, Titanium look).
+- When the user wants to see and feel how it looks before coding, generate a quick interactive HTML/CSS preview (or use the superpowers visual companion) so they can inspect it in a browser.
+
 ## Working with subagents
 
-- Do the task yourself in this session when that is as good and as efficient. Don't hand work off just because it is large.
-- Use a subagent only when it is clearly better, for example a long independent job. Then use as few as possible, usually one, never one per step.
-- Run subagents on Haiku (simple search, reading or mechanical edits) or Sonnet (implementation). Choose the cheapest model that can do the job well.
+- Do the task yourself in this session when it is small or straightforward.
+- When there is a lot of work (e.g., many files or independent tasks), delegate to subagents using cheap, fast models (Hydrogen Low, Sonnet Low, Haiku Low). Choose the cheapest model that can do the job well.
 - Give a subagent a complete written brief (spec path, files to read, rules, checks to run), because it starts without this conversation.
 
 ## Git
