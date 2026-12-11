@@ -44,7 +44,7 @@ export interface ExerciseBlockProps {
 }
 
 /** One exercise: name, column headers, set rows and, when editable, the toggle and add-set. */
-export function ExerciseBlock({
+export const ExerciseBlock = React.memo(function ExerciseBlock({
    wex,
    unit,
    workoutId,
@@ -141,7 +141,7 @@ export function ExerciseBlock({
          </Glass>
       </View>
    );
-}
+});
 
 const styles = StyleSheet.create({
    wrap: {

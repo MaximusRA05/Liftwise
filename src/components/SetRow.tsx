@@ -117,7 +117,7 @@ function trimNumber(v: number): string {
 const SET_TYPE_LETTER = { warmup: "W", drop: "D", failure: "F" } as const;
 
 /** One set. Columns follow TYPE_CONFIG for the exercise type. */
-export function SetRow({
+export const SetRow = React.memo(function SetRow({
    set,
    exerciseType,
    unit,
@@ -301,7 +301,7 @@ export function SetRow({
          </GestureDetector>
       </Animated.View>
    );
-}
+});
 
 /** DELETE in dim text; once armed the pill is chrome, so the label turns to the metal ink. */
 function ArmedLabel({ armed }: { armed: SharedValue<number> }) {

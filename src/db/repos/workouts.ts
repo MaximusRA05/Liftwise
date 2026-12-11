@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, lt, lte, ne, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 import { setVolumeKg } from '../../domain/metrics';
 import { prefillSet } from '../../domain/prefill';
@@ -6,7 +6,7 @@ import { applyToBests, computePrsForHistory, detectPrs, EMPTY_BESTS, type Bests 
 import type { PrKind, SetType, SetValues } from '../../domain/types';
 import type { Db } from '../client';
 import { workoutExercises, workouts, workoutSets } from '../schema';
-import { getExercise, type Exercise } from './exercises';
+import { getExercise, getExercisesByIds, type Exercise } from './exercises';
 import { getRoutine } from './routines';
 
 export interface WSet extends SetValues {
@@ -104,16 +104,70 @@ function loadExercise(db: Db, row: ExerciseRow): WExercise {
   };
 }
 
-function loadWorkout(db: Db, row: WorkoutRow): Workout {
-  return {
+function loadWorkouts(db: Db, rows: WorkoutRow[]): Workout[] {
+  if (rows.length === 0) return [];
+  const workoutIds = rows.map((r) => r.id);
+  const weRows = db
+    .select()
+    .from(workoutExercises)
+    .where(inArray(workoutExercises.workoutId, workoutIds))
+    .orderBy(asc(workoutExercises.position))
+    .all();
+
+  const byId = getExercisesByIds(db, weRows.map((e) => e.exerciseId));
+  const weIds = weRows.map((e) => e.id);
+  const allSets =
+    weIds.length > 0
+      ? db
+          .select()
+          .from(workoutSets)
+          .where(inArray(workoutSets.workoutExerciseId, weIds))
+          .orderBy(asc(workoutSets.position))
+          .all()
+      : [];
+
+  const setsByWe = new Map<string, WSet[]>();
+  for (const s of allSets) {
+    let list = setsByWe.get(s.workoutExerciseId);
+    if (!list) {
+      list = [];
+      setsByWe.set(s.workoutExerciseId, list);
+    }
+    list.push(toWSet(s));
+  }
+
+  const exByWorkout = new Map<string, WExercise[]>();
+  for (const e of weRows) {
+    const exercise = byId.get(e.exerciseId);
+    if (!exercise) throw new Error(`Exercise missing: ${e.exerciseId}`);
+    let list = exByWorkout.get(e.workoutId);
+    if (!list) {
+      list = [];
+      exByWorkout.set(e.workoutId, list);
+    }
+    list.push({
+      id: e.id,
+      exercise,
+      position: e.position,
+      supersetGroup: e.supersetGroup,
+      restSec: e.restSec,
+      sets: setsByWe.get(e.id) ?? [],
+    });
+  }
+
+  return rows.map((row) => ({
     id: row.id,
     routineId: row.routineId,
     name: row.name,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     note: row.note,
-    exercises: exerciseRowsOf(db, row.id).map((e) => loadExercise(db, e)),
-  };
+    exercises: exByWorkout.get(row.id) ?? [],
+  }));
+}
+
+function loadWorkout(db: Db, row: WorkoutRow): Workout {
+  return loadWorkouts(db, [row])[0];
 }
 
 function touchWorkout(db: Db, workoutId: string, now: number): void {
@@ -650,14 +704,14 @@ export function listWorkouts(db: Db, limit: number, before?: number, beforeId?: 
         : lt(workouts.startedAt, before),
     );
   }
-  return db
+  const rows = db
     .select()
     .from(workouts)
     .where(and(...conditions))
     .orderBy(desc(workouts.startedAt), desc(workouts.id))
     .limit(limit)
-    .all()
-    .map((row) => loadWorkout(db, row));
+    .all();
+  return loadWorkouts(db, rows);
 }
 
 /**

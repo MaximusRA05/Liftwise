@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 import type { ExerciseType } from '../../domain/types';
 import type { Db } from '../client';
@@ -94,6 +94,14 @@ export function equipmentFor(db: Db, muscle: string): string[] {
 /** Includes deleted exercises, so past workouts can still show their names. */
 export function getExercise(db: Db, id: string): Exercise | null {
   return db.select(SHAPE).from(exercises).where(eq(exercises.id, id)).get() ?? null;
+}
+
+/** Batch lookup by id (includes deleted exercises). Avoids N+1 queries when loading workouts or routines. */
+export function getExercisesByIds(db: Db, ids: string[]): Map<string, Exercise> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = db.select(SHAPE).from(exercises).where(inArray(exercises.id, unique)).all();
+  return new Map(rows.map((e) => [e.id, e]));
 }
 
 export function createExercise(db: Db, input: ExerciseInput): Exercise {

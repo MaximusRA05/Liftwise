@@ -1,9 +1,9 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
 import type { SetType, SetValues } from '../../domain/types';
 import type { Db } from '../client';
 import { routineExercises, routines, routineSets, workoutExercises, workouts, workoutSets } from '../schema';
-import { getExercise, type Exercise } from './exercises';
+import { getExercise, getExercisesByIds, type Exercise } from './exercises';
 import type { Workout } from './workouts';
 
 export interface RoutineExercise {
@@ -31,43 +31,74 @@ function clearLoneGroups(groups: (string | null)[]): (string | null)[] {
   return groups.map((g) => (g && counts.get(g) === 1 ? null : g));
 }
 
-function loadRoutine(db: Db, row: RoutineRow): Routine {
+function loadRoutines(db: Db, rows: RoutineRow[]): Routine[] {
+  if (rows.length === 0) return [];
+  const routineIds = rows.map((r) => r.id);
   const children = db
     .select()
     .from(routineExercises)
-    .where(eq(routineExercises.routineId, row.id))
+    .where(inArray(routineExercises.routineId, routineIds))
     .orderBy(asc(routineExercises.position))
     .all();
-  return {
+
+  const byId = getExercisesByIds(db, children.map((re) => re.exerciseId));
+  const reIds = children.map((re) => re.id);
+  const allSets =
+    reIds.length > 0
+      ? db
+          .select()
+          .from(routineSets)
+          .where(inArray(routineSets.routineExerciseId, reIds))
+          .orderBy(asc(routineSets.position))
+          .all()
+      : [];
+
+  const setsByRe = new Map<string, (SetValues & { setType: SetType })[]>();
+  for (const s of allSets) {
+    let list = setsByRe.get(s.routineExerciseId);
+    if (!list) {
+      list = [];
+      setsByRe.set(s.routineExerciseId, list);
+    }
+    list.push({
+      setType: s.setType,
+      kg: s.kg,
+      reps: s.reps,
+      rpe: null,
+      durationSec: s.durationSec,
+      distanceM: s.distanceM,
+    });
+  }
+
+  const exByRoutine = new Map<string, RoutineExercise[]>();
+  for (const re of children) {
+    const exercise = byId.get(re.exerciseId);
+    if (!exercise) throw new Error(`Exercise missing: ${re.exerciseId}`);
+    let list = exByRoutine.get(re.routineId);
+    if (!list) {
+      list = [];
+      exByRoutine.set(re.routineId, list);
+    }
+    list.push({
+      id: re.id,
+      exercise,
+      position: re.position,
+      supersetGroup: re.supersetGroup,
+      restSec: re.restSec,
+      targets: setsByRe.get(re.id) ?? [],
+    });
+  }
+
+  return rows.map((row) => ({
     id: row.id,
     name: row.name,
     position: row.position,
-    exercises: children.map((re) => {
-      const exercise = getExercise(db, re.exerciseId);
-      if (!exercise) throw new Error(`Exercise missing: ${re.exerciseId}`);
-      const sets = db
-        .select()
-        .from(routineSets)
-        .where(eq(routineSets.routineExerciseId, re.id))
-        .orderBy(asc(routineSets.position))
-        .all();
-      return {
-        id: re.id,
-        exercise,
-        position: re.position,
-        supersetGroup: re.supersetGroup,
-        restSec: re.restSec,
-        targets: sets.map((s) => ({
-          setType: s.setType,
-          kg: s.kg,
-          reps: s.reps,
-          rpe: null,
-          durationSec: s.durationSec,
-          distanceM: s.distanceM,
-        })),
-      };
-    }),
-  };
+    exercises: exByRoutine.get(row.id) ?? [],
+  }));
+}
+
+function loadRoutine(db: Db, row: RoutineRow): Routine {
+  return loadRoutines(db, [row])[0];
 }
 
 function liveRow(db: Db, id: string): RoutineRow | undefined {
@@ -79,13 +110,13 @@ function liveRow(db: Db, id: string): RoutineRow | undefined {
 }
 
 export function listRoutines(db: Db): Routine[] {
-  return db
+  const rows = db
     .select()
     .from(routines)
     .where(isNull(routines.deletedAt))
     .orderBy(asc(routines.position))
-    .all()
-    .map((row) => loadRoutine(db, row));
+    .all();
+  return loadRoutines(db, rows);
 }
 
 /** A soft-deleted routine is not found. */
