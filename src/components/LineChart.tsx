@@ -5,25 +5,26 @@ import { useTheme } from "../theme/ThemeProvider";
 import { useEntrance } from "../ui/useChartPlay";
 import { layoutLine, linePath, polylineLength, type ChartDatum, type Padding } from "./lineChartLayout";
 
-const PAD: Padding = { left: 48, right: 12, top: 24, bottom: 24 };
-const DOT_R = 2.5;
-const LATEST_R = 4.5;
-const GLOW_R = 11;
+const CHART_PADDING: Padding = { left: 48, right: 12, top: 24, bottom: 24 };
+const DOT_RADIUS = 2.5;
+const LATEST_DOT_RADIUS = 4.5;
+const GLOW_RADIUS = 11;
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-const DRAW_DELAY = 120;
-const DRAW_MS = 300;
-const DOT_MS = 120;
-const LATEST_DELAY = 400;
+const DRAW_DELAY_MS = 120;
+const DRAW_DURATION_MS = 300;
+const DOT_FADE_MS = 120;
+const DOT_STAGGER_SPAN_MS = 280;
+const LATEST_DELAY_MS = 400;
 
-function DrawnLine({ d, length, stroke, playKey }: { d: string; length: number; stroke: string; playKey?: number }) {
-   const p = useEntrance(playKey, DRAW_DELAY, DRAW_MS);
-   const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: length * (1 - p.value) }));
+function DrawnLine({ pathData, length, stroke, playKey }: { pathData: string; length: number; stroke: string; playKey?: number }) {
+   const progress = useEntrance(playKey, DRAW_DELAY_MS, DRAW_DURATION_MS);
+   const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: length * (1 - progress.value) }));
    return (
       <AnimatedPath
-         d={d}
+         d={pathData}
          stroke={stroke}
          strokeWidth={2}
          strokeLinejoin="round"
@@ -36,16 +37,16 @@ function DrawnLine({ d, length, stroke, playKey }: { d: string; length: number; 
 }
 
 function FadeDot({ cx, cy, delay, playKey, fill }: { cx: number; cy: number; delay: number; playKey?: number; fill: string }) {
-   const p = useEntrance(playKey, delay, DOT_MS);
-   const animatedProps = useAnimatedProps(() => ({ opacity: p.value }));
-   return <AnimatedCircle cx={cx} cy={cy} r={DOT_R} fill={fill} animatedProps={animatedProps} />;
+   const progress = useEntrance(playKey, delay, DOT_FADE_MS);
+   const animatedProps = useAnimatedProps(() => ({ opacity: progress.value }));
+   return <AnimatedCircle cx={cx} cy={cy} r={DOT_RADIUS} fill={fill} animatedProps={animatedProps} />;
 }
 
 /** The latest point and its glow scale from 0 to 1 about the point. */
 function LatestPoint({ cx, cy, playKey, accent, glow }: { cx: number; cy: number; playKey?: number; accent: string; glow: string }) {
-   const p = useEntrance(playKey, LATEST_DELAY);
-   const glowProps = useAnimatedProps(() => ({ r: GLOW_R * p.value }));
-   const dotProps = useAnimatedProps(() => ({ r: LATEST_R * p.value }));
+   const progress = useEntrance(playKey, LATEST_DELAY_MS);
+   const glowProps = useAnimatedProps(() => ({ r: GLOW_RADIUS * progress.value }));
+   const dotProps = useAnimatedProps(() => ({ r: LATEST_DOT_RADIUS * progress.value }));
    return (
       <>
          <AnimatedCircle cx={cx} cy={cy} fill={glow} fillOpacity={0.25} animatedProps={glowProps} />
@@ -62,40 +63,47 @@ export interface LineChartProps {
    width: number;
    height?: number;
    /** Formats axis values, which are already in display units. */
-   formatValue?: (v: number) => string;
+   formatValue?: (value: number) => string;
    /** A change replays the entrance. */
    playKey?: number;
 }
 
-const defaultFormat = (v: number) => String(Math.round(v * 100) / 100);
+const formatDefaultValue = (value: number) => String(Math.round(value * 100) / 100);
 
-const shortDate = (t: number) => {
-   const d = new Date(t);
-   return `${d.getMonth() + 1}/${d.getDate()}`;
+const formatShortDate = (timestamp: number) => {
+   const date = new Date(timestamp);
+   return `${date.getMonth() + 1}/${date.getDate()}`;
 };
 
 /**
  * A line over time in accent. The latest point is drawn larger with a soft glow ring. Axis labels
  * use the mono face. One point draws as a single dot, and no points draws only the frame.
  */
-export function LineChart({ data, unitLabel, width, height = 200, formatValue = defaultFormat, playKey }: LineChartProps) {
+export function LineChart({
+   data,
+   unitLabel,
+   width,
+   height = 200,
+   formatValue = formatDefaultValue,
+   playKey,
+}: LineChartProps) {
    const { color, font } = useTheme();
-   const { min, max, points } = layoutLine(data, width, height, PAD);
-   const top = PAD.top;
-   const bottom = height - PAD.bottom;
-   const mid = (top + bottom) / 2;
-   const latest = points.length > 0 ? points[points.length - 1] : null;
+   const { min, max, points } = layoutLine(data, width, height, CHART_PADDING);
+   const topY = CHART_PADDING.top;
+   const bottomY = height - CHART_PADDING.bottom;
+   const middleY = (topY + bottomY) / 2;
+   const latestPoint = points.length > 0 ? points[points.length - 1] : null;
    const axisStyle = { fontFamily: font.mono, fontSize: 10, fill: color.textDim };
 
    return (
       <Svg width={width} height={height}>
-         {[top, mid, bottom].map((y) => (
+         {[topY, middleY, bottomY].map((lineY) => (
             <Line
-               key={y}
-               x1={PAD.left}
-               x2={width - PAD.right}
-               y1={y}
-               y2={y}
+               key={lineY}
+               x1={CHART_PADDING.left}
+               x2={width - CHART_PADDING.right}
+               y1={lineY}
+               y2={lineY}
                stroke={color.glassBorder}
                strokeWidth={1}
             />
@@ -105,37 +113,37 @@ export function LineChart({ data, unitLabel, width, height = 200, formatValue = 
          </SvgText>
          {data.length > 0 ? (
             <>
-               <SvgText x={PAD.left - 6} y={top + 4} textAnchor="end" {...axisStyle}>
+               <SvgText x={CHART_PADDING.left - 6} y={topY + 4} textAnchor="end" {...axisStyle}>
                   {formatValue(max)}
                </SvgText>
-               <SvgText x={PAD.left - 6} y={bottom + 4} textAnchor="end" {...axisStyle}>
+               <SvgText x={CHART_PADDING.left - 6} y={bottomY + 4} textAnchor="end" {...axisStyle}>
                   {formatValue(min)}
                </SvgText>
-               <SvgText x={PAD.left} y={height - 6} textAnchor="start" {...axisStyle}>
-                  {shortDate(data[0].t)}
+               <SvgText x={CHART_PADDING.left} y={height - 6} textAnchor="start" {...axisStyle}>
+                  {formatShortDate(data[0].t)}
                </SvgText>
                {data.length > 1 ? (
-                  <SvgText x={width - PAD.right} y={height - 6} textAnchor="end" {...axisStyle}>
-                     {shortDate(data[data.length - 1].t)}
+                  <SvgText x={width - CHART_PADDING.right} y={height - 6} textAnchor="end" {...axisStyle}>
+                     {formatShortDate(data[data.length - 1].t)}
                   </SvgText>
                ) : null}
             </>
          ) : null}
          {points.length > 1 ? (
-            <DrawnLine d={linePath(points)} length={polylineLength(points)} stroke={color.accent} playKey={playKey} />
+            <DrawnLine pathData={linePath(points)} length={polylineLength(points)} stroke={color.accent} playKey={playKey} />
          ) : null}
-         {points.slice(0, -1).map((p, i) => (
+         {points.slice(0, -1).map((point, index) => (
             <FadeDot
-               key={`${i}-${p.t}`}
-               cx={p.x}
-               cy={p.y}
-               delay={DRAW_DELAY + (i / points.length) * 280}
+               key={`${index}-${point.t}`}
+               cx={point.x}
+               cy={point.y}
+               delay={DRAW_DELAY_MS + (index / points.length) * DOT_STAGGER_SPAN_MS}
                playKey={playKey}
                fill={color.accent}
             />
          ))}
-         {latest ? (
-            <LatestPoint cx={latest.x} cy={latest.y} playKey={playKey} accent={color.accent} glow={color.glow} />
+         {latestPoint ? (
+            <LatestPoint cx={latestPoint.x} cy={latestPoint.y} playKey={playKey} accent={color.accent} glow={color.glow} />
          ) : null}
       </Svg>
    );

@@ -45,7 +45,7 @@ export interface ExerciseBlockProps {
 
 /** One exercise: name, column headers, set rows and, when editable, the toggle and add-set. */
 export const ExerciseBlock = React.memo(function ExerciseBlock({
-   wex,
+   wex: workoutExercise,
    unit,
    workoutId,
    supersetLetter,
@@ -62,69 +62,70 @@ export const ExerciseBlock = React.memo(function ExerciseBlock({
    haptics = true,
    plateStepKg,
 }: ExerciseBlockProps) {
-   const db = useDb();
+   const database = useDb();
    const { color, font } = useTheme();
-   const type = wex.exercise.type;
-   const fields = TYPE_CONFIG[type].fields;
+   const exerciseType = workoutExercise.exercise.type;
+   const fields = TYPE_CONFIG[exerciseType].fields;
    // Last session's sets for this exercise, matched to this exercise's rows by position.
-   const prevSets = useMemo(
-      () => previousSessionSets(db, wex.exercise.id, workoutId),
-      [db, wex.exercise.id, workoutId],
+   const previousSets = useMemo(
+      () => previousSessionSets(database, workoutExercise.exercise.id, workoutId),
+      [database, workoutExercise.exercise.id, workoutId],
    );
 
    // Rows already on screen at first render don't rise in; later ones do.
    const [listReady, setListReady] = useState(false);
    useEffect(() => {
-      const t = setTimeout(() => setListReady(true), 0);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => setListReady(true), 0);
+      return () => clearTimeout(timer);
    }, []);
 
-   const canRule = editable && !!onRulerCommit && !!onToggle;
-   const anyRuler = canRule && wex.sets.some((s, i) => rulerEligible(wex.sets, i));
+   const canUseRuler = editable && !!onRulerCommit && !!onToggle;
+   const hasRuler = canUseRuler && workoutExercise.sets.some((_, index) => rulerEligible(workoutExercise.sets, index));
+   const headerLabelStyle = [styles.headerLabel, { color: color.textDim }];
 
    return (
-      <View style={[styles.wrap, anyRuler ? styles.lifted : null]}>
+      <View style={[styles.wrap, hasRuler ? styles.lifted : null]}>
          {supersetLetter ? (
-            <View testID={`superset-bracket-${wex.id}`} style={[styles.bracket, { backgroundColor: color.accent }]} />
+            <View testID={`superset-bracket-${workoutExercise.id}`} style={[styles.bracket, { backgroundColor: color.accent }]} />
          ) : null}
-         <Glass style={[styles.card, anyRuler ? styles.cardOpen : null]}>
+         <Glass style={[styles.card, hasRuler ? styles.cardOpen : null]}>
             <Pressable
-               testID={`exercise-name-${wex.id}`}
-               onLongPress={editable && onLongPressName ? onLongPressName : undefined}
+               testID={`exercise-name-${workoutExercise.id}`}
+               onLongPress={editable ? onLongPressName : undefined}
                delayLongPress={350}
                accessibilityRole="button"
-               accessibilityLabel={`${wex.exercise.name} options`}
+               accessibilityLabel={`${workoutExercise.exercise.name} options`}
             >
-               <Text style={[styles.name, { fontFamily: font.display, color: color.text }]}>{wex.exercise.name}</Text>
+               <Text style={[styles.name, { fontFamily: font.display, color: color.text }]}>{workoutExercise.exercise.name}</Text>
             </Pressable>
             {supersetLetter ? (
                <Mono style={{ fontSize: 10, color: color.accent, marginTop: 4 }}>{`SUPERSET:[${supersetLetter}]`}</Mono>
             ) : null}
 
             <View style={styles.headerRow}>
-               <Mono style={[styles.headerNum, { fontSize: 9, color: color.textDim, opacity: 0.8 }]}>SET</Mono>
-               <Mono style={[styles.headerPrev, { fontSize: 9, color: color.textDim, opacity: 0.8 }]}>PREV</Mono>
+               <Mono style={[styles.headerNum, headerLabelStyle]}>SET</Mono>
+               <Mono style={[styles.headerPrev, headerLabelStyle]}>PREV</Mono>
                {fields.map((field) => (
-                  <Mono key={field} style={[styles.headerCell, { fontSize: 9, color: color.textDim, opacity: 0.8 }]}>
-                     {fieldLabel(type, field)}
+                  <Mono key={field} style={[styles.headerCell, headerLabelStyle]}>
+                     {fieldLabel(exerciseType, field)}
                   </Mono>
                ))}
                <View style={styles.headerCheck} />
             </View>
 
-            {wex.sets.map((set, i) => (
+            {workoutExercise.sets.map((set, index) => (
                <SetRow
                   key={set.id}
                   animateEntry={listReady}
                   prMoment={prMoments?.[set.id]}
                   set={set}
-                  exerciseType={type}
+                  exerciseType={exerciseType}
                   unit={unit}
-                  prev={previousFor(wex.sets, i, prevSets)}
+                  prev={previousFor(workoutExercise.sets, index, previousSets)}
                   editingField={editing?.setId === set.id ? editing.field : null}
                   onPressField={editable && onPressField ? (field) => onPressField(set.id, field) : undefined}
                   onToggle={editable && onToggle ? () => onToggle(set.id) : undefined}
-                  rulerEnabled={canRule && rulerEligible(wex.sets, i)}
+                  rulerEnabled={canUseRuler && rulerEligible(workoutExercise.sets, index)}
                   onRulerCommit={onRulerCommit ? (patch) => onRulerCommit(set.id, patch) : undefined}
                   haptics={haptics}
                   plateStepKg={plateStepKg}
@@ -135,7 +136,7 @@ export const ExerciseBlock = React.memo(function ExerciseBlock({
 
             {editable && onAddSet ? (
                <View style={styles.addRow}>
-                  <GlossButton label="+ Add set" variant="ghost" onPress={onAddSet} testID={`add-set-${wex.id}`} />
+                  <GlossButton label="+ Add set" variant="ghost" onPress={onAddSet} testID={`add-set-${workoutExercise.id}`} />
                </View>
             ) : null}
          </Glass>
@@ -171,6 +172,10 @@ const styles = StyleSheet.create({
       alignItems: "center",
       marginTop: 8,
       marginBottom: 4,
+   },
+   headerLabel: {
+      fontSize: 9,
+      opacity: 0.8,
    },
    headerNum: {
       width: 28,

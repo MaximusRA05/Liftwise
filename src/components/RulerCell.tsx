@@ -19,22 +19,22 @@ import { rulerAdvance, RULER_PX_PER_STEP } from '../domain/rowRuler';
 import { useTheme } from '../theme/ThemeProvider';
 import { LIQUID_EASE, LIQUID_MS } from '../ui/liquid';
 
-const W = 128;
-const H = 212;
-const MID = H / 2;
+const RULER_WIDTH = 128;
+const RULER_HEIGHT = 212;
+const RULER_CENTER_Y = RULER_HEIGHT / 2;
 /** Ticks are drawn this many steps either side of the value; the rest is clipped by the ruler. */
 const VISIBLE_STEPS = 30;
 /** Re-centre the tick window after the drag moves this many steps. */
 const RECENTRE_STEPS = 10;
-const TICK_LEN = { major: 22, mid: 14, minor: 8 };
-const EDGE = 10;
+const TICK_LENGTH = { major: 22, mid: 14, minor: 8 };
+const EDGE_PADDING = 10;
 /** Radius of the arc the ticks sit on: the ruler bows out at the red line. */
-const ARC_R = 150;
+const ARC_RADIUS = 150;
 /** Left part of the ruler reserved for the live value readout. */
-const READOUT_W = 58;
-const SNAP_MS = 140;
+const READOUT_WIDTH = 58;
+const SNAP_DURATION_MS = 140;
 const HAPTIC_MIN_GAP_MS = 16;
-const SCALE_FROM = 0.25;
+const MIN_REVEAL_SCALE = 0.25;
 
 const AnimatedLine = createAnimatedComponent(Line);
 const AnimatedLabel = createAnimatedComponent(SvgText);
@@ -50,21 +50,40 @@ export interface RulerCellProps {
   value: number;
   scale: DialScale;
   haptics: boolean;
-  format(v: number): string;
+  format(value: number): string;
   /** Final snapped display value, once per drag, when it differs from `value`. */
-  onCommit(v: number): void;
+  onCommit(value: number): void;
 }
 
-interface Js {
+interface LatestPropsRef {
   haptics: boolean;
-  onCommit(v: number): void;
-  start: number;
-  lastHaptic: number;
+  onCommit(value: number): void;
+  startValue: number;
+  lastHapticAt: number;
 }
 
-function isMultiple(v: number, unit: number): boolean {
-  const q = v / unit;
-  return Math.abs(q - Math.round(q)) < 1e-6;
+function isMultiple(value: number, stepUnit: number): boolean {
+  const quotient = value / stepUnit;
+  return Math.abs(quotient - Math.round(quotient)) < 1e-6;
+}
+
+function getTickAppearance(value: number, inRange: boolean, scale: DialScale): { length: number; opacity: number } {
+  if (isMultiple(value, scale.major)) {
+    return { length: TICK_LENGTH.major, opacity: inRange ? 0.95 : 0 };
+  }
+  if (isMultiple(value, scale.mid)) {
+    return { length: TICK_LENGTH.mid, opacity: inRange ? 0.6 : 0 };
+  }
+  return { length: TICK_LENGTH.minor, opacity: inRange ? 0.3 : 0 };
+}
+
+function getTickGeometry(index: number, step: number, rawValue: number) {
+  'worklet';
+  // Ticks follow the finger: dragging up moves them up and brings higher values (below) to the line.
+  const y = RULER_CENTER_Y + ((index * step - rawValue) / step) * RULER_PX_PER_STEP;
+  const distanceFromCenter = Math.min(ARC_RADIUS, Math.abs(y - RULER_CENTER_Y));
+  const arcInset = ARC_RADIUS - Math.sqrt(ARC_RADIUS * ARC_RADIUS - distanceFromCenter * distanceFromCenter);
+  return { y, arcInset };
 }
 
 /**
@@ -72,174 +91,198 @@ function isMultiple(v: number, unit: number): boolean {
  * row, ticks slide under the red line, and on release the ruler tucks back and the value is committed.
  */
 export function RulerCell({ children, style, enabled, value, scale, haptics, format, onCommit }: RulerCellProps) {
-  const raw = useSharedValue(value);
-  const lastSnap = useSharedValue(value);
-  const dragging = useSharedValue(false);
-  const show = useSharedValue(0);
-  const lastY = useSharedValue(0);
+  const rawValue = useSharedValue(value);
+  const lastSnappedValue = useSharedValue(value);
+  const isDragging = useSharedValue(false);
+  const openProgress = useSharedValue(0);
+  const previousTranslationY = useSharedValue(0);
 
-  const jsRef = useRef<Js>({ haptics, onCommit, start: value, lastHaptic: 0 });
+  const latestPropsRef = useRef<LatestPropsRef>({ haptics, onCommit, startValue: value, lastHapticAt: 0 });
   useEffect(() => {
-    jsRef.current.haptics = haptics;
-    jsRef.current.onCommit = onCommit;
-    jsRef.current.start = value;
+    latestPropsRef.current.haptics = haptics;
+    latestPropsRef.current.onCommit = onCommit;
+    latestPropsRef.current.startValue = value;
   });
+
   // Runs on the JS thread from the gesture, never during render, so reading the ref is safe.
   // The snapped value under the line while dragging, shown large beside it. Null at rest.
-  const [live, setLive] = useState<number | null>(null);
-  const tick = useCallback(
-    (prev: number, next: number) => {
-      setLive(next);
-      const js = jsRef.current;
-      if (!js.haptics || ticksBetween(prev, next, scale) === 0) return;
+  const [liveValue, setLiveValue] = useState<number | null>(null);
+  const handleTickChange = useCallback(
+    (previousValue: number, nextValue: number) => {
+      setLiveValue(nextValue);
+      const latest = latestPropsRef.current;
+      if (!latest.haptics || ticksBetween(previousValue, nextValue, scale) === 0) return;
+
       const now = Date.now();
-      if (now - js.lastHaptic < HAPTIC_MIN_GAP_MS) return;
-      js.lastHaptic = now;
+      if (now - latest.lastHapticAt < HAPTIC_MIN_GAP_MS) return;
+
+      latest.lastHapticAt = now;
       Haptics.selectionAsync().catch(() => undefined);
     },
     [scale],
   );
-  const [open, setOpen] = useState(false);
-  const begin = useCallback(() => setOpen(true), []);
-  const finish = useCallback((final: number) => {
-    setOpen(false);
-    setLive(null);
-    const js = jsRef.current;
-    if (Math.abs(final - js.start) > 1e-9) js.onCommit(final);
+
+  const [isOpen, setIsOpen] = useState(false);
+  const handleDragStart = useCallback(() => setIsOpen(true), []);
+  const handleDragEnd = useCallback((finalValue: number) => {
+    setIsOpen(false);
+    setLiveValue(null);
+    const latest = latestPropsRef.current;
+    if (Math.abs(finalValue - latest.startValue) > 1e-9) {
+      latest.onCommit(finalValue);
+    }
   }, []);
 
-  const state = useMemo<RulerState>(
-    () => ({ raw, lastSnap, dragging, show, lastY }),
-    [raw, lastSnap, dragging, show, lastY],
+  const rulerState = useMemo<RulerState>(
+    () => ({ rawValue, lastSnappedValue, isDragging, openProgress, previousTranslationY }),
+    [rawValue, lastSnappedValue, isDragging, openProgress, previousTranslationY],
   );
   // The callbacks read the latest props through a ref, on the JS thread from the gesture, never during
   // render. The compiler lint cannot see that.
-  const pan = useMemo(
+  const panGesture = useMemo(
     // eslint-disable-next-line react-hooks/refs
-    () => makePan(enabled, scale, state, begin, tick, finish),
-    [enabled, scale, state, begin, tick, finish],
+    () => buildPanGesture(enabled, scale, rulerState, handleDragStart, handleTickChange, handleDragEnd),
+    [enabled, scale, rulerState, handleDragStart, handleTickChange, handleDragEnd],
   );
 
   // Follows the stored value between drags (a dial edit, a toggle). Skipped while dragging.
   useEffect(() => {
-    runOnUI(followValue)(raw, lastSnap, dragging, value);
-  }, [raw, lastSnap, dragging, value]);
+    runOnUI(syncValue)(rawValue, lastSnappedValue, isDragging, value);
+  }, [rawValue, lastSnappedValue, isDragging, value]);
 
   return (
-    <View style={[style, enabled ? styles.lifted : null, open ? styles.raised : null]}>
-      <GestureDetector gesture={pan}>
+    <View style={[style, enabled ? styles.lifted : null, isOpen ? styles.raised : null]}>
+      <GestureDetector gesture={panGesture}>
         <View collapsable={false} style={styles.fill}>
           {children}
         </View>
       </GestureDetector>
-      {enabled ? <Ruler raw={raw} show={show} value={value} live={live ?? value} scale={scale} format={format} /> : null}
+      {enabled ? (
+        <Ruler
+          rawValue={rawValue}
+          openProgress={openProgress}
+          value={value}
+          liveValue={liveValue ?? value}
+          scale={scale}
+          format={format}
+        />
+      ) : null}
     </View>
   );
 }
 
 interface RulerState {
-  raw: SharedValue<number>;
-  lastSnap: SharedValue<number>;
-  dragging: SharedValue<boolean>;
-  show: SharedValue<number>;
+  rawValue: SharedValue<number>;
+  lastSnappedValue: SharedValue<number>;
+  isDragging: SharedValue<boolean>;
+  openProgress: SharedValue<number>;
   /** Pan translationY at the previous update, to get the per-event delta. */
-  lastY: SharedValue<number>;
+  previousTranslationY: SharedValue<number>;
 }
 
 /** Pan gesture on the UI thread. Everything it calls is a worklet; JS work goes through scheduleOnRN. */
-function makePan(
+function buildPanGesture(
   enabled: boolean,
   scale: DialScale,
-  { raw, lastSnap, dragging, show, lastY }: RulerState,
-  begin: () => void,
-  tick: (prev: number, next: number) => void,
-  finish: (final: number) => void,
+  { rawValue, lastSnappedValue, isDragging, openProgress, previousTranslationY }: RulerState,
+  onDragStart: () => void,
+  onTickChange: (previousValue: number, nextValue: number) => void,
+  onDragEnd: (finalValue: number) => void,
 ) {
   return Gesture.Pan()
     .enabled(enabled)
     .activeOffsetY([-6, 6])
     .failOffsetX([-12, 12])
-    .onStart((e) => {
+    .onStart((event) => {
       'worklet';
-      dragging.value = true;
-      scheduleOnRN(begin);
-      lastY.value = e.translationY;
-      show.value = withTiming(1, { duration: LIQUID_MS, easing: LIQUID_EASE });
+      isDragging.value = true;
+      scheduleOnRN(onDragStart);
+      previousTranslationY.value = event.translationY;
+      openProgress.value = withTiming(1, { duration: LIQUID_MS, easing: LIQUID_EASE });
     })
-    .onUpdate((e) => {
+    .onUpdate((event) => {
       'worklet';
-      const dy = e.translationY - lastY.value;
-      lastY.value = e.translationY;
-      raw.value = rulerAdvance(raw.value, dy, e.velocityY, scale);
-      const next = snap(raw.value, scale);
-      if (next !== lastSnap.value) {
-        const prev = lastSnap.value;
-        lastSnap.value = next;
-        scheduleOnRN(tick, prev, next);
-      }
+      const deltaY = event.translationY - previousTranslationY.value;
+      previousTranslationY.value = event.translationY;
+      rawValue.value = rulerAdvance(rawValue.value, deltaY, event.velocityY, scale);
+      const nextValue = snap(rawValue.value, scale);
+      if (nextValue === lastSnappedValue.value) return;
+
+      const previousValue = lastSnappedValue.value;
+      lastSnappedValue.value = nextValue;
+      scheduleOnRN(onTickChange, previousValue, nextValue);
     })
     .onEnd(() => {
       'worklet';
-      const end = snap(raw.value, scale);
-      raw.value = withTiming(end, { duration: SNAP_MS, easing: Easing.out(Easing.ease) });
-      lastSnap.value = end;
-      show.value = withTiming(0, { duration: LIQUID_MS, easing: LIQUID_EASE });
-      scheduleOnRN(finish, end);
+      const finalValue = snap(rawValue.value, scale);
+      rawValue.value = withTiming(finalValue, { duration: SNAP_DURATION_MS, easing: Easing.out(Easing.ease) });
+      lastSnappedValue.value = finalValue;
+      openProgress.value = withTiming(0, { duration: LIQUID_MS, easing: LIQUID_EASE });
+      scheduleOnRN(onDragEnd, finalValue);
     })
     .onFinalize(() => {
       'worklet';
-      dragging.value = false;
+      isDragging.value = false;
     });
 }
 
-function followValue(raw: SharedValue<number>, lastSnap: SharedValue<number>, dragging: SharedValue<boolean>, v: number) {
+function syncValue(
+  rawValue: SharedValue<number>,
+  lastSnappedValue: SharedValue<number>,
+  isDragging: SharedValue<boolean>,
+  value: number,
+) {
   'worklet';
-  if (dragging.value) return;
-  lastSnap.value = v;
-  raw.value = v;
+  if (isDragging.value) return;
+  lastSnappedValue.value = value;
+  rawValue.value = value;
 }
 
 interface RulerProps {
   /** Value shown in the readout beside the line. */
-  live: number;
-  raw: SharedValue<number>;
-  show: SharedValue<number>;
+  liveValue: number;
+  rawValue: SharedValue<number>;
+  openProgress: SharedValue<number>;
   value: number;
   scale: DialScale;
-  format(v: number): string;
+  format(value: number): string;
 }
 
 /** The ruler body. Always mounted for an eligible cell; only its opacity and scale animate. */
-function Ruler({ raw, show, value, live, scale, format }: RulerProps) {
+function Ruler({ rawValue, openProgress, value, liveValue, scale, format }: RulerProps) {
   const { color, font, radius } = useTheme();
   // The tick window is re-centred on the drag every RECENTRE_STEPS, so ticks never run out mid-drag.
-  // raw follows `value` between drags, so this also re-centres after outside edits.
-  const [centreValue, setCentreValue] = useState(value);
-  const centreShared = useSharedValue(value);
+  // rawValue follows `value` between drags, so this also re-centres after outside edits.
+  const [centerValue, setCenterValue] = useState(value);
+  const centerShared = useSharedValue(value);
   useAnimatedReaction(
-    () => raw.value,
-    (r) => {
-      if (Math.abs(r - centreShared.value) >= RECENTRE_STEPS * scale.step) {
-        centreShared.value = r;
-        scheduleOnRN(setCentreValue, r);
+    () => rawValue.value,
+    (currentRawValue) => {
+      if (Math.abs(currentRawValue - centerShared.value) >= RECENTRE_STEPS * scale.step) {
+        centerShared.value = currentRawValue;
+        scheduleOnRN(setCenterValue, currentRawValue);
       }
     },
   );
-  const style = useAnimatedStyle(() => ({
-    opacity: show.value,
-    transform: [{ scaleY: SCALE_FROM + (1 - SCALE_FROM) * show.value }],
+  const animatedRulerStyle = useAnimatedStyle(() => ({
+    opacity: openProgress.value,
+    transform: [{ scaleY: MIN_REVEAL_SCALE + (1 - MIN_REVEAL_SCALE) * openProgress.value }],
   }));
 
   // A fixed pool of tick slots keyed by grid index modulo the pool size, so slots are re-indexed
   // rather than unmounted. Labels are keyed by value (Android SVG text does not repaint otherwise).
-  const centre = Math.round(centreValue / scale.step);
-  const pool = VISIBLE_STEPS * 2 + 1;
-  const slots: { i: number; v: number; inRange: boolean }[] = [];
-  for (let i = centre - VISIBLE_STEPS; i <= centre + VISIBLE_STEPS; i++) {
-    const v = Number((i * scale.step).toFixed(scale.decimals));
-    slots.push({ i, v, inRange: v >= scale.min - 1e-9 && v <= scale.max + 1e-9 });
+  const centerIndex = Math.round(centerValue / scale.step);
+  const poolSize = VISIBLE_STEPS * 2 + 1;
+  const slots: { index: number; value: number; inRange: boolean }[] = [];
+  for (let i = centerIndex - VISIBLE_STEPS; i <= centerIndex + VISIBLE_STEPS; i++) {
+    const slotValue = Number((i * scale.step).toFixed(scale.decimals));
+    slots.push({
+      index: i,
+      value: slotValue,
+      inRange: slotValue >= scale.min - 1e-9 && slotValue <= scale.max + 1e-9,
+    });
   }
-  const slotKey = (i: number) => ((i % pool) + pool) % pool;
+  const getSlotKey = (index: number) => ((index % poolSize) + poolSize) % poolSize;
 
   return (
     <Animated.View
@@ -247,43 +290,42 @@ function Ruler({ raw, show, value, live, scale, format }: RulerProps) {
       style={[
         styles.ruler,
         { backgroundColor: color.bg, borderColor: color.glassBorder, borderRadius: radius.lg },
-        style,
+        animatedRulerStyle,
       ]}
     >
-      <Svg width={W} height={H}>
-        {slots.map(({ i, v, inRange }) => {
-          const major = isMultiple(v, scale.major);
-          const mid = !major && isMultiple(v, scale.mid);
+      <Svg width={RULER_WIDTH} height={RULER_HEIGHT}>
+        {slots.map(({ index, value: slotValue, inRange }) => {
+          const { length, opacity } = getTickAppearance(slotValue, inRange, scale);
           return (
             <RulerTick
-              key={`t${slotKey(i)}`}
-              index={i}
+              key={`t${getSlotKey(index)}`}
+              index={index}
               step={scale.step}
-              raw={raw}
-              length={major ? TICK_LEN.major : mid ? TICK_LEN.mid : TICK_LEN.minor}
-              opacity={inRange ? (major ? 0.95 : mid ? 0.6 : 0.3) : 0}
+              rawValue={rawValue}
+              length={length}
+              opacity={opacity}
               color={color.text}
             />
           );
         })}
         {slots
-          .filter(({ v, inRange }) => inRange && isMultiple(v, scale.major))
-          .map(({ i, v }) => (
+          .filter(({ value: slotValue, inRange }) => inRange && isMultiple(slotValue, scale.major))
+          .map(({ index, value: slotValue }) => (
             <RulerLabel
-              key={`l${i}`}
-              index={i}
+              key={`l${index}`}
+              index={index}
               step={scale.step}
-              raw={raw}
-              text={format(v)}
+              rawValue={rawValue}
+              text={format(slotValue)}
               fontFamily={font.mono}
               color={color.text}
             />
           ))}
-        <Line x1={READOUT_W} y1={MID} x2={W} y2={MID} stroke={color.signal} strokeWidth={2} />
+        <Line x1={READOUT_WIDTH} y1={RULER_CENTER_Y} x2={RULER_WIDTH} y2={RULER_CENTER_Y} stroke={color.signal} strokeWidth={2} />
       </Svg>
       <View style={[styles.readout, { borderColor: color.signal, backgroundColor: color.bg }]}>
         <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.displayHeavy, fontSize: 22, color: color.text }}>
-          {format(live)}
+          {format(liveValue)}
         </Text>
       </View>
     </Animated.View>
@@ -293,26 +335,29 @@ function Ruler({ raw, show, value, live, scale, format }: RulerProps) {
 function RulerTick({
   index,
   step,
-  raw,
+  rawValue,
   length,
   opacity,
   color,
 }: {
   index: number;
   step: number;
-  raw: SharedValue<number>;
+  rawValue: SharedValue<number>;
   length: number;
   opacity: number;
   color: string;
 }) {
   const animatedProps = useAnimatedProps(() => {
     'worklet';
-    // Ticks follow the finger: dragging up moves them up and brings higher values (below) to the line.
-    const y = MID + ((index * step - raw.value) / step) * RULER_PX_PER_STEP;
-    const d = Math.min(ARC_R, Math.abs(y - MID));
-    const bow = ARC_R - Math.sqrt(ARC_R * ARC_R - d * d);
-    const x2 = W - EDGE - bow;
-    return { y1: y, y2: y, x1: x2 - length, x2, strokeOpacity: y < 0 || y > H ? 0 : opacity };
+    const { y, arcInset } = getTickGeometry(index, step, rawValue.value);
+    const tickRightX = RULER_WIDTH - EDGE_PADDING - arcInset;
+    return {
+      y1: y,
+      y2: y,
+      x1: tickRightX - length,
+      x2: tickRightX,
+      strokeOpacity: y < 0 || y > RULER_HEIGHT ? 0 : opacity,
+    };
   });
   return (
     <AnimatedLine
@@ -326,25 +371,27 @@ function RulerTick({
 function RulerLabel({
   index,
   step,
-  raw,
+  rawValue,
   text,
   fontFamily,
   color,
 }: {
   index: number;
   step: number;
-  raw: SharedValue<number>;
+  rawValue: SharedValue<number>;
   text: string;
   fontFamily: string;
   color: string;
 }) {
   const animatedProps = useAnimatedProps(() => {
     'worklet';
-    const y = MID + ((index * step - raw.value) / step) * RULER_PX_PER_STEP;
-    const fade = Math.max(0, 1 - Math.abs(y - MID) / MID);
-    const d = Math.min(ARC_R, Math.abs(y - MID));
-    const bow = ARC_R - Math.sqrt(ARC_R * ARC_R - d * d);
-    return { y: y + 4, x: W - EDGE - TICK_LEN.major - 6 - bow, fillOpacity: y < 0 || y > H ? 0 : 0.35 + 0.65 * fade * fade };
+    const { y, arcInset } = getTickGeometry(index, step, rawValue.value);
+    const fadeRatio = Math.max(0, 1 - Math.abs(y - RULER_CENTER_Y) / RULER_CENTER_Y);
+    return {
+      y: y + 4,
+      x: RULER_WIDTH - EDGE_PADDING - TICK_LENGTH.major - 6 - arcInset,
+      fillOpacity: y < 0 || y > RULER_HEIGHT ? 0 : 0.35 + 0.65 * fadeRatio * fadeRatio,
+    };
   });
   return (
     <AnimatedLabel
@@ -365,8 +412,8 @@ const styles = StyleSheet.create({
   readout: {
     position: 'absolute',
     left: 6,
-    top: MID - 18,
-    width: READOUT_W - 6,
+    top: RULER_CENTER_Y - 18,
+    width: READOUT_WIDTH - 6,
     height: 36,
     borderWidth: 1.5,
     borderRadius: 10,
@@ -380,12 +427,12 @@ const styles = StyleSheet.create({
   raised: { zIndex: 40, elevation: 40 },
   ruler: {
     position: 'absolute',
-    width: W,
-    height: H,
+    width: RULER_WIDTH,
+    height: RULER_HEIGHT,
     top: '50%',
     left: '50%',
-    marginTop: -H / 2,
-    marginLeft: -W / 2,
+    marginTop: -RULER_HEIGHT / 2,
+    marginLeft: -RULER_WIDTH / 2,
     borderWidth: 1,
     overflow: 'hidden',
     elevation: 12,

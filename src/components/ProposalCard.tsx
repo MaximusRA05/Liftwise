@@ -21,64 +21,75 @@ import { Sheen } from '../ui/Sheen';
 const SAVED_MOMENT_MS = 750;
 
 // Module-level so the React Compiler lint sees no shared-value writes inside the component.
-function fadeAway(v: SharedValue<number>): void {
-  v.value = withTiming(1, { duration: 200, easing: LIQUID_EASE });
+function fadeAway(progress: SharedValue<number>): void {
+  progress.value = withTiming(1, { duration: 200, easing: LIQUID_EASE });
 }
 
 /** A routine the coach proposes. Nothing is written until Save routine is tapped. */
 export function ProposalCard({ proposal, unit, onChanged }: { proposal: StoredProposal; unit: Unit; onChanged: () => void }) {
-  const db = useDb();
+  const database = useDb();
   const { color, font } = useTheme();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const gone = useSharedValue(0);
-  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (settle.current) clearTimeout(settle.current); }, []);
-  const dismissStyle = useAnimatedStyle(() => ({ opacity: 1 - gone.value, transform: [{ translateX: -8 * gone.value }] }));
+  const dismissProgress = useSharedValue(0);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    };
+  }, []);
+  const dismissStyle = useAnimatedStyle(() => ({
+    opacity: 1 - dismissProgress.value,
+    transform: [{ translateX: -8 * dismissProgress.value }],
+  }));
+
   const parsed = parseProposal(proposal.payload);
   if (!parsed.ok) return null;
-  const p = parsed.value;
+  const parsedProposal = parsed.value;
 
-  const save = () => {
-    const draft = proposalToRoutine(p, (id) => getExercise(db, id));
+  const handleSave = () => {
+    const draft = proposalToRoutine(parsedProposal, (id) => getExercise(database, id));
     if (!draft.ok) {
       setError(draft.error);
       return;
     }
     try {
-      const routine = saveRoutine(db, draft.value);
-      setProposalStatus(db, proposal.id, 'saved', routine.id);
-      void useAccount.getState().syncNow(db);
+      const routine = saveRoutine(database, draft.value);
+      setProposalStatus(database, proposal.id, 'saved', routine.id);
+      void useAccount.getState().syncNow(database);
       // The row is saved already. Play the moment, then let the card reload into its SAVED caption.
       setSaved(true);
-      fadeAway(gone);
-      settle.current = setTimeout(onChanged, SAVED_MOMENT_MS);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the routine.');
+      fadeAway(dismissProgress);
+      settleTimer.current = setTimeout(onChanged, SAVED_MOMENT_MS);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save the routine.');
     }
   };
-  const dismiss = () => {
-    setProposalStatus(db, proposal.id, 'dismissed');
+
+  const handleDismiss = () => {
+    setProposalStatus(database, proposal.id, 'dismissed');
     onChanged();
   };
 
   return (
     <Glass style={styles.card} testID={`proposal-${proposal.id}`}>
-      <Mono style={[styles.caption, { color: color.textDim }]}>{p.routineId ? 'CHANGE ROUTINE' : 'NEW ROUTINE'}</Mono>
-      <Text style={{ fontFamily: font.display, fontSize: 20, color: color.text, textTransform: 'uppercase' }}>{p.name}</Text>
-      {p.exercises.map((e, i) => (
-        <View key={i} style={styles.exercise}>
-          <Text style={{ fontFamily: font.uiBold, fontSize: 13, color: color.text }}>{getExercise(db, e.exerciseId)?.name ?? 'Unknown exercise'}</Text>
+      <Mono style={[styles.caption, { color: color.textDim }]}>{parsedProposal.routineId ? 'CHANGE ROUTINE' : 'NEW ROUTINE'}</Mono>
+      <Text style={{ fontFamily: font.display, fontSize: 20, color: color.text, textTransform: 'uppercase' }}>{parsedProposal.name}</Text>
+      {parsedProposal.exercises.map((exerciseItem, index) => (
+        <View key={index} style={styles.exercise}>
+          <Text style={{ fontFamily: font.uiBold, fontSize: 13, color: color.text }}>
+            {getExercise(database, exerciseItem.exerciseId)?.name ?? 'Unknown exercise'}
+          </Text>
           <Text style={{ fontFamily: font.ui, fontSize: 12.5, color: color.textDim }}>
-            {describeSets(e.sets, unit, (kg) => formatWeight(kg, unit))}
+            {describeSets(exerciseItem.sets, unit, (kg) => formatWeight(kg, unit))}
           </Text>
         </View>
       ))}
       {proposal.status === 'pending' ? (
         <View style={styles.actions}>
-          {saved ? <PourButton label="Save routine" done="Saved" /> : <GlossButton label="Save routine" onPress={save} testID="proposal-save" />}
+          {saved ? <PourButton label="Save routine" done="Saved" /> : <GlossButton label="Save routine" onPress={handleSave} testID="proposal-save" />}
           <Animated.View pointerEvents={saved ? 'none' : 'auto'} style={dismissStyle}>
-            <GlossButton label="Dismiss" variant="ghost" onPress={dismiss} testID="proposal-dismiss" />
+            <GlossButton label="Dismiss" variant="ghost" onPress={handleDismiss} testID="proposal-dismiss" />
           </Animated.View>
         </View>
       ) : (

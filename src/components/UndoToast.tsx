@@ -16,16 +16,28 @@ import { Mono } from "../ui/Mono";
 
 export const UNDO_MS = 4000;
 
+function stepTiming(targetValue: number, durationShare: number) {
+   "worklet";
+   return withTiming(targetValue, { duration: LIQUID_MS * durationShare, easing: LIQUID_EASE });
+}
+
+function twoStepTiming(firstValue: number, secondValue: number, firstShare: number) {
+   "worklet";
+   return withSequence(stepTiming(firstValue, firstShare), stepTiming(secondValue, 1 - firstShare));
+}
+
 /** Rises with the liquid appear: flat and wide, a slight counter-stretch, then rest. */
 function toastIn(): LayoutAnimation {
    "worklet";
-   const step = (v: number, share: number) => withTiming(v, { duration: LIQUID_MS * share, easing: LIQUID_EASE });
-   const through = (mid: number, end: number) => withSequence(step(mid, 0.55), step(end, 0.45));
    return {
       initialValues: { opacity: 0.4, transform: [{ translateY: 40 }, { scaleX: 1.06 }, { scaleY: 0.6 }] },
       animations: {
-         opacity: withTiming(1, { duration: LIQUID_MS * 0.55, easing: LIQUID_EASE }),
-         transform: [{ translateY: through(-2, 0) }, { scaleX: through(0.98, 1) }, { scaleY: through(1.04, 1) }],
+         opacity: stepTiming(1, 0.55),
+         transform: [
+            { translateY: twoStepTiming(-2, 0, 0.55) },
+            { scaleX: twoStepTiming(0.98, 1, 0.55) },
+            { scaleY: twoStepTiming(1.04, 1, 0.55) },
+         ],
       },
    };
 }
@@ -33,16 +45,15 @@ function toastIn(): LayoutAnimation {
 /** Sinks away: stretches, then drops out while fading. */
 function toastOut(): LayoutAnimation {
    "worklet";
-   const half = (a: number, b: number) =>
-      withSequence(
-         withTiming(a, { duration: LIQUID_MS * 0.45, easing: LIQUID_EASE }),
-         withTiming(b, { duration: LIQUID_MS * 0.55, easing: LIQUID_EASE }),
-      );
    return {
       initialValues: { opacity: 1, transform: [{ translateY: 0 }, { scaleX: 1 }, { scaleY: 1 }] },
       animations: {
          opacity: withTiming(0, { duration: LIQUID_MS, easing: Easing.out(Easing.cubic) }),
-         transform: [{ translateY: half(8, 60) }, { scaleX: half(0.96, 0.9) }, { scaleY: half(1.06, 1.12) }],
+         transform: [
+            { translateY: twoStepTiming(8, 60, 0.45) },
+            { scaleX: twoStepTiming(0.96, 0.9, 0.45) },
+            { scaleY: twoStepTiming(1.06, 1.12, 0.45) },
+         ],
       },
    };
 }
@@ -63,15 +74,15 @@ export function UndoToast({
    onExpire(): void;
 }) {
    const { color, radius } = useTheme();
-   const left = useSharedValue(1);
+   const remainingRatio = useSharedValue(1);
    useEffect(() => {
-      left.value = withTiming(0, { duration: UNDO_MS, easing: Easing.linear }, (done) => {
-         if (done) scheduleOnRN(onExpire);
+      remainingRatio.value = withTiming(0, { duration: UNDO_MS, easing: Easing.linear }, (finished) => {
+         if (finished) scheduleOnRN(onExpire);
       });
       // Started once per mount; the parent re-keys the toast for a new delete.
       // eslint-disable-next-line react-hooks/exhaustive-deps
    }, []);
-   const lineStyle = useAnimatedStyle(() => ({ width: `${left.value * 100}%` }));
+   const lineStyle = useAnimatedStyle(() => ({ width: `${remainingRatio.value * 100}%` }));
 
    return (
       <Animated.View entering={toastIn} exiting={toastOut} style={[styles.anchor, { bottom }]} pointerEvents="box-none">
