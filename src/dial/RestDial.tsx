@@ -173,7 +173,14 @@ export function RestDial({ remainingSec, totalSec, onAdjust, onSkip, onCollapse,
     if (s.haptics) Haptics.selectionAsync().catch(() => undefined);
   }, []);
 
+  const committedRef = useRef(false);
+  useEffect(() => {
+    if (typing) committedRef.current = false;
+  }, [typing]);
+
   const commitTyped = () => {
+    if (committedRef.current) return;
+    committedRef.current = true;
     const parsed = parseTimerDigits(draft);
     setTyping(false);
     setDraft('');
