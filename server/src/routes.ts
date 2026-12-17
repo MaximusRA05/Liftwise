@@ -8,6 +8,7 @@ import { aiUsage, user } from './db/schema.js';
 import { Anthropic, type AiClient, type AiMode } from './ai/client.js';
 import { AiUpstreamError } from './ai/openrouter.js';
 import { handoffTarget } from './handoff.js';
+import { renderLandingPage } from './landing.js';
 import { BadRequest, parseSyncRequest, runSync } from './sync/sync.js';
 
 type Env = { Variables: { userId: string } };
@@ -39,7 +40,8 @@ export function createApp({
     }),
   );
 
-  app.get('/', (c) => c.json({ ok: true, service: 'liftwise-server' }));
+  app.get('/', (c) => c.html(renderLandingPage(process.env.APK_DOWNLOAD_URL)));
+  app.get('/health', (c) => c.json({ ok: true, service: 'liftwise-server' }));
 
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
 
